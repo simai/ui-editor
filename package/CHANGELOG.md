@@ -3,14 +3,15 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased
+## 1.6.4 — 2026-12-01
 
-- `sf-editor`: a block pressed or dragged in from the library hands the keys
+- `sf-editor` 1.6.4: a block pressed or dragged in from the library hands the keys
   to the canvas, so ⌘Z (Ctrl+Z) right after the insert undoes it. Before, the
   library's redraw dropped focus to the page body, where the editor hears no
   keys; only the bar's undo button worked. A new text being typed keeps its
   own focus; an insert from the keyboard (Enter on a library row) keeps focus
   in the library.
+- Still over SIMAI Framework `ui-4f5678e8c0ed` (ui-source `1b1b9ea75610`).
 
 ## 1.6.3 — 2026-11-28
 
