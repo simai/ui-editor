@@ -88,8 +88,10 @@ for (const file of own.filter((name) => name.endsWith('.browser.mjs'))) {
     execFileSync(process.execPath, [path, ...wanted[1]()], {cwd: overlay, stdio: ['ignore', 'pipe', 'pipe']});
     results.passed.push(name);
   } catch (error) {
-    const said = String(error.stderr ?? '').trim().split('\n').slice(-3).join(' ') || String(error.stdout ?? '').trim().slice(-300);
-    results.failed.push({name, said: said.slice(0, 400)});
+    // A probe prints its failures as JSON on stderr: keep their start (the
+    // failing checks' names), not the closing brackets.
+    const said = String(error.stderr ?? '').trim().replace(/\s+/gu, ' ') || String(error.stdout ?? '').trim().slice(-300);
+    results.failed.push({name, said: said.slice(0, 3000)});
   }
 }
 
