@@ -191,8 +191,13 @@ function driver(page, origin) {
       const index = await model((editor, wanted) => editor.view().tree.findIndex((row) => row.id === wanted), id);
       await left.locator('[role="tab"]', {hasText: 'Структура'}).click();
       await settle();
-      // sf-editor 1.3.0 draws the Structure as sf-tree (its rows' names); before, a list of buttons.
-      if (index >= 0) await left.locator('[role="treeitem"]').nth(index).locator('.sf-tree-item-name, button').first().click();
+      // sf-editor 1.3.0 draws the Structure as sf-tree: a row is chosen by its name; a branch's
+      // first button is its open/close toggle, which only folds it. Before 1.3.0, a list of buttons.
+      if (index >= 0) {
+        const row = left.locator('[role="treeitem"]').nth(index);
+        const name = row.locator('.sf-tree-item-name');
+        await ((await name.count()) ? name.first() : row.locator('button').first()).click();
+      }
       await left.locator('[role="tab"]', {hasText: 'Блоки'}).click();
       // The keys act on the chosen block where a person works on it: the canvas.
       await page.evaluate(() => document.querySelector('#page-editor .sf-editor-canvas')?.focus({preventScroll: true}));
@@ -397,8 +402,18 @@ function driver(page, origin) {
         fields: [...box.querySelectorAll('.sf-editor-field, .sf-editor-modifiers-row')].map((f) => f.querySelector('.sf-editor-field-label')?.textContent.trim() ?? ''),
       };
     }).then((seen) => ({...seen, title: TITLES[seen.title] ?? seen.title, fields: seen.fields.map((own) => Object.entries(LABELS).find(([, list]) => list.includes(own))?.[0] ?? own)})),
+    /**
+     * A tab of the right panel. sf-tabs folds the tabs that do not fit the
+     * panel into «Ещё (n)» (overflow "more"): a person opens it and picks the tab there.
+     */
     panelTab: async (tab) => {
-      await right.locator('[role="tab"]', {hasText: tab}).first().click();
+      const own = right.locator('[role="tab"]', {hasText: tab}).first();
+      if (await own.isVisible()) await own.click();
+      else {
+        await right.locator('.sf-tabs-more button').first().click();
+        await settle();
+        await page.locator('[role^="menuitem"]:visible', {hasText: exact(tab)}).first().click();
+      }
       await settle();
     },
     field: async (label) => {
@@ -408,14 +423,14 @@ function driver(page, origin) {
         // A parameter is a field headed by its label; the Data tab's controls carry their label themselves.
         const headed = [...document.querySelectorAll('#page-editor .sf-editor-right :is(.sf-editor-field, .sf-editor-modifiers-row)')].find((f) => f.querySelector('.sf-editor-field-label')?.textContent.trim() === wanted);
         const control = headed
-          ? [...headed.querySelectorAll('sf-switch, sf-dropdown, sf-input, sf-select, sf-textarea, sf-button-group')].find((c) => !c.classList.contains('sf-editor-expose'))
-          : [...document.querySelectorAll('#page-editor .sf-editor-right [label]')].find((c) => c.getAttribute('label') === wanted && /^SF-(SWITCH|DROPDOWN|INPUT|SELECT|TEXTAREA|BUTTON-GROUP)$/u.test(c.tagName));
+          ? [...headed.querySelectorAll('sf-switch, sf-dropdown, sf-input, sf-select, sf-textarea, sf-button-group, sf-segmented')].find((c) => !c.classList.contains('sf-editor-expose'))
+          : [...document.querySelectorAll('#page-editor .sf-editor-right [label]')].find((c) => c.getAttribute('label') === wanted && /^SF-(SWITCH|DROPDOWN|INPUT|SELECT|TEXTAREA|BUTTON-GROUP|SEGMENTED)$/u.test(c.tagName));
         if (!control) return null;
         const fld = headed ?? control.closest('.sf-editor-field') ?? control.parentElement;
         let value;
         if (control.tagName === 'SF-SWITCH') value = control.checked ? 'Да' : 'Нет';
         else if (control.tagName === 'SF-DROPDOWN') value = (control.options ?? control.items ?? []).find((o) => String(o.value) === String(control.value))?.text ?? (control.options ?? control.items ?? []).find((o) => String(o.value) === String(control.value))?.label ?? String(control.value ?? '');
-        else if (control.tagName === 'SF-BUTTON-GROUP') value = [...control.querySelectorAll('button')].find((button) => button.getAttribute('aria-checked') === 'true' || button.getAttribute('aria-pressed') === 'true')?.textContent.trim() ?? String(control.value ?? '');
+        else if (control.tagName === 'SF-BUTTON-GROUP' || control.tagName === 'SF-SEGMENTED') value = [...control.querySelectorAll('button')].find((button) => button.getAttribute('aria-checked') === 'true' || button.getAttribute('aria-pressed') === 'true')?.textContent.trim() ?? String(control.value ?? '');
         else value = String(control.value ?? '');
         const origin = fld.querySelector('.sf-editor-origin');
         return {value, origin: origin?.textContent.trim().toLowerCase() ?? null, own: origin?.dataset.origin === 'block', disabled: Boolean(fld.querySelector('[disabled]'))};
@@ -440,8 +455,15 @@ function driver(page, origin) {
         await control.locator('button, [role="combobox"]').first().click();
         await settle();
         await page.locator('[role="option"]:visible', {hasText: exact(String(wanted))}).first().click();
-      } else if (tag === 'SF-BUTTON-GROUP') {
-        await control.locator('button', {hasText: exact(String(wanted))}).first().click();
+      } else if (tag === 'SF-BUTTON-GROUP' || tag === 'SF-SEGMENTED') {
+        // sf-segmented (the track that took over sf-button-group's segmented look, set 1.1.0) folds into its dropdown when its labels do not fit (C47).
+        const own = control.locator('button', {hasText: exact(String(wanted))}).first();
+        if (await own.isVisible()) await own.click();
+        else {
+          await control.locator('sf-dropdown button, sf-dropdown [role="combobox"]').first().click();
+          await settle();
+          await page.locator('[role="option"]:visible', {hasText: exact(String(wanted))}).first().click();
+        }
       } else {
         await control.locator('input, textarea').first().fill(String(wanted));
         await control.locator('input, textarea').first().press('Tab');
@@ -453,8 +475,20 @@ function driver(page, origin) {
       await fieldOf(own).locator('.sf-editor-reset button').first().click();
       await settle(300);
     },
+    /**
+     * «Показать как»: a segmented track of the states. Over SIMAI Framework's
+     * sf-segmented 1.6.0 (C47) a track whose labels do not fit folds into its
+     * dropdown; a person then opens it and picks the state there.
+     */
     preview: async (state) => {
-      await right.locator('sf-button-group button', {hasText: state}).first().click();
+      const track = right.locator('sf-segmented, sf-button-group').filter({hasText: state}).first();
+      const own = track.locator('button', {hasText: exact(state)}).first();
+      if (await own.isVisible()) await own.click();
+      else {
+        await track.locator('sf-dropdown button, sf-dropdown [role="combobox"]').first().click();
+        await settle();
+        await page.locator('[role="option"]:visible', {hasText: exact(state)}).first().click();
+      }
       await settle();
     },
     /** What the page prints on a site: the «Результат» dialog's HTML. sf-editor prints the whole page; a block's part is cut from it. */
@@ -628,7 +662,7 @@ function driver(page, origin) {
   /** A field of the right panel, by its label. */
   const fieldOf = (own) => right.locator('.sf-editor-field, .sf-editor-modifiers-row').filter({has: page.locator('.sf-editor-field-label', {hasText: exact(own ?? '')})}).first();
   /** A parameter's control: in the field its label heads, or a Data tab control that carries the label itself. */
-  const controlOf = (own) => fieldOf(own).locator('sf-switch:not(.sf-editor-expose), sf-dropdown, sf-input, sf-select, sf-textarea, sf-button-group').or(right.locator(`[label="${own}"]`)).first();
+  const controlOf = (own) => fieldOf(own).locator('sf-switch:not(.sf-editor-expose), sf-segmented, sf-dropdown, sf-input, sf-select, sf-textarea, sf-button-group').or(right.locator(`[label="${own}"]`)).first();
 
   /**
    * A point of the block itself, not of a block inside it nor of the gutter:

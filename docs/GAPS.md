@@ -8,7 +8,9 @@ closes when a pinned release brings the part and the workaround goes.
 Pinned: Framework `ui-a2bff293ba2a` (`@simai-studio/ui@5.20261201.1039`),
 the set `editor` 1.6.3 `editor-bf638d73f3ea` (`sf-editor` 1.6.3, [`framework.lock.json`](../framework.lock.json)).
 The gaps below were written against `sf-editor` 1.2.0 (`pro-4032e9f6f316`
-over `ui-c759b3cb3e31`); they are not re-run on the new pin yet.
+over `ui-c759b3cb3e31`); the one-editor scenarios and the accessibility suite
+were re-run on `sf-editor` 1.6.x on 2026-12-01 (below, «The scenarios on
+sf-editor 1.6.x»): the known gaps are unchanged, G-34 and G-35 are new.
 
 | Id | Gap | Owner | Meanwhile | Closes when |
 |:---|:---|:---|:---|:---|
@@ -50,6 +52,38 @@ and draws the case's HTML. What it does not do:
 | G-31 | Clearing a required data field (`author`, required by the type's `data_schema`) removes the key: nothing refuses or flags it, the Document turns invalid and the canvas draws nothing at all | ui-pro, sf-editor | a required field is marked, and clearing it is refused or flagged with the page still drawn |
 | G-32 | A Document holding a type the host did not register opens and is kept unchanged, but the canvas draws nothing: the Framework's render refuses the whole Document on `type_unknown` | ui-pro, sf-editor (or the Framework's render, to agree) | the unknown block is drawn as a placeholder with its type and the rest of the page is drawn |
 | G-33 | The kit's type manifest has no `catalogue` (label, group): the catalogue shows «Group sample» and the block «Quote» from the type name, with a missing-word warning for each | Framework, the block author kit | the kit's template and sample carry `catalogue` and its words |
+
+## The scenarios on sf-editor 1.6.x (2026-12-01)
+
+Moving the shell from `sf-editor` 1.2.0 (Pro) to the set's 1.6.3 turned 13
+scenario checks red (Quality run 46712328334). None was an editor regression
+of a settled behaviour; each was the driver or the shell lagging behind:
+
+- **The Structure tab (S06, S08, S12, S15, S21 and their follow-ups).**
+  `sf-tree` draws a branch's open/close toggle as the row's first button; the
+  driver pressed it and folded the branch instead of choosing the block. It
+  now presses the row's name, as a person does.
+- **The right panel's tabs (S07, S18).** Four tabs (Параметры, Данные, JSON,
+  HTML: 298 px) do not fit the 272 px panel, so `sf-tabs` folds the last three
+  into «Ещё (3)». The driver opens «Ещё» and picks the tab there.
+- **«Показать как» and two-way fields (S07, S21).** They are `sf-segmented`
+  tracks (since set 1.1.0), which fold into their dropdown when the labels do
+  not fit (C47); the driver reads and sets them as a track or through the
+  dropdown.
+- **No main landmark (S18, axe `landmark-one-main` and `region`).** Since
+  `sf-editor` 1.2.1 the canvas draws the page embedded (ui-source #60): its
+  main region is a marked div, not a `<main>`, so the host gives the main
+  landmark. The shell said «no main landmark here»; `src/ui/index.html` now
+  puts `sf-editor` in `<main>`.
+
+Two checks stay red, both Framework parts outside every landmark; the
+scenarios and `scripts/e2e-a11y.mjs` allow nothing (G-31 of 1.2.0), so they
+are not listed as known:
+
+| Id | Gap | Owner | Scenarios | Closes when |
+|:---|:---|:---|:---|:---|
+| G-34 | After «Ещё» of `sf-tabs` has opened once, the shared `sf-menu-context` (`data-sf-menu-shared`, at the end of `body`, `display: contents`) keeps `aria-label="Ещё"` on its host while closed; axe counts it as content outside a landmark (`region`). Without that attribute axe finds nothing | Framework (`sf-menu-context`, `core/js/menu-open.js`) | S18 «axe: the Data tab» | the closed shared menu carries no name outside a landmark |
+| G-35 | On a narrow screen (400 % zoom) the inline text toolbar (`core/js/composition/inline-editor.mjs`) is shown while typing and is appended to `body`: a `role="toolbar"` outside every landmark (`region`) | Framework (Composition inline editor) | e2e-a11y «400 % zoom, typing» | the toolbar stands in a landmark, or the host can give it a place |
 
 ## What sf-editor 1.2.0 closed
 

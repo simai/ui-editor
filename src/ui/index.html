@@ -24,7 +24,6 @@
 <body>
   <div id="storage-state" class="storage-state p-x-1 p-y-1/2 text-1/2" role="status" data-t="storage.unavailable" hidden></div>
 
-  <!-- No main landmark here: the page on the canvas has its own main region. -->
   <div id="editor" class="editor" data-sf-drawer-dock-host>
     <sf-drawer id="left-panel" docked open show-close="false" gutter="var(--sf-space-1)" placement="inline-start" width="var(--pages-width, var(--sf-f8))" data-t-attr="label:panel.pages" label="Страницы">
       <div id="pages-pane" class="flex flex-col gap-1/2">
@@ -40,13 +39,16 @@
     <!-- The host's own controls stand in sf-editor's bar, one row a person
          works with: the page list toggle before undo, the language before help.
          «Сохранить» is the single-page mode's (?mode=page); the list mode drops it. -->
-    <div class="canvas-area">
+    <!-- The editor is the page's main landmark. sf-editor (since 1.2.1) draws
+         the edited page embedded: its own main region is a marked div, not a
+         second <main> (ui-source #60), so the host gives the main landmark. -->
+    <main class="canvas-area">
       <sf-editor id="page-editor" preferences-key="ui-editor" data-t-attr="label:canvas.label" label="Страница">
         <sf-button-icon slot="start" id="toggle-left" icon="left_panel_close" appearance="ghost" scheme="on-surface-variant" size="1/2" aria-controls="left-panel" data-t-attr="aria-label:panel.toggleLeft;title:panel.toggleLeftKey" aria-label="Панель страниц"></sf-button-icon>
         <sf-button slot="actions" id="save" appearance="default" size="1/2" icon-start="save" text="Сохранить" data-t-attr="text:page.save;title:page.saveKey" title="Сохранить (⌘S)" disabled hidden></sf-button>
         <sf-button-group slot="actions" id="language" appearance="segmented" plate="raised" size="1/2" data-t-attr="aria-label:language.label" aria-label="Язык интерфейса" items='[{"value":"ru","label":"RU"},{"value":"en","label":"EN"}]'></sf-button-group>
       </sf-editor>
-    </div>
+    </main>
   </div>
   <script type="module" src="app.js"></script>
 </body>
