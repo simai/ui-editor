@@ -1564,7 +1564,7 @@ class SfEditor extends EditorElement {
             this.placeDropLine();
             if (!moving) {
                 if (what.kind === "move") this.openGripMenu(what.id, event.target);
-                else this.insertChoice({type: what.item.type, ...(what.item.variant ? {variant: what.item.variant} : {})}, null, what.item);
+                else this.keysOnCanvas(this.insertChoice({type: what.item.type, ...(what.item.variant ? {variant: what.item.variant} : {})}, null, what.item));
                 return;
             }
             if (last.type === "pointercancel" || !drag?.target) {
@@ -1664,10 +1664,23 @@ class SfEditor extends EditorElement {
             this.finishSession(false);
             const result = this.model.insertBeside(choice, target.beside.id, target.beside.side);
             if (result.ok) this.remember(drag.item);
-            this.run(result, "columns-text");
+            this.keysOnCanvas(this.run(result, "columns-text"));
             return;
         }
-        this.insertChoice(choice, target.place, drag.item);
+        this.keysOnCanvas(this.insertChoice(choice, target.place, drag.item));
+    }
+
+    /**
+     * A block pressed or dragged in from the library: the press left focus in
+     * the library and its redraw dropped it to the body, where the editor
+     * hears no keys. The keys (mod+z first) act on the canvas, as after a
+     * grip menu action; a new text being typed keeps its own focus.
+     */
+    keysOnCanvas(result) {
+        if (!result?.ok) return;
+        this.afterDraw(() => {
+            if (!this.session) this.canvasElement?.focus({preventScroll: true});
+        });
     }
 
     // ------------------------------------------------------------ the grip menu

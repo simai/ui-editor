@@ -1,49 +1,60 @@
 {
   "schema": "simai.ui-editor.framework-lock",
   "version": 1,
-  "note": "The SIMAI Framework release and the SIMAI Pro package the editor is built and checked against, never latest. scripts/framework-fetch.mjs downloads the npm tarball and the package tar, checks them against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks that the Pro package's receipt names this pair and the pinned source. A repin changes this file, then the end-to-end runs pass again.",
-  "pair": "ui-c759b3cb3e31",
-  "pinned_on": "2026-11-05",
+  "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
+  "pair": "ui-a2bff293ba2a",
+  "pinned_on": "2026-12-01",
   "ui": {
     "repository": "simai/ui",
-    "commit": "c759b3cb3e31936cf8bc34d9e950460f76a90fa2",
+    "commit": "a2bff293ba2ab33b50a5d6a8e5ebd12bc06f48b4",
     "npm": {
       "package": "@simai-studio/ui",
-      "version": "5.20261105.1314",
-      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261105.1314.tgz",
-      "integrity": "sha512-dWYljtxWVC/8w1KwuVXhh5+mdIMohCLWUkFYZytlBfFADsOsnS7wwSKm9G533Ox8C8TvhMlKabXKmP9DF9jlsw==",
-      "shasum": "dc877eef8c35da82fa6e43a73e2959c471bdaf43",
-      "tarball_sha256": "afb0e7dee585385585d4dfbdbb3d3119b137bfd8fb991a3d3e5744bf087da0c0",
-      "file_count": 4861,
+      "version": "5.20261201.1039",
+      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261201.1039.tgz",
+      "integrity": "sha512-w/sHMEq/3pOm7d154hJ0V+cSfvDkXyKAeAV0mJXI0n92/miexkvwr7wfHkvP+dExG9jxTmq+nkZT1UK8Jcpajg==",
+      "shasum": "6cd9b7b6b1ec589c0aacffdaed261b476223a960",
+      "tarball_sha256": "91fb2352c85d81a34176c9b9225b08cf4edef61ae79df8bf770de5d6c0fe59f4",
+      "file_count": 8239,
       "license": "Apache-2.0"
     },
     "package_manifest": {
       "path": "package-manifest.json",
-      "sha256": "29a59c27083ae29511264ca44239c759521bfeb20f9cd0d112645afe72130a5e",
-      "files": 4855
+      "sha256": "a493f73f4c827a9b3c18f8a89eb5a985c17cc1b5602518b68f55242c134f39c6",
+      "files": 8233
     }
   },
   "ui_source": {
     "repository": "simai/ui-source",
-    "commit": "bda0af0e54ccf218480fd07403e31250924a5eb6"
+    "commit": "bb3b4cd81809b87fde666a580b11fd37dfdabed9"
   },
   "package": {
-    "name": "pro",
-    "release": "pro-4032e9f6f316",
-    "repository": "simai/ui-pro",
+    "name": "editor",
+    "release": "editor-bf638d73f3ea",
+    "version": "1.6.3",
+    "repository": "simai/ui-editor",
     "source": {
-      "repository": "simai/ui-pro",
-      "commit": "4032e9f6f3169de0e8619bc84dd13eea90f6b391"
+      "repository": "simai/ui-editor",
+      "commit": "bf638d73f3ea21e8d3977c8b48e93547bfd282b9"
     },
-    "tar": "https://github.com/simai/ui-pro/releases/download/pro-4032e9f6f316/package-pro.tar",
-    "tar_sha256": "fbece5d1f62da9eb0fd64a4400d14e25a8cab5dc2f91b368d511bdf864edadc2",
-    "receipt": "https://github.com/simai/ui-pro/releases/download/pro-4032e9f6f316/package-receipt.json",
-    "receipt_sha256": "d8119562d7a76b212f4983a1bb98a79d5942c542f6c9f26ce106eaed2d0676b7",
-    "base": "pkg/pro/smart",
+    "release_lock": "contracts/releases/editor-bf638d73f3ea.lock.json",
+    "dist": "package/dist",
+    "receipt": "package/dist/package-receipt.json",
+    "receipt_sha256": "d4f8534ea74822a0b1ac266f3e083b48d18bae9f48c7a9f82ffa161b5ffc7544",
+    "built_over": "ui-4f5678e8c0ed",
+    "core_runtime": ">=1.43.0",
+    "base": "pkg/editor/smart",
     "one_editor": "sf-editor",
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-c759b3cb3e31",
+      "npm": "5.20261105.1314",
+      "package": "pro-4032e9f6f316",
+      "pinned_on": "2026-11-05",
+      "replaced_on": "2026-12-01",
+      "why": "sf-editor moved to the set editor in this repository (package/); the Pro package no longer carries it"
+    },
     {
       "pair": "ui-c3015f76bcc2",
       "npm": "5.20261104.451",

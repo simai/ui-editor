@@ -5,10 +5,11 @@ The reference page editor for SIMAI Framework and SIMAI Pro, in the line of
 pages before products take them: the email editor (`simai/ui-mail`), Larena's
 layout editor and documentation editing in Docara.
 
-**Status: one block editor, C2, 2026-11-05** on Framework `ui-c759b3cb3e31`
-and Pro `pro-4032e9f6f316`: a page is one Composition Document, layout and
-text in one tree, edited by SIMAI Pro's `sf-editor` 1.2.0 (the owner's decision
-of 2026-11-03). The shell gives it the page, the demo site's own blocks, the
+**Status: one block editor, C2**, since 2026-12-01 on Framework
+`ui-a2bff293ba2a` and the set `editor` 1.6.3 (`editor-bf638d73f3ea`, this
+repository's `package/`; no Pro package): a page is one Composition Document,
+layout and text in one tree, edited by `sf-editor` (the owner's decision of
+2026-11-03). The shell gives it the page, the demo site's own blocks, the
 site's theme, the person's rights and the demo data sources, and keeps every
 change it sends. The two modes are gone. The acceptance scenarios run on the
 component ([`docs/ONE-EDITOR.md`](docs/ONE-EDITOR.md)); what it does not do yet
@@ -56,7 +57,7 @@ writes in the text areas.
 | [`docs/ONE-EDITOR.md`](docs/ONE-EDITOR.md) | The one block editor's acceptance scenarios, run on the prototype and on `sf-editor` |
 | [`src/ui/`](src/ui) | The shell: the page, its wiring to `sf-editor`, the demo site's blocks and data sources, the page store and the seeded pages |
 | [`locales/`](locales) | The RU/EN dictionaries |
-| [`framework.lock.json`](framework.lock.json) | The pinned Framework release and Pro package, with their hashes |
+| [`framework.lock.json`](framework.lock.json) | The pinned Framework release and the release of the set `editor` the shell serves, with their hashes |
 | [`scripts/`](scripts) | Fetch and verify the pins, build, serve, the checks and the end-to-end runs |
 | [`prototypes/block-canvas.html`](prototypes/block-canvas.html) | Behaviour accepted for the former layout mode (toolbar above the block) |
 | [`prototypes/content-editor.html`](prototypes/content-editor.html) | Behaviour accepted for the former content mode, with parameters and JSON, Markdown and HTML |

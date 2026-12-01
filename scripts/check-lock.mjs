@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Offline checks of the pins: framework.lock.json names one exact Framework
-// release and one exact Pro package with hashes (never latest), the page loads
+// release and one exact release of the set editor with hashes (never latest), the page loads
 // that pair and that package, and the Node pin agrees in .nvmrc, package.json
 // and CI. The hashes themselves are checked online by framework-fetch.mjs.
 //
@@ -25,15 +25,16 @@ expect(/^sha512-[A-Za-z0-9+/]{86}==$/u.test(lock.ui?.npm?.integrity ?? ''), 'loc
 expect(sha(lock.ui?.npm?.shasum, 40) && sha(lock.ui?.npm?.tarball_sha256, 64), 'lock: shasum and tarball sha256');
 expect(sha(lock.ui?.package_manifest?.sha256, 64), 'lock: package-manifest sha256');
 expect(sha(lock.ui_source?.commit, 40), 'lock: ui_source.commit is a full sha');
-expect(lock.package?.name === 'pro' && /^pro-[0-9a-f]{12}$/u.test(lock.package?.release ?? ''), 'lock: the Pro package is one exact pro release');
-expect(lock.package?.release === `pro-${lock.package?.source?.commit?.slice(0, 12)}` && sha(lock.package?.source?.commit, 40), 'lock: the package release is pro-<first 12 of its source commit>');
-expect(lock.package?.tar === `https://github.com/${lock.package?.repository}/releases/download/${lock.package?.release}/package-pro.tar`, 'lock: the package tar is the release asset');
-expect(sha(lock.package?.tar_sha256, 64) && sha(lock.package?.receipt_sha256, 64), 'lock: package tar and receipt sha256');
+expect(lock.package?.name === 'editor' && /^editor-[0-9a-f]{12}$/u.test(lock.package?.release ?? ''), 'lock: the set editor is one exact editor release');
+expect(lock.package?.release === `editor-${lock.package?.source?.commit?.slice(0, 12)}` && sha(lock.package?.source?.commit, 40), 'lock: the set release is editor-<first 12 of its source commit>');
+expect(lock.package?.release_lock === `contracts/releases/${lock.package?.release}.lock.json`, 'lock: the set release lock is this repository\'s contract');
+expect(sha(lock.package?.receipt_sha256, 64) && lock.package?.receipt === `${lock.package?.dist}/package-receipt.json`, 'lock: the set receipt and its sha256');
+expect(lock.package?.base === 'pkg/editor/smart', 'lock: the set is served from pkg/editor/smart');
 expect(!/latest|\/main\b/u.test(JSON.stringify([lock.ui, lock.package])), 'lock: no floating latest or main');
 
 const page = read('src/ui/index.html');
 expect(page.includes(`<meta name="sf-release" content="${lock.pair}">`), `src/ui/index.html: sf-release is the pinned pair (${lock.pair})`);
-expect(page.includes(`packages: {pro: {base: '${lock.package?.base}'}}`), 'src/ui/index.html: declares the pinned package at its base');
+expect(page.includes(`packages: {editor: {base: '${lock.package?.base}'}}`), 'src/ui/index.html: declares the set editor at its base');
 
 const node = read('.nvmrc').trim();
 const pkg = JSON.parse(read('package.json'));

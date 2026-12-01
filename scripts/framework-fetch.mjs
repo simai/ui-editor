@@ -87,26 +87,20 @@ for (const [path, sri] of entries) {
 }
 check('every manifest file matches', mismatched.length === 0, mismatched.slice(0, 5).join(', ') || `${entries.length} files`);
 
-// The component package: the tar the lock names, and a receipt that says it was
-// built for this pair from the pinned source.
+// The set editor: this repository's own package/, served from its committed
+// build (package/dist). The receipt is the one the lock and the set's release
+// lock name, from the source the lock pins; the set needs no other set.
 const componentPackage = lock.package;
-const packageDir = join(root, '.cache', 'framework', npm.version, componentPackage.release);
-mkdirSync(packageDir, { recursive: true });
-const pinned = async (url, file) => {
-  const path = join(packageDir, file);
-  if (!existsSync(path)) writeFileSync(path, await download(url));
-  return readFileSync(path);
-};
-const tarBytes = await pinned(componentPackage.tar, 'package.tar');
-check('package tar sha256', digest('sha256', tarBytes) === componentPackage.tar_sha256, componentPackage.release);
-const receiptBytes = await pinned(componentPackage.receipt, 'package-receipt.json');
-check('package receipt sha256', digest('sha256', receiptBytes) === componentPackage.receipt_sha256);
+const receiptBytes = readFileSync(join(root, componentPackage.receipt));
+check('set receipt sha256', digest('sha256', receiptBytes) === componentPackage.receipt_sha256, componentPackage.release);
+const releaseLock = JSON.parse(readFileSync(join(root, componentPackage.release_lock), 'utf8'));
+check('set release lock names this release', releaseLock.id === componentPackage.release && releaseLock.version === componentPackage.version, releaseLock.id);
+check('set release lock names this receipt', releaseLock.receipt?.sha256 === componentPackage.receipt_sha256);
+check('set needs no other set', Array.isArray(releaseLock.requires_sets) && releaseLock.requires_sets.length === 0);
 const receipt = JSON.parse(receiptBytes.toString('utf8'));
-check('package is built for this pair', receipt.framework?.release === lock.pair, receipt.framework?.release);
-check('package is built from the pinned Framework source', receipt.framework?.source?.revision === lock.ui_source.commit, receipt.framework?.source?.revision);
-check('package tar is the one its receipt names', receipt.output?.archive_sha256 === componentPackage.tar_sha256, receipt.output?.archive_sha256);
-check('package comes from the pinned source', receipt.package_source?.revision === componentPackage.source.commit && receipt.package_source?.repository === componentPackage.source.repository);
-extract(join(packageDir, 'package.tar'), join(packageDir, 'x'), false);
-check('package holds its rule file', existsSync(join(packageDir, 'x', 'smart', 'rule.js')));
+check('set receipt names the set', receipt.package === componentPackage.name, receipt.package);
+check('set comes from the pinned source', receipt.package_source?.revision === componentPackage.source.commit && receipt.package_source?.repository === componentPackage.source.repository);
+check('set is built over the pair the lock names', receipt.framework?.release === componentPackage.built_over, receipt.framework?.release);
+check('set holds its rule file', existsSync(join(root, componentPackage.dist, 'smart', 'rule.js')));
 
 finish(0);

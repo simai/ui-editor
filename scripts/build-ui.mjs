@@ -5,8 +5,8 @@
 //   node scripts/build-ui.mjs
 //
 // dist/ is a static site: index.html, app.js (one esbuild bundle of src/ui),
-// app.css, the demo picture under demo/, the host demo under examples/, the pinned Framework distr/ under fw/ and the pinned Pro package
-// under pkg/. Relative paths only, so it works at a site root and in a subfolder.
+// app.css, the demo picture under demo/, the host demo under examples/, the pinned Framework distr/ under fw/ and the set editor's
+// committed build (package/dist/smart) under pkg/editor/smart. Relative paths only, so it works at a site root and in a subfolder.
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -16,8 +16,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(readFileSync(join(ROOT, 'framework.lock.json'), 'utf8'));
 const cache = join(ROOT, '.cache', 'framework', lock.ui.npm.version);
 const framework = join(cache, 'x', 'package', 'distr');
-const pro = join(cache, lock.package.release, 'x', 'smart');
-if (!existsSync(framework) || !existsSync(pro)) {
+const set = join(ROOT, lock.package.dist, 'smart');
+if (!existsSync(framework) || !existsSync(set)) {
   console.error('The Framework is not fetched yet: run node scripts/framework-fetch.mjs');
   process.exit(1);
 }
@@ -49,5 +49,5 @@ for (const language of ['ru', 'en']) {
   writeFileSync(join(out, 'examples', `page.${language}.json`), `${JSON.stringify({document: home.document, settings: {name: home.title, address: '/', template: 'default', published: false, history: 1}, revision: 1}, null, 2)}\n`);
 }
 cpSync(framework, join(out, 'fw'), {recursive: true});
-cpSync(pro, join(out, lock.package.base), {recursive: true});
+cpSync(set, join(out, lock.package.base), {recursive: true});
 console.log(`editor: dist/ built against ${lock.pair} and ${lock.package.release}`);
