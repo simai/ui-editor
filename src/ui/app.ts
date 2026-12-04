@@ -292,11 +292,17 @@ function setDirty(dirty: boolean) {
 function showSave() {
   bar.save.toggleAttribute('disabled', !one.dirty || !one.valid);
   // The button says why it is off: its title (a disabled button keeps its tooltip) and its name.
-  const title = one.valid ? t('page.saveKey') : t('page.saveBlocked', {reason: one.invalid || t('page.saveKey')});
+  const title = one.valid ? t('page.saveKey') : blockedText();
   bar.save.setAttribute('title', title);
   if (one.valid) bar.save.removeAttribute('aria-description');
-  else bar.save.setAttribute('aria-description', one.invalid);
+  else bar.save.setAttribute('aria-description', blockedText());
   document.body.dataset.valid = String(one.valid);
+}
+
+/** Why Save is off: the editor's own sentence says it already («Сохранить пока нельзя: …»); a bare code gets the shell's lead-in. */
+function blockedText(): string {
+  const editorSentence = (editor() as unknown as {invalidReason?: string}).invalidReason;
+  return one.invalid && one.invalid === editorSentence ? one.invalid : t('page.saveBlocked', {reason: one.invalid || '—'});
 }
 
 /** Why a changed Document fails the check: the editor's words, else the first diagnostic's code. */
@@ -353,7 +359,7 @@ function savePage() {
   // A page that fails the check is not handed back: the host would keep a page the next load refuses.
   // The editor's line says why (⌘S on a broken page is not silent).
   if (!one.valid) {
-    (editor() as unknown as {say?(text: string): void}).say?.(t('page.saveBlocked', {reason: one.invalid}));
+    (editor() as unknown as {say?(text: string): void}).say?.(blockedText());
     return null;
   }
   const payload = {type: 'sf-editor:save' as const, document: editor().model?.toJSON() ?? one.document, settings: {...one.settings}, revision: one.revision};

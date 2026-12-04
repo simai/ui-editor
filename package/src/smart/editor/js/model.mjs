@@ -57,22 +57,30 @@ export const isValueProblem = (diagnostic) => /\.(?:data|props)(?:\.|\[|$)/u.tes
 /**
  * The Document for the canvas when the render refused it only for values
  * (a picture placed from the catalogue with no file yet: its src is empty):
- * a copy without the values the diagnostics name, so the block is drawn as
- * its placeholder and can be chosen and filled. The stored Document keeps
- * them; null when a diagnostic is not about a value or names nothing found.
+ * a copy where those values do not stop the drawing, so the block is drawn
+ * as its placeholder and can be chosen and filled. An address the check
+ * calls unsafe (an empty or partial src) becomes a media reference no host
+ * knows, which the render draws as the block's placeholder (Composition
+ * render option media, pair ui-4f5678e8c0ed); any other value is left out.
+ * The stored Document keeps them; null when a diagnostic is not about a
+ * value or names nothing found.
  */
+export const UNFILLED_MEDIA = "media:unfilled";
 export function withoutValueProblems(document, diagnostics) {
     if (!document?.root || !diagnostics?.length || !diagnostics.every(isValueProblem)) return null;
     const copy = JSON.parse(JSON.stringify(document));
-    let removed = 0;
-    for (const entry of diagnostics) {
+    const addresses = new Set(diagnostics.filter((entry) => entry.code === "unsafe_url").map((entry) => String(entry.path)));
+    let changed = 0;
+    for (const path of new Set(diagnostics.map((entry) => String(entry.path)))) {
         let node = copy.root;
-        const rest = String(entry.path).replace(/^\$\.root/u, "");
+        const rest = path.replace(/^\$\.root/u, "");
         for (const match of rest.matchAll(/\.slots\.([\w-]+)\[(\d+)\]|\.(data|props)\.([\w-]+)/gu)) {
             if (match[3]) {
-                if (node?.[match[3]] && Object.hasOwn(node[match[3]], match[4])) {
-                    delete node[match[3]][match[4]];
-                    removed += 1;
+                const bag = node?.[match[3]];
+                if (bag && Object.hasOwn(bag, match[4])) {
+                    if (addresses.has(path)) bag[match[4]] = UNFILLED_MEDIA;
+                    else delete bag[match[4]];
+                    changed += 1;
                 }
                 break;
             }
@@ -80,7 +88,7 @@ export function withoutValueProblems(document, diagnostics) {
             if (!node) break;
         }
     }
-    return removed ? copy : null;
+    return changed ? copy : null;
 }
 const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnostic) ? "@value" : ""}`;
 

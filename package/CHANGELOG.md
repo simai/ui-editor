@@ -41,9 +41,11 @@ versions in brackets.
   page (two `sf-dropdown-1--trigger`).
 - `sf-editor`: a page the render refuses only for values not filled yet (a
   picture placed from the catalogue, its file still empty) is drawn from a
-  copy without those values: the block shows as its placeholder and can be
-  chosen and filled; the page is no longer turned read-only. Save stays off
-  with the reason until the value is filled.
+  copy where they do not stop the drawing (an unfilled address becomes a
+  media reference no host knows, drawn as the block's placeholder; other
+  values are left out): the block can be chosen and filled and the page is no
+  longer turned read-only. Save stays off with the reason until the value is
+  filled.
 - `sf-editor`: a list item let go in a refused place says why every time; the
   per-drag answer was cached as a bare yes/no, so a second pass over the same
   place lost the reason and the drop was silent.
