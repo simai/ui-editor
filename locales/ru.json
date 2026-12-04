@@ -16,6 +16,7 @@
     "theme.compact": "Компактная",
     "rights.layout": "Её меняет дизайнер сайта; вы пишете в текстовых областях.",
     "page.save": "Сохранить",
+    "page.saveBlocked": "Сохранить нельзя: {reason}",
     "page.saveKey": "Сохранить (⌘S)",
     "page.status.draft": "черновик · изменения не опубликованы",
     "page.status.live": "опубликована",

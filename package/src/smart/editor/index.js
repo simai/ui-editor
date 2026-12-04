@@ -23,7 +23,7 @@ import {isComposed} from "../../core/js/composition/composed.mjs";
 import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "../../core/js/composition/inline-editor.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
-import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, refusedClasses} from "./js/model.mjs";
+import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, isValueProblem, refusedClasses} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate} from "./js/tree.mjs";
 import {renderEditorTemplate} from "./js/templates/default.js";
@@ -361,7 +361,7 @@ class SfEditor extends EditorElement {
         this.sent = JSON.stringify(this.main.doc);
         // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
         const valid = this.main.valid;
-        this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope, valid});
+        this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope, valid, ...(valid ? {} : {invalid: this.invalidReason})});
         // With a document port the page's language is saved as a draft; the
         // template belongs to the site level, which this port does not write.
         // A Document that fails the check is never written as a draft.
@@ -623,6 +623,37 @@ class SfEditor extends EditorElement {
     /** Whether the Document passes the Framework's check: a host saves nothing while it does not. */
     get valid() {
         return this.main.valid && !this.renderRefused;
+    }
+
+    /**
+     * Why the page cannot be saved now, in plain words, or "" when it can:
+     * the first problem the check finds. A value not filled in names the
+     * block and the field (a picture without its file); anything else
+     * names the check's code. A host puts it on its Save button.
+     */
+    get invalidReason() {
+        const first = this.main.diagnostics()[0];
+        if (!first) return this.renderRefused ? this.sfWord("invalid-reason", {vars: {code: this.renderRefused.code ?? ""}}) : "";
+        if (isValueProblem(first)) {
+            const {node, key} = this.main.atPath(first.path);
+            const field = node && key ? this.main.fields(node.id).find((entry) => entry.target === key || entry.key === key) : null;
+            return this.sfWord("invalid-reason-value", {vars: {block: node ? this.typeLabel(node.type) : "", field: field ? this.word(field.label_key) : key ?? ""}});
+        }
+        return this.sfWord("invalid-reason", {vars: {code: first.code}});
+    }
+
+    /**
+     * The plain words for a refused change: a part that lives only in its
+     * own block (a list item, a tab, a step) names that block; any other
+     * refusal its reason word.
+     */
+    refusalText(result) {
+        const parent = (result?.diagnostics ?? []).find((entry) => entry.code === "content_parent_invalid");
+        if (parent) {
+            const type = /\b([a-z]+\.[a-z-]+)\s*$/u.exec(String(parent.message ?? ""))?.[1];
+            return this.sfWord("refused-item-parent", {vars: {parent: type ? this.typeLabel(type) : ""}});
+        }
+        return this.sfWord(`refused-${result?.reason}`);
     }
 
     /** The page's language when the element has it, else the main language (the first). */
@@ -1292,7 +1323,14 @@ class SfEditor extends EditorElement {
     moveBy(id, delta) {
         const typing = Boolean(this.session);
         const result = this.model.moveBy(id, delta);
-        if (!result.ok) return;
+        if (!result.ok) {
+            // A part at its block's edge (the first list item and Alt+↑) stays in its block: said so.
+            const at = this.model.place(id);
+            const part = at?.node && ["content.list-item", "content.tab", "content.step"].includes(at.node.type);
+            if (result.reason === "edge" && part) this.say(this.sfWord("refused-item-parent", {vars: {parent: this.typeLabel(at.parent.type)}}));
+            else if (result) this.say(this.refusalText(result));
+            return;
+        }
         this.redraw();
         if (typing) this.afterDraw(() => this.activate(this.model.typing?.id ?? id, "end"));
         this.say(this.sfWord("moved-text"));
@@ -1300,7 +1338,7 @@ class SfEditor extends EditorElement {
 
     run(result, said) {
         if (!result.ok) {
-            this.say(this.sfWord(`refused-${result.reason}`));
+            this.say(this.refusalText(result));
             return result;
         }
         this.redraw();
@@ -1316,6 +1354,9 @@ class SfEditor extends EditorElement {
      * later render, G-27).
      */
     say(text) {
+        // While the page cannot be saved, every word in the line says why too.
+        const reason = this.main && !this.main.valid ? this.invalidReason : "";
+        if (reason && text && !text.includes(reason)) text = `${text} ${reason}`;
         this.notice = text;
         const live = this.querySelector(".sf-editor-live");
         if (live) live.textContent = text;
@@ -1576,6 +1617,7 @@ class SfEditor extends EditorElement {
                 this.placeOverlays();
             }
             next.preventDefault();
+            this.drag.refusal = null;
             this.drag.target = this.dropTarget(next.clientX, next.clientY);
             this.placeDropLine();
         };
@@ -1592,6 +1634,8 @@ class SfEditor extends EditorElement {
             }
             if (last.type === "pointercancel" || !drag?.target) {
                 this.placeOverlays();
+                // Let go where the check refused every place: the line says why nothing moved.
+                if (last.type !== "pointercancel" && drag?.refusal) this.say(this.refusalText(drag.refusal));
                 return;
             }
             this.dropOn(drag, drag.target);
@@ -1674,6 +1718,8 @@ class SfEditor extends EditorElement {
         }
         const kept = Boolean(result.ok || result.reason === "same");
         drag.kept.set(key, kept);
+        // The last place refused under the pointer: said if the drop lands there (no line, nothing moves).
+        if (!kept && result.reason !== "read-only") drag.refusal = result;
         return kept;
     }
 
@@ -1704,6 +1750,11 @@ class SfEditor extends EditorElement {
     dropOn(drag, target) {
         if (drag.kind === "move") {
             const result = target.beside ? this.model.dropBeside(drag.id, target.beside.id, target.beside.side) : this.model.move(drag.id, target.place);
+            // Let go on its own place: nothing to say.
+            if (result.reason === "same") {
+                this.placeOverlays();
+                return;
+            }
             this.run(result, "moved-text");
             return;
         }

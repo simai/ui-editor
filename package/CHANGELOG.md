@@ -11,6 +11,17 @@ versions in brackets.
   is taken back before anyone hears of it and refused with «That would break
   the page»; the page, the choice and the history stay as they were. The drop
   line asks first (`EditorModel.wouldKeep`), so such a place is never offered.
+- `sf-editor`: the check tells structure from values. Where a block stands
+  and what a slot holds is held for every change; a value a block's own
+  schema requires is held only against a value edit (a field cleared). A
+  block the catalogue offers (a picture, a file, HTML) goes in with its value
+  still to fill, as before (G-24: the split hero's empty picture place takes
+  a picture again); until it is filled the page is not valid, and the line,
+  `invalidReason` and the `change` event's `invalid` say which block and
+  which value.
+- `sf-editor`: a refused drop and a part at its block's edge (Alt+↑ on the
+  first list item) say why in the line: «Этот блок стоит только внутри
+  блока «Список».». A drop on the block's own place says nothing.
 - `sf-editor`: undo and redo stay on a page the render refused (it is
   read-only only because it cannot be drawn), so the step that broke it can be
   taken back. A reader without the right to write still has no history.

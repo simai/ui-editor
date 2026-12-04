@@ -398,6 +398,8 @@ try {
   // «make» link, favourites always shown, the light segmented switch with
   // H1–H3 and «more», the panel's cards and rhythm, the hint beside the
   // floating bar, the page's name in the bar, the status bar's ink.
+  // The ladder's control height is read from an icon button at the bar's end that is shown at that
+  // width: Output on a wide bar, «Ещё» below 600px, where Output stands in its menu (editor-r1 E3).
   for (const [label, options] of [['1440 light', {}], ['1440 dark', {theme: 'dark'}], ['390', {viewport: {width: 390, height: 844}}]]) {
     await scenario(`8 second pass ${label}`, async () => {
       const tab = await open(options);
@@ -411,7 +413,7 @@ try {
         const favourites = panel.querySelector('#sf-editor-h-favourites')?.closest('section');
         const sections = panel.querySelector('#sf-editor-h-sections');
         return {
-          control: Math.round(document.querySelector('#editor .sf-editor-output-open button').getBoundingClientRect().height),
+          control: Math.round([...document.querySelectorAll('#editor .sf-editor-bar-end sf-button-icon > button')].find((button) => button.getBoundingClientRect().height > 0).getBoundingClientRect().height),
           height: field ? Math.round(field.getBoundingClientRect().height) : 0,
           border: style ? Number.parseFloat(style.borderTopWidth) * (style.borderTopColor.endsWith(', 0)') || style.borderTopStyle === 'none' ? 0 : 1) : -1,
           fill: style?.backgroundColor ?? '',
@@ -439,7 +441,7 @@ try {
         return {
           name: title?.querySelector('.sf-editor-title-name')?.textContent.trim(), caption: title?.querySelector('.sf-editor-title-caption')?.textContent.trim(),
           body: getComputedStyle(document.querySelector('#editor .sf-editor')).fontSize,
-          control: Math.round(document.querySelector('#editor .sf-editor-output-open button').getBoundingClientRect().height),
+          control: Math.round([...document.querySelectorAll('#editor .sf-editor-bar-end sf-button-icon > button')].find((button) => button.getBoundingClientRect().height > 0).getBoundingClientRect().height),
           nameSize: title ? getComputedStyle(title.querySelector('.sf-editor-title-name')).fontSize : '', captionSize: title?.querySelector('.sf-editor-title-caption') ? getComputedStyle(title.querySelector('.sf-editor-title-caption')).fontSize : '',
           toggleIcon: Boolean(toggle?.querySelector('.sf-icon, sf-icon')), toggleBorder: toggle?.querySelector('button') ? Number.parseFloat(getComputedStyle(toggle.querySelector('button')).borderTopWidth) : -1,
           crumbs: [...(path?.querySelectorAll('sf-button > button') ?? [])].map((button) => ink(button)), variant,
@@ -584,7 +586,7 @@ try {
           sheetBg: getComputedStyle(sheet).backgroundColor, canvasBg: getComputedStyle(stage).backgroundColor,
           mark: markBox ? {top: Math.round(markBox.top - header.top), end: Math.round(header.right - markBox.right), height: Math.round(markBox.height), position: getComputedStyle(mark).position, text: mark.lastElementChild?.textContent.trim()} : null,
           headerHeight: Math.round(header.height),
-          path: {height: Math.round(path.getBoundingClientRect().height), size: getComputedStyle(path).fontSize, control: Math.round(document.querySelector('#editor .sf-editor-output-open button').getBoundingClientRect().height)},
+          path: {height: Math.round(path.getBoundingClientRect().height), size: getComputedStyle(path).fontSize, control: Math.round([...document.querySelectorAll('#editor .sf-editor-bar-end sf-button-icon > button')].find((button) => button.getBoundingClientRect().height > 0).getBoundingClientRect().height)},
           scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           ...(() => {
             // The gutter's room and the sheet's cap, read from the editor's tokens.

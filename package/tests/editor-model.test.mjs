@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, refusedClasses} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, isValueProblem, refusedClasses} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
@@ -708,4 +708,44 @@ test("E1: a Document that came in failing the check is not valid (a host saves n
     assert.equal(model.undoStack.length, steps);
     assert.equal(model.remove("stray").ok, true);
     assert.equal(model.valid, true, "removing the stray item makes the page valid again");
+});
+
+test("r1b R1 / G-24: a block the catalogue offers goes in with its own values still to fill; the check holds structure, not an empty picture", () => {
+    const model = editor();
+    const heard = [];
+    model.subscribe((event) => heard.push(event.reason));
+    // A picture, a file, an HTML block: each comes from the catalogue with a value to fill in (src, href, markup).
+    for (const type of ["content.figure", "content.file", "content.html"]) {
+        assert.equal(model.wouldKeep("insert", {type}, {parent: "a1", slot: "default", index: 1}).ok, true, type);
+    }
+    const made = model.insert({type: "content.figure"}, {parent: "a1", slot: "default", index: 1});
+    assert.equal(made.ok, true, JSON.stringify(made));
+    assert.deepEqual(heard, ["insert"]);
+    // Not saved yet: the page names the block and the value to fill in.
+    assert.equal(model.valid, false);
+    const problem = model.diagnostics()[0];
+    assert.equal(isValueProblem(problem), true, JSON.stringify(problem));
+    const at = model.atPath(problem.path);
+    assert.equal(at.node.id, made.id);
+    assert.equal(at.key, "src");
+    // The picture moves and is duplicated like any block; structure is still held.
+    assert.equal(model.moveBy(made.id, 1).ok, true);
+    assert.equal(model.duplicate(made.id).ok, true);
+    // A value edit may not leave a value empty that was filled (G-31), and filling it makes the page valid.
+    const figure = model.node(made.id);
+    figure.data.src = "/a.png";
+    model.remove(model.node("a1").slots.default.find((node) => node.type === "content.figure" && node.id !== made.id).id);
+    assert.equal(model.valid, true, JSON.stringify(model.diagnostics()));
+    // The list-item rule is not loosened by any of it.
+    model.setText("p2", "content", t("- a"));
+    const first = model.markdownShortcut("p2").id;
+    const item = model.splitText(first, 1).id;
+    assert.equal(model.move(item, {parent: "a1", slot: "default", index: 0}).reason, "invalid");
+});
+
+test("r1b R1: a value problem is a path inside a block's data or props; a placement problem is not", () => {
+    assert.equal(isValueProblem({code: "schema_min_length", path: "$.root.slots.default[0].data.src"}), true);
+    assert.equal(isValueProblem({code: "schema_required", path: "$.root.slots.default[0].data"}), true);
+    assert.equal(isValueProblem({code: "content_parent_invalid", path: "$.root.slots.default[0].slots.default[2]"}), false);
+    assert.equal(isValueProblem({code: "slot_cardinality", path: "$.root.slots.default[0].slots.items"}), false);
 });

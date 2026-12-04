@@ -39,6 +39,8 @@ interface ChangeDetail {
   scope: 'page' | 'template';
   /** Whether the Document passes the Framework's check (sf-editor 1.6.5 and later; read again here when absent). */
   valid?: boolean;
+  /** Why it does not, in plain words (with valid false). */
+  invalid?: string;
 }
 interface SiteBlock {
   type: string;
@@ -183,8 +185,6 @@ async function save(changed: Page) {
 async function keep(detail: ChangeDetail) {
   const current = page();
   if (!current) return;
-  // A Document that fails the check is not stored: the last good one stays.
-  if (!passes(detail)) return;
   const updated = new Date().toISOString();
   await save({...current, document: detail.document, updated, seed: undefined, settings: {...ownSettings(current), changes: true}});
   showTitle();
@@ -256,12 +256,13 @@ function wordsOfComponents() {
 }
 
 /** What the editor holds in the single-page mode: the host's page, its settings and whether it changed. */
-const one: {document: CompositionDocument | null; settings: PageSettings; revision: string | number | null; dirty: boolean; valid: boolean; host: HostLink | null} = {
+const one: {document: CompositionDocument | null; settings: PageSettings; revision: string | number | null; dirty: boolean; valid: boolean; invalid: string; host: HostLink | null} = {
   document: null,
   settings: {},
   revision: null,
   dirty: false,
   valid: true,
+  invalid: '',
   host: null,
 };
 
@@ -290,7 +291,21 @@ function setDirty(dirty: boolean) {
 /** Save is on only for a changed page that passes the check: a broken page is never handed back. */
 function showSave() {
   bar.save.toggleAttribute('disabled', !one.dirty || !one.valid);
+  // The button says why it is off: its title (a disabled button keeps its tooltip) and its name.
+  const title = one.valid ? t('page.saveKey') : t('page.saveBlocked', {reason: one.invalid || t('page.saveKey')});
+  bar.save.setAttribute('title', title);
+  if (one.valid) bar.save.removeAttribute('aria-description');
+  else bar.save.setAttribute('aria-description', one.invalid);
   document.body.dataset.valid = String(one.valid);
+}
+
+/** Why a changed Document fails the check: the editor's words, else the first diagnostic's code. */
+function reasonOf(detail: ChangeDetail): string {
+  if (detail.invalid) return detail.invalid;
+  const element = editor() as unknown as {invalidReason?: string};
+  if (element.invalidReason) return element.invalidReason;
+  const first = validateDocument(detail.document)[0];
+  return first ? `${first.code} ${first.path}` : '';
 }
 
 /** A page panel edit as a settings patch: an edit unpublishes nothing on its own, the host decides. */
@@ -310,6 +325,7 @@ function loadPage(payload: LoadPayload): {ok: boolean; diagnostics: Diagnostic[]
   one.settings = {...(payload.settings ?? {})};
   one.revision = payload.revision ?? null;
   one.valid = true;
+  one.invalid = '';
   editor().document = payload.document;
   showSettings();
   one.dirty = true;
@@ -335,7 +351,11 @@ function showSettings() {
 function savePage() {
   if (!one.document) return null;
   // A page that fails the check is not handed back: the host would keep a page the next load refuses.
-  if (!one.valid) return null;
+  // The editor's line says why (⌘S on a broken page is not silent).
+  if (!one.valid) {
+    (editor() as unknown as {say?(text: string): void}).say?.(t('page.saveBlocked', {reason: one.invalid}));
+    return null;
+  }
   const payload = {type: 'sf-editor:save' as const, document: editor().model?.toJSON() ?? one.document, settings: {...one.settings}, revision: one.revision};
   one.host?.post(payload);
   return payload;
@@ -352,6 +372,7 @@ async function startPage() {
   onUiLanguage((language) => {
     wordsOfComponents();
     giveSite(language);
+    showSave();
   });
   const element = editor();
   giveSite(uiLanguage());
@@ -360,6 +381,7 @@ async function startPage() {
     const detail = (event as CustomEvent<ChangeDetail>).detail;
     one.document = detail.document;
     one.valid = passes(detail);
+    one.invalid = one.valid ? '' : reasonOf(detail);
     setDirty(true);
     showSave();
   });

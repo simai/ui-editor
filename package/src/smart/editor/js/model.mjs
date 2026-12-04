@@ -39,6 +39,22 @@ const DOCUMENT = {schema: "simai.composition.document", schema_version: 1};
 // passed; the others start a mode, or (the builder's save) check the site block themselves.
 const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "saveBuilder"]);
 const HISTORY = new Set(["undo", "redo"]);
+// The changes that write a value into a block that is already there. They
+// may not leave a value the block's own schema requires empty (G-31: a
+// required field cleared). Every other change (a block inserted, moved,
+// duplicated) may bring a block whose own values are not filled in yet: a
+// picture from the catalogue is {src: ""} until a file is chosen, and the
+// canvas draws its placeholder (G-24). Placement and structure are held for
+// every change alike.
+const VALUE_EDITS = new Set(["setParam", "resetParam", "setText", "writeText", "setModifiers", "setSettings", "setSource", "setRuntime"]);
+
+/**
+ * A problem of a block's own values (a path inside its data or props:
+ * required, too short, an unsafe or empty address), as opposed to one of
+ * structure (where a block stands, how many a slot holds, an unknown type).
+ */
+export const isValueProblem = (diagnostic) => /\.(?:data|props)(?:\.|\[|$)/u.test(String(diagnostic?.path ?? ""));
+const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnostic) ? "@value" : ""}`;
 
 const text = (value) => (value ? [{type: "text", value}] : []);
 const refused = (reason) => ({ok: false, reason});
@@ -108,7 +124,7 @@ export class EditorModel {
                     this.known = null;
                     return result;
                 }
-                return this.checked(() => change.apply(this, args));
+                return this.checked(() => change.apply(this, args), {values: VALUE_EDITS.has(name)});
             };
         }
         this.buildRegistry();
@@ -440,7 +456,7 @@ export class EditorModel {
     problems() {
         if (!this.known || this.known.doc !== this.doc) {
             const counts = {};
-            for (const entry of this.validate().diagnostics ?? []) counts[entry.code] = (counts[entry.code] ?? 0) + 1;
+            for (const entry of this.validate().diagnostics ?? []) counts[problemKey(entry)] = (counts[problemKey(entry)] ?? 0) + 1;
             this.known = {doc: this.doc, counts};
         }
         return this.known.counts;
@@ -452,13 +468,40 @@ export class EditorModel {
     }
 
     /**
+     * The block a diagnostic's path names ($.root.slots.<slot>[i]... and,
+     * for a value problem, .data.<key> or .props.<key> after it), with the
+     * value's key: {node, key}.
+     */
+    atPath(path) {
+        let node = this.doc.root;
+        let key = null;
+        const rest = String(path ?? "").replace(/^\$\.root/u, "");
+        for (const match of rest.matchAll(/\.slots\.([\w-]+)\[(\d+)\]|\.(?:data|props)\.([\w-]+)/gu)) {
+            if (match[3]) {
+                key ??= match[3];
+                break;
+            }
+            const next = node?.slots?.[match[1]]?.[Number(match[2])];
+            if (!next) break;
+            node = next;
+        }
+        return {node, key};
+    }
+
+    /** What the check finds now: Composition.validate's diagnostics (empty when valid). */
+    diagnostics() {
+        return this.valid ? [] : this.validate().diagnostics ?? [];
+    }
+
+    /**
      * Runs a change and keeps it only when the Document is no worse for it:
-     * no problem code more often than before (a Document that came in with a
+     * no problem code more often than before (values: false lets a new
+     * block's own unfilled values through, see VALUE_EDITS) (a Document that came in with a
      * problem can still be edited around it). A worse change is taken back
      * whole (the Document, the choice, the history) and refused as
      * 'invalid' with the new problems; the listeners hear only kept changes.
      */
-    checked(run) {
+    checked(run, {values = true} = {}) {
         const before = {
             doc: JSON.stringify(this.doc), selected: this.selected, typing: this.typing ? {...this.typing} : null,
             undo: [...this.undoStack], redo: [...this.redoStack], typingKey: this.typingKey, typingUntil: this.typingUntil,
@@ -477,8 +520,9 @@ export class EditorModel {
         if (JSON.stringify(this.doc) !== before.doc) {
             const found = this.validate().diagnostics ?? [];
             const counts = {};
-            for (const entry of found) counts[entry.code] = (counts[entry.code] ?? 0) + 1;
-            const worse = found.filter((entry) => (counts[entry.code] ?? 0) > (known[entry.code] ?? 0));
+            for (const entry of found) counts[problemKey(entry)] = (counts[problemKey(entry)] ?? 0) + 1;
+            // A value problem counts against a value edit only; structure against every change.
+            const worse = found.filter((entry) => (values || !isValueProblem(entry)) && (counts[problemKey(entry)] ?? 0) > (known[problemKey(entry)] ?? 0));
             if (worse.length) {
                 this.doc = JSON.parse(before.doc);
                 this.next = idMaker(this.doc.root, "e");
