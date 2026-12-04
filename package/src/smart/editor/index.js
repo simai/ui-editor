@@ -221,10 +221,14 @@ class SfEditor extends EditorElement {
     applyReadOnly() {
         const seen = this.seen;
         const readOnly = this.isReadOnly;
-        if (readOnly === seen.readOnly) return false;
-        seen.readOnly = readOnly;
+        // A page read-only only because the render refused it keeps its
+        // history: the step that broke it can always be taken back.
+        const history = readOnly && !this.writeRefused;
+        const state = readOnly ? (history ? "history" : "closed") : "open";
+        if (state === seen.readOnly) return false;
+        seen.readOnly = state;
         this.finishSession(false);
-        this.main.setReadOnly(readOnly);
+        this.main.setReadOnly(readOnly, {history});
         return true;
     }
 
@@ -355,10 +359,13 @@ class SfEditor extends EditorElement {
     onModelChange(event) {
         if (event.silent) return;
         this.sent = JSON.stringify(this.main.doc);
-        this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope});
+        // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
+        const valid = this.main.valid;
+        this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope, valid});
         // With a document port the page's language is saved as a draft; the
         // template belongs to the site level, which this port does not write.
-        if (this.documentSession && this.model === this.main && event.scope !== "template") this.documentSession.edit(this.documentLanguage, JSON.parse(this.sent));
+        // A Document that fails the check is never written as a draft.
+        if (valid && this.documentSession && this.model === this.main && event.scope !== "template") this.documentSession.edit(this.documentLanguage, JSON.parse(this.sent));
     }
 
     readPreferences() {
@@ -602,11 +609,20 @@ class SfEditor extends EditorElement {
 
     /** Read-only: the readonly setting, or a port that does not let this reader write the language. */
     get isReadOnly() {
+        return this.writeRefused || Boolean(this.renderRefused);
+    }
+
+    /** The reader may not write: the readonly setting, or a port that does not let this reader write the language. */
+    get writeRefused() {
         if (this.readonly === true || this.hasAttribute("readonly")) return true;
-        if (this.renderRefused) return true;
         const session = this.documentSession;
         if (session?.element && !session.canWrite(this.documentLanguage)) return true;
         return false;
+    }
+
+    /** Whether the Document passes the Framework's check: a host saves nothing while it does not. */
+    get valid() {
+        return this.main.valid && !this.renderRefused;
     }
 
     /** The page's language when the element has it, else the main language (the first). */
@@ -1089,7 +1105,10 @@ class SfEditor extends EditorElement {
         if (element !== this.sessionElement) return;
         const id = this.sessionId;
         const content = event.detail?.content ?? readInlineDom(element);
-        this.model.setText(id, "content", content);
+        const written = this.model.setText(id, "content", content);
+        // Text the check refuses is not kept; the line says so and the
+        // text is drawn from the model again when typing ends.
+        if (written?.reason === "invalid") this.say(this.sfWord("refused-invalid"));
         this.refresh();
         const node = this.model.textNode(id);
         if (node?.type === "content.paragraph" && !id.includes(":")) {
@@ -1262,6 +1281,10 @@ class SfEditor extends EditorElement {
         if (!result.ok) return refused(result.reason);
         this.closeCatalogue();
         this.redraw();
+        // After every history step the frame, the floating bar and the gutter
+        // are placed again once the page has its new layout (the next frame
+        // after the draw): a frame left at the old place once crossed the text.
+        this.afterDraw(() => requestAnimationFrame(() => this.placeOverlays()));
         this.say(this.sfWord(direction === "redo" ? "redone-text" : "undone-text"));
         return applied();
     }
@@ -1596,7 +1619,7 @@ class SfEditor extends EditorElement {
         const empty = under.closest("[data-sf-editor-empty]");
         if (empty) {
             const place = this.model.placeInside(empty.dataset.sfEditorEmpty, empty.dataset.sfEditorSlot || undefined);
-            if (place && this.model.accepts(place.parent, place.slot, type) && !this.model.placeLock(place.parent)) return {place, rect: empty.getBoundingClientRect(), edge: "inside"};
+            if (place && this.model.accepts(place.parent, place.slot, type) && !this.model.placeLock(place.parent) && this.dropKept({place})) return {place, rect: empty.getBoundingClientRect(), edge: "inside"};
         }
         let block = this.blockAt(under);
         while (block) {
@@ -1615,18 +1638,43 @@ class SfEditor extends EditorElement {
             const outer = beside?.getBoundingClientRect();
             const outerRatio = outer ? (x - outer.left) / Math.max(1, outer.width) : 0.5;
             const besideAt = besideId ? locate(this.model.doc.root, besideId) : null;
-            if (besideAt && (outerRatio < SIDE_ZONE || outerRatio > 1 - SIDE_ZONE) && (this.drag.kind === "move" ? !locate(this.model.node(besideId), this.drag.id) : this.model.standsBeside(type)) && !this.model.placeLock(besideAt.parent.id)) {
+            if (besideAt && (outerRatio < SIDE_ZONE || outerRatio > 1 - SIDE_ZONE) && this.model.standsBeside(type) && (this.drag.kind === "move" ? !locate(this.model.node(besideId), this.drag.id) : true) && !this.model.placeLock(besideAt.parent.id)) {
                 const left = outerRatio < SIDE_ZONE;
-                return {beside: {id: besideId, side: (left !== this.isRtl) ? "left" : "right"}, rect: outer, edge: left ? "start" : "end"};
+                const beside = {id: besideId, side: (left !== this.isRtl) ? "left" : "right"};
+                if (this.dropKept({beside})) return {beside, rect: outer, edge: left ? "start" : "end"};
             }
             const after = y > rect.top + rect.height / 2;
             const place = {parent: at.parent.id, slot: at.slot, index: at.index + (after ? 1 : 0)};
             if (this.model.accepts(place.parent, place.slot, type) || (this.drag.kind === "move" && this.model.place(this.drag.id)?.parent?.id === place.parent)) {
-                if (!this.model.placeLock(place.parent)) return {place, rect, edge: after ? "after" : "before"};
+                if (!this.model.placeLock(place.parent) && this.dropKept({place})) return {place, rect, edge: after ? "after" : "before"};
             }
             block = this.blockAt(block.element.parentElement);
         }
         return null;
+    }
+
+    /**
+     * Whether a drop there would be kept: the model makes it and takes it
+     * back (wouldKeep), so a place whose result the Document's check refuses
+     * (a list item outside its list) is never offered. Asked once per place
+     * and drag. A drop on the block's own place is offered and changes nothing.
+     */
+    dropKept(target) {
+        const drag = this.drag;
+        if (!drag) return false;
+        drag.kept ??= new Map();
+        const key = JSON.stringify(target);
+        if (drag.kept.has(key)) return drag.kept.get(key);
+        let result;
+        if (drag.kind === "move") {
+            result = target.beside ? this.model.wouldKeep("dropBeside", drag.id, target.beside.id, target.beside.side) : this.model.wouldKeep("move", drag.id, target.place);
+        } else {
+            const choice = {type: drag.item.type, ...(drag.item.variant ? {variant: drag.item.variant} : {})};
+            result = target.beside ? this.model.wouldKeep("insertBeside", choice, target.beside.id, target.beside.side) : this.model.wouldKeep("insert", choice, target.place);
+        }
+        const kept = Boolean(result.ok || result.reason === "same");
+        drag.kept.set(key, kept);
+        return kept;
     }
 
     placeDropLine() {
@@ -1707,6 +1755,27 @@ class SfEditor extends EditorElement {
         menu.openFor?.(button, {side: "block-end", align: "start"});
     }
 
+    /**
+     * «More» in the bar on a narrow screen (below 600px, where the bar is two
+     * rows): help, the output and the theme, which stand in the bar as
+     * buttons of their own on a wider one.
+     */
+    openBarMenu(anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        if (!menu) return;
+        const theme = this.main.theme;
+        const themeName = theme?.label ?? theme?.name ?? "";
+        menu.entries = [
+            {id: "bar:help", text: this.sfWord("help-label"), icon: "help"},
+            {id: "bar:output", text: this.sfWord("output-open"), icon: "data_object"},
+            ...(themeName ? [{id: "bar:theme", text: this.sfWord("theme-label", {vars: {name: themeName}}), icon: "palette"}] : []),
+        ];
+        menu.dataset.for = "bar";
+        this.barMenuAnchor = anchor;
+        const button = anchor?.closest?.("sf-button-icon")?.querySelector(":scope > button, button") ?? anchor;
+        menu.openFor?.(button, {side: "block-end", align: "end"});
+    }
+
     /** The deeper steps of a field (a heading's H4–H6) in the editor's menu, under their button. */
     openStepsMenu(field, steps, anchor) {
         const menu = this.querySelector(".sf-editor-menu");
@@ -1724,6 +1793,15 @@ class SfEditor extends EditorElement {
         const menu = event.currentTarget;
         const id = menu.dataset.for;
         const action = event.detail?.entry?.id ?? event.detail?.id;
+        if (typeof action === "string" && action.startsWith("bar:")) {
+            const anchor = this.barMenuAnchor;
+            queueMicrotask(() => {
+                if (action === "bar:help") this.helpAt(anchor);
+                else if (action === "bar:output") this.openOutput("json");
+                else if (action === "bar:theme") this.showTheme();
+            });
+            return;
+        }
         if (typeof action === "string" && action.startsWith("step:")) {
             const field = this.stepsField;
             this.stepsField = null;
@@ -1945,12 +2023,17 @@ class SfEditor extends EditorElement {
 
     /** The help popover under its button in the bar. */
     toggleHelp(event) {
+        this.helpAt(event.currentTarget);
+    }
+
+    /** Opens the help under an element of the bar (its own button, or «More» on a phone), or closes it. */
+    helpAt(anchor) {
         if (this.helpOpen) {
             this.helpOpen = null;
             this.refresh();
             return;
         }
-        const rect = boxOf(event.currentTarget) ?? {bottom: 0, right: 0};
+        const rect = boxOf(anchor) ?? {bottom: 0, right: 0};
         const view = this.ownerDocument.defaultView;
         this.helpOpen = {y: rect.bottom + 4, x: Math.max(8, (view?.innerWidth ?? rect.right) - rect.right)};
         this.refresh();
@@ -2169,6 +2252,7 @@ class SfEditor extends EditorElement {
             landmarks: Boolean(this.pageLandmarks),
             save: this.saveStatus(),
             readOnly: this.isReadOnly,
+            historyOpen: this.isReadOnly && this.main.historyOpen,
             refused: this.renderRefused ?? null,
             tree: this.treeOf(model.doc.root, 0),
         };

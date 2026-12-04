@@ -3,6 +3,29 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased (round editor-r1, 2026-12-04)
+
+- `sf-editor`: every change is held to the SIMAI Framework Document check. A
+  change after which the Document fails `Composition.validate` where it did
+  not before (a list item dragged out of its list, a required field cleared)
+  is taken back before anyone hears of it and refused with «That would break
+  the page»; the page, the choice and the history stay as they were. The drop
+  line asks first (`EditorModel.wouldKeep`), so such a place is never offered.
+- `sf-editor`: undo and redo stay on a page the render refused (it is
+  read-only only because it cannot be drawn), so the step that broke it can be
+  taken back. A reader without the right to write still has no history.
+- `sf-editor`: the `change` event says `valid` (false while the Document fails
+  the check, for a page that came in broken); such a Document is never
+  written to a document port as a draft.
+- `sf-editor`: on a phone (below 600px) the bar is two rows that do not wrap
+  further: the page's name, undo, redo and the template as an icon; the
+  screens, the host's controls and «More» (help, output, theme).
+- `sf-editor`: after every undo and redo the frame and the floating bar are
+  placed again once the page has its new layout.
+- `sf-editor`: every `sf-dropdown` of the editor's own carries a
+  `data-sf-role`, so its part ids never repeat those of a dropdown drawn on the
+  page (two `sf-dropdown-1--trigger`).
+
 ## 1.6.4 — 2026-12-01
 
 - `sf-editor` 1.6.4: a block pressed or dragged in from the library hands the keys

@@ -25,15 +25,18 @@
   <div id="storage-state" class="storage-state p-x-1 p-y-1/2 text-1/2" role="status" data-t="storage.unavailable" hidden></div>
 
   <div id="editor" class="editor" data-sf-drawer-dock-host>
-    <sf-drawer id="left-panel" docked open show-close="false" gutter="var(--sf-space-1)" placement="inline-start" width="var(--pages-width, var(--sf-f8))" data-t-attr="label:panel.pages" label="Страницы">
+    <sf-drawer id="left-panel" docked open show-close="false" gutter="var(--sf-space-1)" placement="inline-start" size="1/2" data-t-attr="label:panel.pages" label="Страницы">
       <div id="pages-pane" class="flex flex-col gap-1/2">
         <h2 class="pane-title m-0" data-t="panel.pages">Страницы</h2>
         <sf-menu id="pages" orientation="vertical" data-t-attr="label:pages.list" label="Список страниц"></sf-menu>
         <sf-button id="new-page" appearance="outline" size="1/2" icon-start="add" text="Новая страница" data-t-attr="text:pages.new"></sf-button>
         <p class="muted text-1/2 m-0" data-t="pages.local">Страницы хранятся только в этом браузере.</p>
       </div>
-      <!-- Named by its own `label`, rewritten on every language switch. -->
-      <sf-resizer id="resizer-left" data-t-attr="label:panel.resizePages" label="Ширина панели страниц" target=".sf-drawer-panel" min="var(--sf-f6)" max="var(--sf-g5)" property="--pages-width" storage-key="ui-editor.pages"></sf-resizer>
+      <!-- Named by its own `label`, rewritten on every language switch. The
+           panel is the drawer's 1/2 step of the width ladder (44 characters,
+           C157 (2), C396); the resizer moves it within 1/2...2 by writing the
+           drawer's own width variable on the panel, so no width is off the ladder. -->
+      <sf-resizer id="resizer-left" data-t-attr="label:panel.resizePages" label="Ширина панели страниц" target=".sf-drawer-panel" min="var(--sf-measure-44)" max="var(--sf-measure-64)" property="--sf-drawer-width" storage-key="ui-editor.pages"></sf-resizer>
     </sf-drawer>
 
     <!-- The host's own controls stand in sf-editor's bar, one row a person
@@ -46,7 +49,7 @@
       <sf-editor id="page-editor" preferences-key="ui-editor" data-t-attr="label:canvas.label" label="Страница">
         <sf-button-icon slot="start" id="toggle-left" icon="left_panel_close" appearance="ghost" scheme="on-surface-variant" size="1/2" aria-controls="left-panel" data-t-attr="aria-label:panel.toggleLeft;title:panel.toggleLeftKey" aria-label="Панель страниц"></sf-button-icon>
         <sf-button slot="actions" id="save" appearance="default" size="1/2" icon-start="save" text="Сохранить" data-t-attr="text:page.save;title:page.saveKey" title="Сохранить (⌘S)" disabled hidden></sf-button>
-        <sf-button-group slot="actions" id="language" appearance="segmented" plate="raised" size="1/2" data-t-attr="aria-label:language.label" aria-label="Язык интерфейса" items='[{"value":"ru","label":"RU"},{"value":"en","label":"EN"}]'></sf-button-group>
+        <sf-segmented slot="actions" id="language" appearance="track" plate="raised" size="1/2" data-t-attr="aria-label:language.label" aria-label="Язык интерфейса" items='[{"value":"ru","label":"RU"},{"value":"en","label":"EN"}]'></sf-segmented>
       </sf-editor>
     </main>
   </div>

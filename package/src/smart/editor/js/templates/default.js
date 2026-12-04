@@ -27,6 +27,10 @@ import {shortcutView} from "../../../../component/kbd/js/shortcut";
 // a page with its own (banner, main, contentinfo) keeps them top level, and
 // the canvas is then an unnamed group that says its role. Every control is a Framework
 // part: sf-button, sf-button-icon, sf-segmented, sf-tabs, sf-input,
+// Every sf-dropdown of the editor's own carries a data-sf-role: its part ids
+// (the trigger's, the list's) are then the editor's role path, never the
+// document index a dropdown drawn on the page also counts (E5: two
+// sf-dropdown-1--trigger, the page's form and the page panel).
 // sf-dropdown, sf-switch, sf-tree, sf-menu-context, sf-modal, sf-skeleton,
 // sf-icon.
 /**
@@ -133,14 +137,18 @@ function bar(component, view, w) {
             <div class="sf-editor-bar-start">
                 ${slotted(component, "start")}
                 ${view.heading ? html`<span class="sf-editor-title"><strong class="sf-editor-title-name">${view.heading}</strong>${view.caption ? html`<span class="sf-editor-title-caption">${view.caption}</span>` : nothing}</span>` : nothing}
-                ${view.readOnly ? html`<span class="sf-editor-readonly-mark"><sf-icon icon="visibility" size="1/3" aria-hidden="true"></sf-icon><span>${w("read-only")}</span></span>` : html`
+                ${view.readOnly ? html`<span class="sf-editor-readonly-mark"><sf-icon icon="visibility" size="1/3" aria-hidden="true"></sf-icon><span>${w("read-only")}</span></span>` : nothing}
+                ${view.readOnly && !view.historyOpen ? nothing : html`
                 <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="undo" aria-label=${w("undo-label")} title=${`${w("undo-label")} (${keysText("mod+z")})`}
                                 ?disabled=${!model.canUndo} @click=${() => component.history("undo")}></sf-button-icon>
                 <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText("shift+mod+z")})`}
                                 ?disabled=${!model.canRedo} @click=${() => component.history("redo")}></sf-button-icon>`}
                 ${template && !view.readOnly ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
                         icon-start=${model.templateEditing ? "check" : ""} text=${w(model.templateEditing ? "template-done" : "template-edit")}
-                        @click=${() => component.toggleTemplate(!model.templateEditing)}></sf-button>` : nothing}
+                        @click=${() => component.toggleTemplate(!model.templateEditing)}></sf-button>
+                    <sf-button-icon class="sf-editor-template-toggle-icon" size="1/2" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
+                        icon=${model.templateEditing ? "check" : "web"} aria-label=${w(model.templateEditing ? "template-done" : "template-edit")} title=${w(model.templateEditing ? "template-done" : "template-edit")}
+                        @click=${() => component.toggleTemplate(!model.templateEditing)}></sf-button-icon>` : nothing}
                 ${model.templateEditing ? html`<span class="sf-editor-badge">${w("template-badge")}</span>` : nothing}
             </div>
             <sf-segmented class="sf-editor-screens" size="1/2" appearance="track" plate="raised" aria-label=${w("screen-label")}
@@ -160,6 +168,9 @@ function bar(component, view, w) {
                 ${themeName ? html`<sf-button-icon class="sf-editor-theme-open" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="palette"
                                 aria-label=${w("theme-label", {name: themeName})} title=${`${w("theme-label", {name: themeName})}. ${w("theme-read-only")}`}
                                 @click=${() => component.showTheme()}></sf-button-icon>` : nothing}
+                <sf-button-icon class="sf-editor-bar-more" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="more_vert"
+                                aria-label=${w("menu-more")} title=${w("menu-more")} aria-haspopup="menu"
+                                @click=${(event) => component.openBarMenu(event.currentTarget)}></sf-button-icon>
             </div>
         </div>
     `;
@@ -189,7 +200,7 @@ function builderBar(component, w) {
                           builder.name = String(event.currentTarget.value ?? "");
                           component.refresh();
                       }}></sf-input>
-            <sf-dropdown size="1/2" label=${w("builder-group")} .options=${component.builderGroups().map((id) => ({value: id, text: component.word(groupWordKey(id))}))}
+            <sf-dropdown size="1/2" data-sf-role="sf-editor-builder-group" label=${w("builder-group")} .options=${component.builderGroups().map((id) => ({value: id, text: component.word(groupWordKey(id))}))}
                          .value=${builder.catalogue?.group ?? "marketing"}
                          @change=${(event) => {
                              event.stopPropagation();
@@ -567,7 +578,7 @@ function pagePanel(component, view, w) {
                         @change=${change("address")}></sf-input>` : nothing}
                 ${template ? html`
                     <div class="sf-editor-page-field" data-key="template">
-                        ${options.length ? html`<sf-dropdown label=${w("template-title")} .options=${options} .value=${String(template.value ?? "")}
+                        ${options.length ? html`<sf-dropdown data-sf-role="sf-editor-page-template" label=${w("template-title")} .options=${options} .value=${String(template.value ?? "")}
                                 @change=${change("template")}></sf-dropdown>` : html`
                             <span class="sf-editor-page-label">${w("template-title")}</span><span class="sf-editor-page-value">${template.label ?? template.value ?? ""}</span>`}
                         <span class="sf-editor-hint">${template.note ?? w(component.main.rights.template ? "template-help" : "template-no-rights")}</span>
@@ -695,7 +706,7 @@ function fieldRow(component, field, w) {
             ? {value: choice.value, label: choice.text, icon: icon[choice.value], "icon-only": true}
             : {value: choice.value, label: choice.text})), value, component);
     } else if (field.choiceLabels.length) {
-        control = html`<sf-dropdown class="sf-editor-control" aria-label=${field.label} .options=${field.choiceLabels} .value=${String(value)}
+        control = html`<sf-dropdown class="sf-editor-control" data-sf-role=${`sf-editor-field-${field.key}`} aria-label=${field.label} .options=${field.choiceLabels} .value=${String(value)}
                                     @change=${(event) => component.onField(event, field)}></sf-dropdown>`;
     } else {
         const numeric = field.kind === "number" || field.kind === "integer";
@@ -762,16 +773,16 @@ function dataPanel(component, view, w) {
             return html`
                 <section class="sf-editor-group sf-editor-data-group" data-sf-density="compact" aria-label=${entry.target}>
                     <h3>${w("data-binding", {target: component.word(entry.target)})}</h3>
-                    <sf-dropdown label=${w("data-source")} placeholder=${w("data-none")} ?disabled=${!port}
+                    <sf-dropdown data-sf-role=${`sf-editor-source-${entry.target}`} label=${w("data-source")} placeholder=${w("data-none")} ?disabled=${!port}
                                  .options=${[{value: "", text: w("data-none")}, ...sources.map((item) => ({value: item.id, text: item.label}))]} .value=${ref}
                                  @change=${(event) => component.onSource(event, entry)}></sf-dropdown>
-                    ${source?.presets?.length ? html`<sf-dropdown label=${w("data-preset")}
+                    ${source?.presets?.length ? html`<sf-dropdown data-sf-role=${`sf-editor-preset-${entry.target}`} label=${w("data-preset")}
                                  .options=${[{value: "", text: w("data-own-mapping")}, ...source.presets.map((preset) => ({value: preset.id, text: preset.label ?? preset.id}))]}
                                  .value=${entry.settings.preset ?? ""}
                                  @change=${(event) => component.onSetting(event, entry, "preset")}></sf-dropdown>` : nothing}
                     ${ref && !entry.settings.preset ? html`<div class="sf-editor-mapping">
                         <h4>${w("data-mapping")}</h4>
-                        ${shapeFields.map((field) => html`<sf-dropdown label=${field}
+                        ${shapeFields.map((field) => html`<sf-dropdown data-sf-role=${`sf-editor-map-${entry.target}-${field}`} label=${field}
                                  .options=${[{value: "", text: w("data-none")}, ...fields.map((item) => ({value: item.key, text: item.label}))]}
                                  .value=${entry.settings.mapping?.[field] ?? ""}
                                  @change=${(event) => component.onMapping(event, entry, field)}></sf-dropdown>`)}
@@ -785,7 +796,7 @@ function dataPanel(component, view, w) {
         ${view.data.runtime.map((entry) => html`
             <section class="sf-editor-group sf-editor-data-group" data-sf-density="compact">
                 <h3>${w("data-runtime", {target: component.word(entry.target)})}</h3>
-                <sf-dropdown label=${w("data-follows")}
+                <sf-dropdown data-sf-role=${`sf-editor-follows-${entry.target}`} label=${w("data-follows")}
                              .options=${[{value: "", text: w("data-none")}, ...entry.publishers.map((item) => ({value: `${item.id}#${item.state}`, text: `${component.typeLabel(item.type)} · ${item.state}`}))]}
                              .value=${entry.binding?.ref ?? ""}
                              @change=${(event) => component.onRuntime(event, entry)}></sf-dropdown>

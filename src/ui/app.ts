@@ -37,6 +37,8 @@ interface ChangeDetail {
   document: CompositionDocument;
   reason: string;
   scope: 'page' | 'template';
+  /** Whether the Document passes the Framework's check (sf-editor 1.6.5 and later; read again here when absent). */
+  valid?: boolean;
 }
 interface SiteBlock {
   type: string;
@@ -56,13 +58,13 @@ interface Editor extends HTMLElement {
   connectPort(port: unknown): unknown;
 }
 
-const USED = ['sf-editor', 'sf-menu', 'sf-button-group', 'sf-drawer', 'sf-resizer', 'sf-button-icon', 'sf-button'];
+const USED = ['sf-editor', 'sf-menu', 'sf-segmented', 'sf-drawer', 'sf-resizer', 'sf-button-icon', 'sf-button'];
 /**
  * The page mode never shows the page list. On ui-c759b3cb3e31 the list's
  * sf-menu and sf-resizer stay undefined while it is not displayed (seen in
  * the page mode), so the page mode waits for its own components only.
  */
-const USED_ON_PAGE = ['sf-editor', 'sf-button-group', 'sf-button'];
+const USED_ON_PAGE = ['sf-editor', 'sf-segmented', 'sf-button'];
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const editor = () => $<Editor>('#page-editor');
 
@@ -181,6 +183,8 @@ async function save(changed: Page) {
 async function keep(detail: ChangeDetail) {
   const current = page();
   if (!current) return;
+  // A Document that fails the check is not stored: the last good one stays.
+  if (!passes(detail)) return;
   const updated = new Date().toISOString();
   await save({...current, document: detail.document, updated, seed: undefined, settings: {...ownSettings(current), changes: true}});
   showTitle();
@@ -252,13 +256,17 @@ function wordsOfComponents() {
 }
 
 /** What the editor holds in the single-page mode: the host's page, its settings and whether it changed. */
-const one: {document: CompositionDocument | null; settings: PageSettings; revision: string | number | null; dirty: boolean; host: HostLink | null} = {
+const one: {document: CompositionDocument | null; settings: PageSettings; revision: string | number | null; dirty: boolean; valid: boolean; host: HostLink | null} = {
   document: null,
   settings: {},
   revision: null,
   dirty: false,
+  valid: true,
   host: null,
 };
+
+/** Whether a changed Document passes the check: the editor's word, else the shell's own check. */
+const passes = (detail: ChangeDetail): boolean => (typeof detail.valid === 'boolean' ? detail.valid : validateDocument(detail.document).length === 0);
 
 /** Checks a Document the host gives against composition-document v1, with the site's types. */
 function validateDocument(document: unknown): Diagnostic[] {
@@ -274,9 +282,15 @@ function setDirty(dirty: boolean) {
   // An edit is a change to publish; it stays one after a save, until the host publishes.
   if (dirty) one.settings = {...one.settings, changes: true};
   showSettings();
-  bar.save.toggleAttribute('disabled', !dirty);
+  showSave();
   document.body.dataset.dirty = String(dirty);
   one.host?.post({type: 'sf-editor:dirty', dirty});
+}
+
+/** Save is on only for a changed page that passes the check: a broken page is never handed back. */
+function showSave() {
+  bar.save.toggleAttribute('disabled', !one.dirty || !one.valid);
+  document.body.dataset.valid = String(one.valid);
 }
 
 /** A page panel edit as a settings patch: an edit unpublishes nothing on its own, the host decides. */
@@ -295,6 +309,7 @@ function loadPage(payload: LoadPayload): {ok: boolean; diagnostics: Diagnostic[]
   one.document = payload.document;
   one.settings = {...(payload.settings ?? {})};
   one.revision = payload.revision ?? null;
+  one.valid = true;
   editor().document = payload.document;
   showSettings();
   one.dirty = true;
@@ -319,6 +334,8 @@ function showSettings() {
 /** Hands the page back: the host decides where it goes and answers `sf-editor:saved` with its new revision. */
 function savePage() {
   if (!one.document) return null;
+  // A page that fails the check is not handed back: the host would keep a page the next load refuses.
+  if (!one.valid) return null;
   const payload = {type: 'sf-editor:save' as const, document: editor().model?.toJSON() ?? one.document, settings: {...one.settings}, revision: one.revision};
   one.host?.post(payload);
   return payload;
@@ -340,8 +357,11 @@ async function startPage() {
   giveSite(uiLanguage());
   element.connectPort({...sourcePort(uiLanguage), saveBlock: async (manifest: SiteBlock) => void (state.siteBlocks = [...state.siteBlocks.filter((b) => b.type !== manifest.type || b.version !== manifest.version), manifest])});
   element.addEventListener('change', (event) => {
-    one.document = (event as CustomEvent<ChangeDetail>).detail.document;
+    const detail = (event as CustomEvent<ChangeDetail>).detail;
+    one.document = detail.document;
+    one.valid = passes(detail);
     setDirty(true);
+    showSave();
   });
   element.addEventListener('sf-editor-page-change', (event) => embed.setSettings(pageChange((event as CustomEvent<PageChange>).detail)));
   // Publishing and history are the host's: the press goes to it with the page's settings.

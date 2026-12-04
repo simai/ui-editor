@@ -13,6 +13,9 @@ import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, se
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
 import renderCards from "../src/core/kits/block/sample-cards/renderer.mjs";
+import quoteType from "../src/core/kits/block/sample-quote/type.json" with {type: "json"};
+import renderQuote from "../src/core/kits/block/sample-quote/renderer.mjs";
+import quoteEditor from "../src/core/kits/block/sample-quote/editor.json" with {type: "json"};
 
 const t = (value) => [{type: "text", value}];
 const DOC = {schema: "simai.composition.document", schema_version: 1};
@@ -610,4 +613,99 @@ test("1.2.0: the accent section and the grid that holds three columns on the pho
     const grid = model.insert({type: "layout.grid"}, model.placeInside(made.id));
     assert.equal(grid.ok, true, JSON.stringify(grid));
     assert.match((await model.toHTML()).html, /class="grid grid-col-3 gap-5"/u);
+});
+
+// ------------------------------------------------------------ editor-r1 E1: the Document's check
+
+/** The test page with a list (made the way a person makes one: «- » at a paragraph's start). */
+function withList() {
+    const model = editor();
+    model.setText("p2", "content", t("- a"));
+    const first = model.markdownShortcut("p2");
+    const second = model.splitText(first.id, 1);
+    model.tick(5000);
+    return {model, list: "p2", items: [first.id, second.id]};
+}
+
+test("E1: a list item dragged out of its list is no drop place, and the drop is refused with the page unchanged", () => {
+    const {model, items} = withList();
+    valid(model);
+    const heard = [];
+    model.subscribe((event) => heard.push(event.reason));
+    const before = JSON.stringify(model.doc);
+    const steps = model.undoStack.length;
+    // The drop line asks first (sf-editor dropKept): a side drop and a drop line in a text area are refused.
+    const beside = model.wouldKeep("dropBeside", items[1], "h1", "left");
+    assert.equal(beside.ok, false);
+    assert.equal(beside.reason, "invalid");
+    assert.ok(beside.diagnostics.some((entry) => entry.code === "content_parent_invalid"));
+    assert.equal(model.wouldKeep("move", items[1], {parent: "a1", slot: "default", index: 0}).reason, "invalid");
+    assert.equal(JSON.stringify(model.doc), before, "asking changes nothing");
+    assert.deepEqual(heard, [], "asking is heard by nobody");
+    // Made anyway (a keyboard path, a host's call): refused, nothing changed, nothing heard.
+    const dropped = model.dropBeside(items[1], "h1", "left");
+    assert.equal(dropped.ok, false);
+    assert.equal(dropped.reason, "invalid");
+    const moved = model.move(items[1], {parent: "a1", slot: "default", index: 0});
+    assert.equal(moved.reason, "invalid");
+    assert.equal(JSON.stringify(model.doc), before);
+    assert.equal(model.undoStack.length, steps, "a refused change leaves no step");
+    assert.deepEqual(heard, []);
+    assert.equal(model.valid, true);
+    valid(model);
+    // Inside its own list the item still moves, one step, heard once.
+    assert.equal(model.wouldKeep("move", items[1], {parent: "p2", slot: "items", index: 0}).ok, true);
+    const inside = model.move(items[1], {parent: "p2", slot: "items", index: 0});
+    assert.equal(inside.ok, true);
+    assert.deepEqual(model.node("p2").slots.items.map((node) => node.id), [items[1], items[0]]);
+    assert.equal(model.undoStack.length, steps + 1);
+    assert.deepEqual(heard, ["move"]);
+    valid(model);
+});
+
+test("E1 / G-31: a required field cleared is refused as invalid; the page stays valid and the history unchanged", () => {
+    const document = page();
+    document.root.slots.regions[1].slots.default[0].slots.default[0].slots.default.push({id: "q1", type: "sample.quote", data: {author: "Author"}, slots: {default: [{id: "qp", type: "content.paragraph", data: {content: t("Said")}}]}});
+    const model = editor({document, types: [cardsType, quoteType], editorManifests: [cardsEditor, quoteEditor], renderers: {"sample.cards": renderCards, "sample.quote": renderQuote}});
+    const made = {id: "q1"};
+    valid(model);
+    const steps = model.undoStack.length;
+    const cleared = model.setParam(made.id, "author", "");
+    assert.equal(cleared.ok, false);
+    assert.equal(cleared.reason, "invalid", "the check refuses it: the field is not a required one in the form");
+    assert.equal(model.node(made.id).data.author, "Author");
+    assert.equal(model.undoStack.length, steps);
+    valid(model);
+});
+
+test("E1: undo stays open on a page the render refused; a reader without the right gets no undo", () => {
+    const model = editor();
+    model.remove("p2");
+    assert.equal(model.canUndo, true);
+    // sf-editor: read-only because the render refused the page, the history open.
+    model.setReadOnly(true, {history: true});
+    assert.equal(model.remove("p1"), false, "nothing else changes");
+    assert.equal(model.undo().ok, true, "the step that broke it can be taken back");
+    assert.deepEqual(ids(model.node("a1").slots.default), ["h1", "p1", "p2"]);
+    assert.equal(model.redo().ok, true);
+    // Read-only because the reader may not write: the history is closed too.
+    model.setReadOnly(true);
+    assert.equal(model.undo(), false);
+    model.setReadOnly(false);
+    assert.equal(model.undo().ok, true);
+});
+
+test("E1: a Document that came in failing the check is not valid (a host saves nothing), and is still edited around its problem but never made worse", () => {
+    const broken = page();
+    const area = broken.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push({id: "stray", type: "content.list-item", data: {content: t("stray")}});
+    const model = editor({document: broken});
+    assert.equal(model.valid, false, "sf-editor's change detail says valid: false and Save stays off");
+    assert.equal(model.setText("p1", "content", t("Hello again")).ok, true, "text elsewhere is kept");
+    assert.equal(model.moveBy("p2", -1).ok, true, "so is a move that adds no problem");
+    const steps = model.undoStack.length;
+    assert.equal(model.duplicate("stray").reason, "invalid", "a second stray item is refused");
+    assert.equal(model.undoStack.length, steps);
+    assert.equal(model.remove("stray").ok, true);
+    assert.equal(model.valid, true, "removing the stray item makes the page valid again");
 });

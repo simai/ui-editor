@@ -175,7 +175,7 @@
       ]
     },
     "change": {
-      "const": "Every change dispatches change {document, reason, scope}; nothing is stored by the element. select {ids} says which block is chosen; block-save {manifest, words, changes} hands a new or changed site block to the host."
+      "const": "Every change dispatches change {document, reason, scope, valid}; nothing is stored by the element; a change after which the Document fails the Framework check is refused before it is made (reason invalid). select {ids} says which block is chosen; block-save {manifest, words, changes} hands a new or changed site block to the host."
     },
     "port": {
       "const": "connect-port {port}: simai.document-port 1.0.2 {id, capabilities, send(intent, payload)} is the page's storage (load, then drafts saved against the revision, a conflict shown with a choice); the Composition source port {sources(shape), fields(source), preview(binding, {settings, shape}), saveBlock?(manifest, words)} gives the data sources and keeps site blocks. Both may be handed; each is kept apart."
@@ -381,13 +381,14 @@
   },
   "events": {
     "change": {
-      "summary": "The page changed: {document, reason, scope}. The host saves the document; scope template means the header or footer of every page.",
+      "summary": "The page changed: {document, reason, scope, valid}. The host saves the document; scope template means the header or footer of every page. valid is false while the Document fails the SIMAI Framework check (a page that came in broken): the host keeps nothing then.",
       "payload": {
         "type": "object",
         "required": [
           "document",
           "reason",
-          "scope"
+          "scope",
+          "valid"
         ],
         "properties": {
           "document": {
@@ -401,6 +402,9 @@
               "page",
               "template"
             ]
+          },
+          "valid": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true
@@ -600,11 +604,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "37f5e2152d709a75180d8bbb01a9a2fbce09f3d263dfbf4c730b41ec3089104f"
+        "sha256": "114bea8d240da2fba6e2394893a00f0825b98247f42fff148370a31168df0196"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "1b0a7043105e1b700a515dd98f6c540440ffd8e33e7643ab040c2eddef398670"
+        "sha256": "4bf088f8a4f6b1d478e45e5008de2bdcd3bc3eee1136556e875e39241e9a5022"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -616,11 +620,11 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "97c72645554058550bd668ef815fbcd08674ff5e242a2495c168240b6b79a5f5"
+        "sha256": "aebd8713cee517f099305c2c082a8457364dfd5a85df74c9d714d25f1dc417cf"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "6840ea1ccc53376869075762b874f4079856387cdbed37ba9fd8b50492212264"
+        "sha256": "f35687e45b66f9bea13dc5e7988faf99b9e66470e8a49dc83c9ca4feb01b8874"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -632,7 +636,7 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "cdad846270bf9c25f4acf11923f187d384f8bba9f699ba224446abd540abfaeb"
+        "sha256": "2d605b559edc9e1309fd9d136790241e4c7131e7165831161b2d1fe448bf6e2c"
       },
       {
         "path": "src/smart/editor/lang/en.json",

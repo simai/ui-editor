@@ -35,6 +35,10 @@ const EDITOR_BREAKPOINTS = Object.freeze(["xs", "md", "lg"]);
 const UNDO_DEPTH = 200;
 const TYPING_PAUSE = 800;
 const DOCUMENT = {schema: "simai.composition.document", schema_version: 1};
+// Not held to the check: the history returns to a Document the check already
+// passed; the others start a mode, or (the builder's save) check the site block themselves.
+const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "saveBuilder"]);
+const HISTORY = new Set(["undo", "redo"]);
 
 const text = (value) => (value ? [{type: "text", value}] : []);
 const refused = (reason) => ({ok: false, reason});
@@ -64,6 +68,10 @@ export function normalizeRights(rights) {
 }
 
 // The methods that change the Document (or start a change); a read-only model refuses them.
+// Every one of them except those in UNCHECKED is held to the Document's check:
+// a change after which the Document fails Composition.validate where it did
+// not fail before is undone before anyone hears of it and refused as
+// 'invalid' (a list item dragged out of its list, a required field cleared).
 const MUTATORS = ["addColumn", "dropBeside", "duplicate", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
 
 export class EditorModel {
@@ -82,18 +90,39 @@ export class EditorModel {
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
+        this.historyOpen = false;
+        this.checking = false;
+        this.held = null;
         // A reader without the right to write changes nothing: every method
-        // that changes the Document answers false while readOnly is set.
+        // that changes the Document answers false while readOnly is set, but
+        // undo and redo while the history stays open (a page the render
+        // refused can always be taken back). Every other change is checked.
         for (const name of MUTATORS) {
             const change = this[name];
-            this[name] = (...args) => (this.readOnly ? false : change.apply(this, args));
+            this[name] = (...args) => {
+                if (this.readOnly && !(this.historyOpen && HISTORY.has(name))) return false;
+                if (this.checking) return change.apply(this, args);
+                if (UNCHECKED.has(name)) {
+                    // The check's count is read again after a change it did not see.
+                    const result = change.apply(this, args);
+                    this.known = null;
+                    return result;
+                }
+                return this.checked(() => change.apply(this, args));
+            };
         }
         this.buildRegistry();
         this.setDocument(options.document);
     }
 
-    setReadOnly(on) {
+    /**
+     * Read-only on or off; {history: true} keeps undo and redo open while it
+     * is on (the page is read-only because the render refused it, not
+     * because the reader may not write).
+     */
+    setReadOnly(on, {history = false} = {}) {
         this.readOnly = on === true;
+        this.historyOpen = this.readOnly && history === true;
         if (this.readOnly) {
             this.typing = null;
             this.templateEditing = false;
@@ -153,6 +182,11 @@ export class EditorModel {
     }
 
     changed(reason, extra = {}) {
+        // While a change is checked its news waits: a refused change is never heard.
+        if (this.held) {
+            this.held.push([reason, extra]);
+            return;
+        }
         for (const listener of this.listeners) listener({reason, scope: this.templateEditing ? "template" : "page", ...extra});
     }
 
@@ -398,6 +432,101 @@ export class EditorModel {
     isColumnArea(id) {
         const at = locate(this.doc.root, id);
         return Boolean(at?.parent?.type === "layout.columns");
+    }
+
+    // ------------------------------------------------------------ the check
+
+    /** The Document's problems by code: {code: count}. */
+    problems() {
+        if (!this.known || this.known.doc !== this.doc) {
+            const counts = {};
+            for (const entry of this.validate().diagnostics ?? []) counts[entry.code] = (counts[entry.code] ?? 0) + 1;
+            this.known = {doc: this.doc, counts};
+        }
+        return this.known.counts;
+    }
+
+    /** Whether the Document passes Composition.validate now (the count the check keeps). */
+    get valid() {
+        return Object.keys(this.problems()).length === 0;
+    }
+
+    /**
+     * Runs a change and keeps it only when the Document is no worse for it:
+     * no problem code more often than before (a Document that came in with a
+     * problem can still be edited around it). A worse change is taken back
+     * whole (the Document, the choice, the history) and refused as
+     * 'invalid' with the new problems; the listeners hear only kept changes.
+     */
+    checked(run) {
+        const before = {
+            doc: JSON.stringify(this.doc), selected: this.selected, typing: this.typing ? {...this.typing} : null,
+            undo: [...this.undoStack], redo: [...this.redoStack], typingKey: this.typingKey, typingUntil: this.typingUntil,
+        };
+        const known = this.problems();
+        this.checking = true;
+        this.held = [];
+        let result;
+        try {
+            result = run();
+        } finally {
+            this.checking = false;
+        }
+        const held = this.held;
+        this.held = null;
+        if (JSON.stringify(this.doc) !== before.doc) {
+            const found = this.validate().diagnostics ?? [];
+            const counts = {};
+            for (const entry of found) counts[entry.code] = (counts[entry.code] ?? 0) + 1;
+            const worse = found.filter((entry) => (counts[entry.code] ?? 0) > (known[entry.code] ?? 0));
+            if (worse.length) {
+                this.doc = JSON.parse(before.doc);
+                this.next = idMaker(this.doc.root, "e");
+                this.selected = before.selected && this.place(before.selected) ? before.selected : null;
+                this.typing = before.typing;
+                this.undoStack = before.undo;
+                this.redoStack = before.redo;
+                this.typingKey = before.typingKey;
+                this.typingUntil = before.typingUntil;
+                this.known = {doc: this.doc, counts: known};
+                return {ok: false, reason: "invalid", diagnostics: worse};
+            }
+            this.known = {doc: this.doc, counts};
+        }
+        for (const [reason, extra] of held) this.changed(reason, extra);
+        return result;
+    }
+
+    /**
+     * What a change would answer, without making it: run and taken back
+     * whatever the answer, heard by nobody ({ok} or {ok: false, reason}). The drop line asks this before it
+     * offers a place, so a place the check refuses is never shown.
+     */
+    wouldKeep(name, ...args) {
+        if (this.readOnly || !MUTATORS.includes(name) || UNCHECKED.has(name)) return refused("read-only");
+        const before = {
+            doc: JSON.stringify(this.doc), selected: this.selected, typing: this.typing ? {...this.typing} : null,
+            undo: [...this.undoStack], redo: [...this.redoStack], typingKey: this.typingKey, typingUntil: this.typingUntil,
+            next: this.next, known: this.known,
+        };
+        const listeners = this.listeners;
+        this.listeners = new Set();
+        let result;
+        try {
+            result = this[name](...args);
+        } finally {
+            this.listeners = listeners;
+            this.doc = JSON.parse(before.doc);
+            this.next = before.next;
+            this.selected = before.selected;
+            this.typing = before.typing;
+            this.undoStack = before.undo;
+            this.redoStack = before.redo;
+            this.typingKey = before.typingKey;
+            this.typingUntil = before.typingUntil;
+            this.known = before.known?.doc ? {...before.known, doc: this.doc} : null;
+        }
+        return result && typeof result === "object" ? result : refused("read-only");
     }
 
     // ------------------------------------------------------------ history
