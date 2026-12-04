@@ -54,6 +54,34 @@ const VALUE_EDITS = new Set(["setParam", "resetParam", "setText", "writeText", "
  * structure (where a block stands, how many a slot holds, an unknown type).
  */
 export const isValueProblem = (diagnostic) => /\.(?:data|props)(?:\.|\[|$)/u.test(String(diagnostic?.path ?? ""));
+/**
+ * The Document for the canvas when the render refused it only for values
+ * (a picture placed from the catalogue with no file yet: its src is empty):
+ * a copy without the values the diagnostics name, so the block is drawn as
+ * its placeholder and can be chosen and filled. The stored Document keeps
+ * them; null when a diagnostic is not about a value or names nothing found.
+ */
+export function withoutValueProblems(document, diagnostics) {
+    if (!document?.root || !diagnostics?.length || !diagnostics.every(isValueProblem)) return null;
+    const copy = JSON.parse(JSON.stringify(document));
+    let removed = 0;
+    for (const entry of diagnostics) {
+        let node = copy.root;
+        const rest = String(entry.path).replace(/^\$\.root/u, "");
+        for (const match of rest.matchAll(/\.slots\.([\w-]+)\[(\d+)\]|\.(data|props)\.([\w-]+)/gu)) {
+            if (match[3]) {
+                if (node?.[match[3]] && Object.hasOwn(node[match[3]], match[4])) {
+                    delete node[match[3]][match[4]];
+                    removed += 1;
+                }
+                break;
+            }
+            node = node?.slots?.[match[1]]?.[Number(match[2])];
+            if (!node) break;
+        }
+    }
+    return removed ? copy : null;
+}
 const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnostic) ? "@value" : ""}`;
 
 const text = (value) => (value ? [{type: "text", value}] : []);

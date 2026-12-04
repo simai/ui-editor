@@ -23,7 +23,7 @@ import {isComposed} from "../../core/js/composition/composed.mjs";
 import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "../../core/js/composition/inline-editor.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
-import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, isValueProblem, refusedClasses} from "./js/model.mjs";
+import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, isValueProblem, refusedClasses, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate} from "./js/tree.mjs";
 import {renderEditorTemplate} from "./js/templates/default.js";
@@ -425,7 +425,7 @@ class SfEditor extends EditorElement {
             // (Composition render options.embedded, SIMAI Framework pair
             // ui-0c23f6a0af12, ui-source #60). A pair before it ignores the
             // option. The HTML a site prints (toHTML) keeps the landmarks.
-            result = await Composition.render(document, {
+            const draw = (doc) => Composition.render(doc, {
                 registry: this.model.canvasRegistry,
                 preview: true,
                 options: {embedded: true},
@@ -436,6 +436,16 @@ class SfEditor extends EditorElement {
                 media: (ref) => this.mediaUrl(ref),
                 resolveBinding: (binding, context) => this.previewBinding(binding, context),
             });
+            result = await draw(document);
+            // Refused only for values not filled yet (a picture with no file):
+            // the canvas draws a copy without them, the block as its
+            // placeholder, so it can be chosen and filled. The page stays
+            // invalid and Save stays off with the reason; nothing turns read-only.
+            const lenient = !result.html ? withoutValueProblems(document, result.diagnostics) : null;
+            if (lenient) {
+                const again = await draw(lenient);
+                if (again.html) result = again;
+            }
         } catch (error) {
             result = {html: "", diagnostics: [{code: "render_failed", message: String(error?.message ?? error)}]};
         }
@@ -1708,17 +1718,18 @@ class SfEditor extends EditorElement {
         if (!drag) return false;
         drag.kept ??= new Map();
         const key = JSON.stringify(target);
-        if (drag.kept.has(key)) return drag.kept.get(key);
-        let result;
-        if (drag.kind === "move") {
-            result = target.beside ? this.model.wouldKeep("dropBeside", drag.id, target.beside.id, target.beside.side) : this.model.wouldKeep("move", drag.id, target.place);
-        } else {
-            const choice = {type: drag.item.type, ...(drag.item.variant ? {variant: drag.item.variant} : {})};
-            result = target.beside ? this.model.wouldKeep("insertBeside", choice, target.beside.id, target.beside.side) : this.model.wouldKeep("insert", choice, target.place);
+        let result = drag.kept.get(key);
+        if (!result) {
+            if (drag.kind === "move") {
+                result = target.beside ? this.model.wouldKeep("dropBeside", drag.id, target.beside.id, target.beside.side) : this.model.wouldKeep("move", drag.id, target.place);
+            } else {
+                const choice = {type: drag.item.type, ...(drag.item.variant ? {variant: drag.item.variant} : {})};
+                result = target.beside ? this.model.wouldKeep("insertBeside", choice, target.beside.id, target.beside.side) : this.model.wouldKeep("insert", choice, target.place);
+            }
+            drag.kept.set(key, result);
         }
         const kept = Boolean(result.ok || result.reason === "same");
-        drag.kept.set(key, kept);
-        // The last place refused under the pointer: said if the drop lands there (no line, nothing moves).
+        // The last place refused under the pointer, asked again or cached: said if the drop lands there (no line, nothing moves).
         if (!kept && result.reason !== "read-only") drag.refusal = result;
         return kept;
     }

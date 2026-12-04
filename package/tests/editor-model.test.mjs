@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, isValueProblem, refusedClasses} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, isValueProblem, refusedClasses, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
@@ -748,4 +748,15 @@ test("r1b R1: a value problem is a path inside a block's data or props; a placem
     assert.equal(isValueProblem({code: "schema_required", path: "$.root.slots.default[0].data"}), true);
     assert.equal(isValueProblem({code: "content_parent_invalid", path: "$.root.slots.default[0].slots.default[2]"}), false);
     assert.equal(isValueProblem({code: "slot_cardinality", path: "$.root.slots.default[0].slots.items"}), false);
+});
+
+test("r1b R1: the canvas draws a page refused only for values from a copy without them; the stored page keeps them", () => {
+    const doc = {root: {type: "layout.page", slots: {default: [{type: "demo.hero", slots: {media: [{type: "content.figure", data: {src: "", alt: "a"}}]}}]}}};
+    const copy = withoutValueProblems(doc, [{code: "schema_min_length", path: "$.root.slots.default[0].slots.media[0].data.src"}]);
+    assert.deepEqual(copy.root.slots.default[0].slots.media[0].data, {alt: "a"});
+    assert.equal(doc.root.slots.default[0].slots.media[0].data.src, "", "the stored page is not touched");
+    // A refusal about structure is not drawn around: the page stays refused.
+    assert.equal(withoutValueProblems(doc, [{code: "schema_min_length", path: "$.root.slots.default[0].slots.media[0].data.src"}, {code: "content_parent_invalid", path: "$.root.slots.default[0]"}]), null);
+    assert.equal(withoutValueProblems(doc, []), null);
+    assert.equal(withoutValueProblems(doc, [{code: "schema_required", path: "$.root.slots.default[0].slots.media[0].data.title"}]), null, "nothing to take out");
 });
