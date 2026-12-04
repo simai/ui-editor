@@ -20,6 +20,9 @@ versions in brackets.
 - `sf-editor`: on a phone (below 600px) the bar is two rows that do not wrap
   further: the page's name, undo, redo and the template as an icon; the
   screens, the host's controls and «More» (help, output, theme).
+- `sf-editor`: the library tabs keep the panel's inset at every width (the
+  inset stood on `sf-tabs`' host, which draws no box; at 768 «Блоки» touched
+  the edge).
 - `sf-editor`: after every undo and redo the frame and the floating bar are
   placed again once the page has its new layout.
 - `sf-editor`: every `sf-dropdown` of the editor's own carries a
