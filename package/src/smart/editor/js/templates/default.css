@@ -184,6 +184,19 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The same by the window's width, before the code has chosen the layout:
+     the first paint (static markup drawn for a wide window) holds still. */
+  @media not all and (min-width: 75rem) {
+    .sf-editor-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sf-editor-body > .sf-editor-left,
+    .sf-editor-body > .sf-editor-right {
+      display: none;
+    }
+  }
+
   /* A drawer's content is carried to the end of the page when the drawer
      is drawn; until then it is no part of the editor's grid. */
   .sf-editor-drawer > .sf-editor-sheet {
