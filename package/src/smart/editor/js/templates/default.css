@@ -969,7 +969,16 @@
     line-height: var(--sf-editor-small-height);
   }
 
+  /* Save off: its reason is the status bar's first row, the whole width, in sight on every screen. */
+  .sf-editor-path:has(> .sf-editor-save[data-state="invalid"]) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block-start: var(--sf-space-1\/4);
+  }
+
   .sf-editor-save[data-state="invalid"] {
+    flex: 1 0 100%;
+    order: -1;
     color: var(--sf-error);
     white-space: normal;
   }
