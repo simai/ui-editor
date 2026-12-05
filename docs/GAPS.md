@@ -5,8 +5,8 @@ who owns it and what the editor does meanwhile. A Framework defect has a
 `simai/ui-source` issue; an editor part is ordered from `simai/ui-pro`. A gap
 closes when a pinned release brings the part and the workaround goes.
 
-Pinned: Framework `ui-a2bff293ba2a` (`@simai-studio/ui@5.20261201.1039`),
-the set `editor` 1.6.4 `editor-f0af34f27e78` (`sf-editor` 1.6.4, [`framework.lock.json`](../framework.lock.json)).
+Pinned: Framework `ui-1528362d8563` (`@simai-studio/ui@5.20261204.638`),
+the set `editor` 1.7.0 `editor-dd821b37ecdb` (`sf-editor` 1.7.0, [`framework.lock.json`](../framework.lock.json)).
 The gaps below were written against `sf-editor` 1.2.0 (`pro-4032e9f6f316`
 over `ui-c759b3cb3e31`); the one-editor scenarios and the accessibility suite
 were re-run on `sf-editor` 1.6.x on 2026-12-01 (below, «The scenarios on

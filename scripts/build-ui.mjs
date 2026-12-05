@@ -5,7 +5,7 @@
 //   node scripts/build-ui.mjs
 //
 // dist/ is a static site: index.html, app.js (one esbuild bundle of src/ui),
-// app.css, the demo picture under demo/, the host demo under examples/, the pinned Framework distr/ under fw/ and the set editor's
+// app.css, framework.lock.json (the release identity), the demo picture under demo/, the host demo under examples/, the pinned Framework distr/ under fw/ and the set editor's
 // committed build (package/dist/smart) under pkg/editor/smart. Relative paths only, so it works at a site root and in a subfolder.
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -35,6 +35,9 @@ await build({
   logLevel: 'warning',
 });
 cpSync(join(ROOT, 'src/ui/index.html'), join(out, 'index.html'));
+// The release identity (pair, set version and release) beside the page, so a
+// host or a stand can say what it serves without a copy of its own.
+cpSync(join(ROOT, 'framework.lock.json'), join(out, 'framework.lock.json'));
 cpSync(join(ROOT, 'src/ui/app.css'), join(out, 'app.css'));
 // The demo site's picture, which its blocks and sources show.
 cpSync(join(ROOT, 'src/ui/demo'), join(out, 'demo'), {recursive: true});
