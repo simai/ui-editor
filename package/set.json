@@ -31,6 +31,7 @@
       "requires": [
         "cl-button",
         "cl-button-icon",
+        "cl-drawer",
         "cl-dropdown",
         "cl-editor-inline",
         "cl-empty-state",

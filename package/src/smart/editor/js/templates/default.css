@@ -11,7 +11,8 @@
      (size 1/2), labels, hints, notes and keys 12/16 (size 1/3); the page on
      the sheet keeps the site's own text. Logical properties keep RTL;
      reduced motion turns motion off. */
-  .sf-editor {
+  .sf-editor,
+  .sf-editor-sheet {
     /* The panels: 256 and 304 at every width (the prototype's 280 and 320
        less a ladder step), so the sheet keeps at least the prototype's 792
        at 1440. */
@@ -29,15 +30,18 @@
     /* The room the gutter (+ and grip) takes beside a block, and its gap:
        it grows with the ladder, so the gutter stays inside the canvas. */
     --sf-editor-gutter-room: calc(var(--sf-editor-gutter-button) * 2 + var(--sf-space-1\/4) + var(--sf-space-1\/2));
+    color: var(--sf-on-surface);
+    font-family: var(--sf-text--family);
+    font-size: var(--sf-text--size-1\/2);
+    line-height: var(--sf-text--height-1\/2);
+  }
+
+  .sf-editor {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     block-size: 100%;
     min-block-size: calc(var(--sf-space-7) * 8);
-    color: var(--sf-on-surface);
     background: var(--sf-surface-page);
-    font-family: var(--sf-text--family);
-    font-size: var(--sf-text--size-1\/2);
-    line-height: var(--sf-text--height-1\/2);
   }
 
   /* One bar row: the start (a host's own controls, undo, redo, the
@@ -61,7 +65,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--sf-space-1\/4);
+    gap: var(--sf-space-1\/3);
     min-inline-size: 0;
   }
 
@@ -173,6 +177,75 @@
     min-block-size: 0;
   }
 
+  /* Below 75rem the page takes the whole width (owner decision 2026-12-04,
+     phone variant 3): Blocks and Parameters slide in as sf-drawer (C157). */
+  .sf-editor--tablet .sf-editor-body,
+  .sf-editor--phone .sf-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The same by the window's width, before the code has chosen the layout:
+     the first paint (static markup drawn for a wide window) holds still. */
+  @media not all and (min-width: 75rem) {
+    .sf-editor-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sf-editor-body > .sf-editor-left,
+    .sf-editor-body > .sf-editor-right {
+      display: none;
+    }
+  }
+
+  /* A drawer's content is carried to the end of the page when the drawer
+     is drawn; until then it is no part of the editor's grid. */
+  .sf-editor-drawer > .sf-editor-sheet {
+    display: none;
+  }
+
+  /* A panel in a drawer: the drawer gives the inset and the edge. */
+  .sf-editor-sheet .sf-editor-left,
+  .sf-editor-sheet .sf-editor-right {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .sf-editor-sheet .sf-editor-left > sf-tabs > .sf-tabs,
+  .sf-editor-sheet .sf-editor-left-body {
+    padding-inline: 0;
+  }
+
+  /* «Move to…» and a phone's short list of blocks: one row per choice, the whole width. */
+  .sf-editor-moves,
+  .sf-editor-phone-add {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sf-space-1\/4);
+  }
+
+  .sf-editor-moves > sf-button > button,
+  .sf-editor-phone-add > sf-button > button {
+    inline-size: 100%;
+    justify-content: flex-start;
+  }
+
+  .sf-editor-wide-note {
+    margin-block-start: var(--sf-space-1\/2);
+  }
+
+  /* The chosen block's actions at the bottom of a phone's screen (C170 (4)). */
+  .sf-editor-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/3) var(--sf-space-1\/2);
+    border-block-start: var(--sf-border--width) solid var(--sf-outline-variant);
+    background: var(--sf-surface-area);
+  }
+
   .sf-editor-left,
   .sf-editor-right {
     display: flex;
@@ -188,7 +261,10 @@
     border-inline-end: var(--sf-border--width) solid var(--sf-outline-variant);
   }
 
-  .sf-editor-left > sf-tabs {
+  /* sf-tabs' host is display: contents: the inset goes on its own box, the
+     panel's inset (the body below keeps the same), so a tab never touches
+     the panel's edge (E7: at 768 the content-wide tabs stood at x 0). */
+  .sf-editor-left > sf-tabs > .sf-tabs {
     padding-inline: var(--sf-space-1\/3);
   }
 
@@ -725,6 +801,47 @@
     background: var(--sf-editor-accent);
   }
 
+  /* Drop variant 2 (owner 2026-12-04): while a block is dragged, every place
+     that takes it is outlined (a slot, not every gap between blocks). */
+  .sf-editor-allowed {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    pointer-events: none;
+  }
+
+  .sf-editor-allowed-place {
+    position: absolute;
+    border-radius: var(--sf-radius-1\/2);
+    outline: var(--sf-border--width) dashed var(--sf-editor-accent);
+    outline-offset: var(--sf-border--width);
+    background: var(--sf-primary-50--alfa-4);
+  }
+
+  /* Over a place that does not take the block: why, beside the pointer. */
+  .sf-editor-drop-hint {
+    position: fixed;
+    z-index: var(--sf-z-index-8);
+    max-inline-size: calc(var(--sf-space-7) * 5);
+    padding: var(--sf-space-1\/4) var(--sf-space-1\/3);
+    border-radius: var(--sf-radius-1\/2);
+    background: var(--sf-surface-inverse);
+    color: var(--sf-on-surface-inverse);
+    font-size: var(--sf-editor-small);
+    line-height: var(--sf-editor-small-height);
+    pointer-events: none;
+  }
+
+  .sf-editor-drop-hint[hidden] {
+    display: none;
+  }
+
+  .sf-editor-dragging.sf-editor-refused,
+  .sf-editor-dragging.sf-editor-refused * {
+    cursor: not-allowed !important;
+  }
+
   .sf-editor-drop[data-edge="inside"] {
     background: var(--sf-primary-state-select);
     outline: var(--sf-focus--width) dashed var(--sf-editor-accent);
@@ -863,6 +980,20 @@
     color: var(--sf-on-surface-variant);
     font-size: var(--sf-editor-small);
     line-height: var(--sf-editor-small-height);
+  }
+
+  /* Save off: its reason is the status bar's first row, the whole width, in sight on every screen. */
+  .sf-editor-path:has(> .sf-editor-save[data-state="invalid"]) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block-start: var(--sf-space-1\/4);
+  }
+
+  .sf-editor-save[data-state="invalid"] {
+    flex: 1 0 100%;
+    order: -1;
+    color: var(--sf-error);
+    white-space: normal;
   }
 
   .sf-editor-save[data-state="conflict"],
@@ -1321,9 +1452,51 @@
   }
 
   .sf-editor-top {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+  }
+
+  /* The status line (drop variant 2, DEV msg-6a4307a7): what happened, why a
+     change or a drop was refused and why the page cannot be saved, seen
+     under the bar a moment (the phone prototype's line) and kept for a
+     reader the whole time. */
+  .sf-editor-live {
+    position: absolute;
+    z-index: 6;
+    inset-block-start: calc(100% + var(--sf-space-1\/3));
+    left: 50%;
+    max-inline-size: min(calc(100% - var(--sf-space-1)), calc(var(--sf-space-7) * 10));
+    inline-size: max-content;
+    padding: var(--sf-space-1\/4) var(--sf-space-1\/2);
+    border-radius: var(--sf-radius-1);
+    background: var(--sf-surface-inverse);
+    color: var(--sf-on-surface-inverse);
+    box-shadow: var(--sf-shadow-overlay);
+    font-size: var(--sf-text--size-1\/2);
+    line-height: var(--sf-text--height-1\/2);
+    text-align: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .sf-editor-live[data-tone="error"] {
+    background: var(--sf-error-container);
+    color: var(--sf-on-error-container);
+  }
+
+  /* Out of sight between notices, and empty: still read by a screen reader. */
+  .sf-editor-live:not([data-shown]),
+  .sf-editor-live:empty {
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    box-shadow: none;
   }
 
   .sf-editor-output-body {
@@ -1356,37 +1529,57 @@
     white-space: nowrap;
   }
 
-  /* A narrow window: the panels stack under the page; the bar wraps, the
-     screens on a row of their own. */
-  @media (max-width: 959px) {
-    .sf-editor-body {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  /* Below 75rem the panels are drawers (see .sf-editor--tablet): the canvas
+     keeps a smaller end inset. */
+  .sf-editor--tablet .sf-editor-canvas,
+  .sf-editor--phone .sf-editor-canvas {
+    padding-inline-end: var(--sf-space-1\/2);
+  }
 
-    .sf-editor-left,
-    .sf-editor-right {
-      border: 0;
-      max-block-size: 50vh;
-    }
-
-    .sf-editor-canvas {
-      padding-inline-end: var(--sf-space-1\/2);
+  /* «More» is the narrow bar's (below 75rem): a wider bar has the buttons and the words. */
+  @media (min-width: 75rem) {
+    /* sf-button(-icon)'s host is display: contents: its button is the box. */
+    .sf-editor-bar-more > * {
+      display: none;
     }
   }
 
-  @media (max-width: 599px) {
+  /* Below 75rem (variant 3 of the tablet and phone study, owner 2026-12-04)
+     the bar is one row, as the prototype: Blocks, the page's name, undo and
+     redo at the start; Parameters, the host's controls and «More» at the
+     end. Help, the output, the theme and the template are in «More»; the
+     screens are not offered (the page is seen at the window's width). */
+  @media not all and (min-width: 75rem) {
     .sf-editor-bar {
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .sf-editor-screens > * {
-      grid-row: 2;
-      grid-column: 1 / -1;
+    .sf-editor-bar-start,
+    .sf-editor-bar-end {
+      flex-wrap: nowrap;
     }
 
-    /* The floating bar keeps the chosen block's own name only. */
-    .sf-editor-crumbs > sf-button > button,
-    .sf-editor-crumbs > .sf-editor-path-sep > * {
+    .sf-editor-title {
+      flex: 1 1 auto;
+    }
+
+    .sf-editor-screens > *,
+    .sf-editor-help-open > *,
+    .sf-editor-output-open > *,
+    .sf-editor-theme-open > * {
+      display: none;
+    }
+  }
+
+  /* A phone: redo is in «More» too, and the chosen block's actions stand at
+     the bottom (C170 (4)), not over it. */
+  @media not all and (min-width: 48rem) {
+    .sf-editor-redo > * {
+      display: none;
+    }
+
+    .sf-editor--phone .sf-editor-toolbar,
+    .sf-editor--phone .sf-editor-keys {
       display: none;
     }
   }

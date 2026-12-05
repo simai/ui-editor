@@ -30,6 +30,7 @@
     "uses": [
       "smart.button",
       "smart.button-icon",
+      "smart.drawer",
       "smart.dropdown",
       "smart.editor-inline",
       "smart.empty-state",
@@ -175,7 +176,7 @@
       ]
     },
     "change": {
-      "const": "Every change dispatches change {document, reason, scope}; nothing is stored by the element. select {ids} says which block is chosen; block-save {manifest, words, changes} hands a new or changed site block to the host."
+      "const": "Every change dispatches change {document, reason, scope, valid}; nothing is stored by the element; a change after which the Document fails the Framework check is refused before it is made (reason invalid). select {ids} says which block is chosen; block-save {manifest, words, changes} hands a new or changed site block to the host."
     },
     "port": {
       "const": "connect-port {port}: simai.document-port 1.0.2 {id, capabilities, send(intent, payload)} is the page's storage (load, then drafts saved against the revision, a conflict shown with a choice); the Composition source port {sources(shape), fields(source), preview(binding, {settings, shape}), saveBlock?(manifest, words)} gives the data sources and keeps site blocks. Both may be handed; each is kept apart."
@@ -381,13 +382,14 @@
   },
   "events": {
     "change": {
-      "summary": "The page changed: {document, reason, scope}. The host saves the document; scope template means the header or footer of every page.",
+      "summary": "The page changed: {document, reason, scope, valid}. The host saves the document; scope template means the header or footer of every page. valid is false while the Document fails the SIMAI Framework check (a page that came in broken): the host keeps nothing then.",
       "payload": {
         "type": "object",
         "required": [
           "document",
           "reason",
-          "scope"
+          "scope",
+          "valid"
         ],
         "properties": {
           "document": {
@@ -401,6 +403,9 @@
               "page",
               "template"
             ]
+          },
+          "valid": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true
@@ -600,11 +605,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "37f5e2152d709a75180d8bbb01a9a2fbce09f3d263dfbf4c730b41ec3089104f"
+        "sha256": "7012699f65c886a0d48ffd247736993b764ac565fcc2719c0f5d8b384c3e5bdc"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "1b0a7043105e1b700a515dd98f6c540440ffd8e33e7643ab040c2eddef398670"
+        "sha256": "4ab997123a17bf465ead811a3ddda40ef262767c55e32c47834ddec6b2c95358"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -616,15 +621,15 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "97c72645554058550bd668ef815fbcd08674ff5e242a2495c168240b6b79a5f5"
+        "sha256": "1091f6da7a8350f02dae7db75ec310448124915a17350e1c4092439a3856fab9"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "6840ea1ccc53376869075762b874f4079856387cdbed37ba9fd8b50492212264"
+        "sha256": "4dc23314a09b3f30124f79df538e3dee2f30937ae342fe7bf91495322bddf138"
       },
       {
         "path": "src/smart/editor/rule.js",
-        "sha256": "5794810c22347720a9a355d49fdded3eb06975c91f32062cf4317ff60a0bd07e"
+        "sha256": "a08d0529d0efa2ebfb53439c70cf90da3c960aca3b9eb7da462efe3a8f8644ce"
       },
       {
         "path": "src/smart/editor/docs.md",
@@ -632,15 +637,15 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "cdad846270bf9c25f4acf11923f187d384f8bba9f699ba224446abd540abfaeb"
+        "sha256": "e3febfac2423a9884e48b19246faaf9dafeaadde33c903417330abf5382f3378"
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "b6b147043759fb1438c8ed85d235c407cccec8e40812f30f4ce9536f4bd040fe"
+        "sha256": "28c4368e7f1f57205bb2f778fc678347a0bd4da56569754a26953a49df0fc7fc"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "2ad2c131b03546a4f405d92a86ac6fe03e99c54900622d4b264132504f6667a6"
+        "sha256": "485b64c116df6a83b337ff2f24f4a0363a5ffe8d1e8fe703957cb0df5188fe95"
       }
     ],
     "generated_runtime": []

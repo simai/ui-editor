@@ -8,11 +8,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, refusedClasses} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
 import renderCards from "../src/core/kits/block/sample-cards/renderer.mjs";
+import quoteType from "../src/core/kits/block/sample-quote/type.json" with {type: "json"};
+import renderQuote from "../src/core/kits/block/sample-quote/renderer.mjs";
+import quoteEditor from "../src/core/kits/block/sample-quote/editor.json" with {type: "json"};
 
 const t = (value) => [{type: "text", value}];
 const DOC = {schema: "simai.composition.document", schema_version: 1};
@@ -610,4 +613,193 @@ test("1.2.0: the accent section and the grid that holds three columns on the pho
     const grid = model.insert({type: "layout.grid"}, model.placeInside(made.id));
     assert.equal(grid.ok, true, JSON.stringify(grid));
     assert.match((await model.toHTML()).html, /class="grid grid-col-3 gap-5"/u);
+});
+
+// ------------------------------------------------------------ editor-r1 E1: the Document's check
+
+/** The test page with a list (made the way a person makes one: «- » at a paragraph's start). */
+function withList() {
+    const model = editor();
+    model.setText("p2", "content", t("- a"));
+    const first = model.markdownShortcut("p2");
+    const second = model.splitText(first.id, 1);
+    model.tick(5000);
+    return {model, list: "p2", items: [first.id, second.id]};
+}
+
+test("E1: a list item dragged out of its list is no drop place, and the drop is refused with the page unchanged", () => {
+    const {model, items} = withList();
+    valid(model);
+    const heard = [];
+    model.subscribe((event) => heard.push(event.reason));
+    const before = JSON.stringify(model.doc);
+    const steps = model.undoStack.length;
+    // The drop line asks first (sf-editor dropKept): a side drop and a drop line in a text area are refused.
+    const beside = model.wouldKeep("dropBeside", items[1], "h1", "left");
+    assert.equal(beside.ok, false);
+    assert.equal(beside.reason, "invalid");
+    assert.ok(beside.diagnostics.some((entry) => entry.code === "content_parent_invalid"));
+    assert.equal(model.wouldKeep("move", items[1], {parent: "a1", slot: "default", index: 0}).reason, "invalid");
+    assert.equal(JSON.stringify(model.doc), before, "asking changes nothing");
+    assert.deepEqual(heard, [], "asking is heard by nobody");
+    // Made anyway (a keyboard path, a host's call): refused, nothing changed, nothing heard.
+    const dropped = model.dropBeside(items[1], "h1", "left");
+    assert.equal(dropped.ok, false);
+    assert.equal(dropped.reason, "invalid");
+    const moved = model.move(items[1], {parent: "a1", slot: "default", index: 0});
+    assert.equal(moved.reason, "invalid");
+    assert.equal(JSON.stringify(model.doc), before);
+    assert.equal(model.undoStack.length, steps, "a refused change leaves no step");
+    assert.deepEqual(heard, []);
+    assert.equal(model.valid, true);
+    valid(model);
+    // Inside its own list the item still moves, one step, heard once.
+    assert.equal(model.wouldKeep("move", items[1], {parent: "p2", slot: "items", index: 0}).ok, true);
+    const inside = model.move(items[1], {parent: "p2", slot: "items", index: 0});
+    assert.equal(inside.ok, true);
+    assert.deepEqual(model.node("p2").slots.items.map((node) => node.id), [items[1], items[0]]);
+    assert.equal(model.undoStack.length, steps + 1);
+    assert.deepEqual(heard, ["move"]);
+    valid(model);
+});
+
+test("E1 / G-31: a required field cleared is refused as invalid; the page stays valid and the history unchanged", () => {
+    const document = page();
+    document.root.slots.regions[1].slots.default[0].slots.default[0].slots.default.push({id: "q1", type: "sample.quote", data: {author: "Author"}, slots: {default: [{id: "qp", type: "content.paragraph", data: {content: t("Said")}}]}});
+    const model = editor({document, types: [cardsType, quoteType], editorManifests: [cardsEditor, quoteEditor], renderers: {"sample.cards": renderCards, "sample.quote": renderQuote}});
+    const made = {id: "q1"};
+    valid(model);
+    const steps = model.undoStack.length;
+    const cleared = model.setParam(made.id, "author", "");
+    assert.equal(cleared.ok, false);
+    assert.equal(cleared.reason, "invalid", "the check refuses it: the field is not a required one in the form");
+    assert.equal(model.node(made.id).data.author, "Author");
+    assert.equal(model.undoStack.length, steps);
+    valid(model);
+});
+
+test("E1: undo stays open on a page the render refused; a reader without the right gets no undo", () => {
+    const model = editor();
+    model.remove("p2");
+    assert.equal(model.canUndo, true);
+    // sf-editor: read-only because the render refused the page, the history open.
+    model.setReadOnly(true, {history: true});
+    assert.equal(model.remove("p1"), false, "nothing else changes");
+    assert.equal(model.undo().ok, true, "the step that broke it can be taken back");
+    assert.deepEqual(ids(model.node("a1").slots.default), ["h1", "p1", "p2"]);
+    assert.equal(model.redo().ok, true);
+    // Read-only because the reader may not write: the history is closed too.
+    model.setReadOnly(true);
+    assert.equal(model.undo(), false);
+    model.setReadOnly(false);
+    assert.equal(model.undo().ok, true);
+});
+
+test("E1: a Document that came in failing the check is not valid (a host saves nothing), and is still edited around its problem but never made worse", () => {
+    const broken = page();
+    const area = broken.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push({id: "stray", type: "content.list-item", data: {content: t("stray")}});
+    const model = editor({document: broken});
+    assert.equal(model.valid, false, "sf-editor's change detail says valid: false and Save stays off");
+    assert.equal(model.setText("p1", "content", t("Hello again")).ok, true, "text elsewhere is kept");
+    assert.equal(model.moveBy("p2", -1).ok, true, "so is a move that adds no problem");
+    const steps = model.undoStack.length;
+    assert.equal(model.duplicate("stray").reason, "invalid", "a second stray item is refused");
+    assert.equal(model.undoStack.length, steps);
+    assert.equal(model.remove("stray").ok, true);
+    assert.equal(model.valid, true, "removing the stray item makes the page valid again");
+});
+
+test("r1b R1 / G-24: a block the catalogue offers goes in with its own values still to fill; the check holds structure, not an empty picture", () => {
+    const model = editor();
+    const heard = [];
+    model.subscribe((event) => heard.push(event.reason));
+    // A picture, a file, an HTML block: each comes from the catalogue with a value to fill in (src, href, markup).
+    for (const type of ["content.figure", "content.file", "content.html"]) {
+        assert.equal(model.wouldKeep("insert", {type}, {parent: "a1", slot: "default", index: 1}).ok, true, type);
+    }
+    const made = model.insert({type: "content.figure"}, {parent: "a1", slot: "default", index: 1});
+    assert.equal(made.ok, true, JSON.stringify(made));
+    assert.deepEqual(heard, ["insert"]);
+    // Not saved yet: the page names the block and the value to fill in.
+    assert.equal(model.valid, false);
+    const problem = model.diagnostics()[0];
+    assert.equal(isValueProblem(problem), true, JSON.stringify(problem));
+    const at = model.atPath(problem.path);
+    assert.equal(at.node.id, made.id);
+    assert.equal(at.key, "src");
+    // The picture moves and is duplicated like any block; structure is still held.
+    assert.equal(model.moveBy(made.id, 1).ok, true);
+    assert.equal(model.duplicate(made.id).ok, true);
+    // A value edit may not leave a value empty that was filled (G-31), and filling it makes the page valid.
+    const figure = model.node(made.id);
+    figure.data.src = "/a.png";
+    model.remove(model.node("a1").slots.default.find((node) => node.type === "content.figure" && node.id !== made.id).id);
+    assert.equal(model.valid, true, JSON.stringify(model.diagnostics()));
+    // The list-item rule is not loosened by any of it.
+    model.setText("p2", "content", t("- a"));
+    const first = model.markdownShortcut("p2").id;
+    const item = model.splitText(first, 1).id;
+    assert.equal(model.move(item, {parent: "a1", slot: "default", index: 0}).reason, "invalid");
+});
+
+test("r1b R1: a value problem is a path inside a block's data or props; a placement problem is not", () => {
+    assert.equal(isValueProblem({code: "schema_min_length", path: "$.root.slots.default[0].data.src"}), true);
+    assert.equal(isValueProblem({code: "schema_required", path: "$.root.slots.default[0].data"}), true);
+    assert.equal(isValueProblem({code: "content_parent_invalid", path: "$.root.slots.default[0].slots.default[2]"}), false);
+    assert.equal(isValueProblem({code: "slot_cardinality", path: "$.root.slots.default[0].slots.items"}), false);
+});
+
+test("r1b R1: the canvas draws a page refused only for values from a copy without them; the stored page keeps them", () => {
+    const doc = {root: {type: "layout.page", slots: {default: [{type: "demo.hero", slots: {media: [{type: "content.figure", data: {src: "", alt: "a"}}]}}]}}};
+    const copy = withoutValueProblems(doc, [{code: "schema_min_length", path: "$.root.slots.default[0].slots.media[0].data.src"}]);
+    assert.deepEqual(copy.root.slots.default[0].slots.media[0].data, {alt: "a"});
+    // An address the check calls unsafe (the empty src) is drawn as a media reference no host knows: the placeholder.
+    const picture = withoutValueProblems(doc, [{code: "schema_min_length", path: "$.root.slots.default[0].slots.media[0].data.src"}, {code: "unsafe_url", path: "$.root.slots.default[0].slots.media[0].data.src"}]);
+    assert.deepEqual(picture.root.slots.default[0].slots.media[0].data, {src: UNFILLED_MEDIA, alt: "a"});
+    assert.equal(doc.root.slots.default[0].slots.media[0].data.src, "", "the stored page is not touched");
+    // A refusal about structure is not drawn around: the page stays refused.
+    assert.equal(withoutValueProblems(doc, [{code: "schema_min_length", path: "$.root.slots.default[0].slots.media[0].data.src"}, {code: "content_parent_invalid", path: "$.root.slots.default[0]"}]), null);
+    assert.equal(withoutValueProblems(doc, []), null);
+    assert.equal(withoutValueProblems(doc, [{code: "schema_required", path: "$.root.slots.default[0].slots.media[0].data.title"}]), null, "nothing to take out");
+});
+
+test("r2 drop variant 2: the slots that take a block are the ones its drop would keep; a list item's are its list only", () => {
+    const {model, list, items} = withList();
+    const before = JSON.stringify(model.doc);
+    const key = (entry) => `${entry.parent}/${entry.slot}`;
+    // A list item moved: its own list, nothing else (the text areas take a list item only to break the page).
+    assert.deepEqual(model.slotsFor("content.list-item", {movingId: items[1]}).map(key), [`${list}/items`]);
+    // A paragraph moved: the open text areas, never the template's regions (locked) nor inside itself.
+    const paragraph = model.slotsFor("content.paragraph", {movingId: "p1"}).map(key);
+    assert.ok(paragraph.includes("a1/default"));
+    assert.ok(!paragraph.some((entry) => entry.startsWith("hd/") || entry.startsWith("ft/")), "the template is locked");
+    // A new block from the library is asked as its catalogue choice.
+    assert.ok(model.slotsFor("content.paragraph", {choice: {type: "content.paragraph"}}).map(key).includes("a1/default"));
+    assert.equal(JSON.stringify(model.doc), before, "asking changes nothing");
+    valid(model);
+});
+
+test("r2 drop variant 2: ⌘/Ctrl+Shift+↑↓ steps to the next place that takes the block, over the ones that do not", () => {
+    const {model, list, items} = withList();
+    // Reading order of a paragraph's places in the area: before h1, before p1, before the list, (inside the list: none), after it.
+    const places = model.placesFor("content.paragraph", {movingId: "p1"}).filter((place) => place.parent === "a1");
+    assert.deepEqual(places.map((place) => place.index), [0, 1, 2, 3]);
+    // p1 down: the next place in reading order that takes it, the first list item's text (an item holds
+    // paragraphs); every place offered is one the move would keep.
+    const all = model.placesFor("content.paragraph", {movingId: "p1"});
+    for (const place of all) assert.ok(["same", undefined].includes(model.wouldKeep("move", "p1", place).reason), JSON.stringify(place));
+    const down = model.stepPlace("p1", 1);
+    const here = all.findIndex((place) => place.parent === "a1" && place.index === 1);
+    assert.deepEqual(down, all[here + 2]);
+    assert.equal(down.parent, items[0]);
+    assert.equal(model.move("p1", down).ok, true);
+    assert.equal(model.place("p1").parent.id, items[0]);
+    // Up again: back into the area, before the list.
+    const up = model.stepPlace("p1", -1);
+    assert.deepEqual(up, {parent: "a1", slot: "default", index: 1});
+    // A list item steps inside its list only: at the list's top there is nowhere further up.
+    assert.equal(model.stepPlace(items[0], -1), null);
+    assert.deepEqual(model.stepPlace(items[0], 1), {parent: list, slot: "items", index: 2});
+    valid(model);
 });

@@ -189,16 +189,35 @@ function driver(page, origin) {
     choose: async (id) => {
       if (await d.typing()) await d.press('Escape');
       const index = await model((editor, wanted) => editor.view().tree.findIndex((row) => row.id === wanted), id);
-      await left.locator('[role="tab"]', {hasText: 'Структура'}).click();
+      // Below 75rem the left column is a drawer (owner decision 2026-12-04, tablet and phone
+      // variant 3): on a tablet «Блоки» in the bar opens it, on a phone «Ещё» → «Структура
+      // страницы». The drawer's panel is drawn at the end of the page.
+      const column = await left.count() && await left.first().isVisible();
+      const panel = column ? left : page.locator('.sf-drawer-panel').filter({has: page.locator('.sf-editor-left')});
+      if (!column) {
+        const blocks = page.locator(`${ed} .sf-editor-bar button[data-panel="left"]`);
+        if (await blocks.count() && await blocks.first().isVisible()) await blocks.first().click();
+        else {
+          await page.locator(`${ed} .sf-editor-bar-more button`).first().click();
+          await settle();
+          await page.locator('[role="menuitem"]', {hasText: 'Структура страницы'}).first().click();
+        }
+        await settle(400);
+      }
+      await panel.locator('[role="tab"]', {hasText: 'Структура'}).first().click();
       await settle();
       // sf-editor 1.3.0 draws the Structure as sf-tree: a row is chosen by its name; a branch's
       // first button is its open/close toggle, which only folds it. Before 1.3.0, a list of buttons.
       if (index >= 0) {
-        const row = left.locator('[role="treeitem"]').nth(index);
+        const row = panel.locator('[role="treeitem"]').nth(index);
         const name = row.locator('.sf-tree-item-name');
         await ((await name.count()) ? name.first() : row.locator('button').first()).click();
       }
-      await left.locator('[role="tab"]', {hasText: 'Блоки'}).click();
+      if (column) await left.locator('[role="tab"]', {hasText: 'Блоки'}).click();
+      else {
+        await page.keyboard.press('Escape');
+        await settle(400);
+      }
       // The keys act on the chosen block where a person works on it: the canvas.
       await page.evaluate(() => document.querySelector('#page-editor .sf-editor-canvas')?.focus({preventScroll: true}));
       await settle();

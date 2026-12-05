@@ -35,6 +35,62 @@ const EDITOR_BREAKPOINTS = Object.freeze(["xs", "md", "lg"]);
 const UNDO_DEPTH = 200;
 const TYPING_PAUSE = 800;
 const DOCUMENT = {schema: "simai.composition.document", schema_version: 1};
+// Not held to the check: the history returns to a Document the check already
+// passed; the others start a mode, or (the builder's save) check the site block themselves.
+const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "saveBuilder"]);
+const HISTORY = new Set(["undo", "redo"]);
+// The changes that write a value into a block that is already there. They
+// may not leave a value the block's own schema requires empty (G-31: a
+// required field cleared). Every other change (a block inserted, moved,
+// duplicated) may bring a block whose own values are not filled in yet: a
+// picture from the catalogue is {src: ""} until a file is chosen, and the
+// canvas draws its placeholder (G-24). Placement and structure are held for
+// every change alike.
+const VALUE_EDITS = new Set(["setParam", "resetParam", "setText", "writeText", "setModifiers", "setSettings", "setSource", "setRuntime"]);
+
+/**
+ * A problem of a block's own values (a path inside its data or props:
+ * required, too short, an unsafe or empty address), as opposed to one of
+ * structure (where a block stands, how many a slot holds, an unknown type).
+ */
+export const isValueProblem = (diagnostic) => /\.(?:data|props)(?:\.|\[|$)/u.test(String(diagnostic?.path ?? ""));
+/**
+ * The Document for the canvas when the render refused it only for values
+ * (a picture placed from the catalogue with no file yet: its src is empty):
+ * a copy where those values do not stop the drawing, so the block is drawn
+ * as its placeholder and can be chosen and filled. An address the check
+ * calls unsafe (an empty or partial src) becomes a media reference no host
+ * knows, which the render draws as the block's placeholder (Composition
+ * render option media, pair ui-4f5678e8c0ed); any other value is left out.
+ * The stored Document keeps them; null when a diagnostic is not about a
+ * value or names nothing found.
+ */
+export const UNFILLED_MEDIA = "media:unfilled";
+export function withoutValueProblems(document, diagnostics) {
+    if (!document?.root || !diagnostics?.length || !diagnostics.every(isValueProblem)) return null;
+    const copy = JSON.parse(JSON.stringify(document));
+    const addresses = new Set(diagnostics.filter((entry) => entry.code === "unsafe_url").map((entry) => String(entry.path)));
+    let changed = 0;
+    for (const path of new Set(diagnostics.map((entry) => String(entry.path)))) {
+        let node = copy.root;
+        const rest = path.replace(/^\$\.root/u, "");
+        for (const match of rest.matchAll(/\.slots\.([\w-]+)\[(\d+)\]|\.(data|props)\.([\w-]+)/gu)) {
+            if (match[3]) {
+                const bag = node?.[match[3]];
+                if (bag && Object.hasOwn(bag, match[4])) {
+                    if (addresses.has(path)) bag[match[4]] = UNFILLED_MEDIA;
+                    else delete bag[match[4]];
+                    changed += 1;
+                }
+                break;
+            }
+            node = node?.slots?.[match[1]]?.[Number(match[2])];
+            if (!node) break;
+        }
+    }
+    return changed ? copy : null;
+}
+const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnostic) ? "@value" : ""}`;
 
 const text = (value) => (value ? [{type: "text", value}] : []);
 const refused = (reason) => ({ok: false, reason});
@@ -64,6 +120,10 @@ export function normalizeRights(rights) {
 }
 
 // The methods that change the Document (or start a change); a read-only model refuses them.
+// Every one of them except those in UNCHECKED is held to the Document's check:
+// a change after which the Document fails Composition.validate where it did
+// not fail before is undone before anyone hears of it and refused as
+// 'invalid' (a list item dragged out of its list, a required field cleared).
 const MUTATORS = ["addColumn", "dropBeside", "duplicate", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
 
 export class EditorModel {
@@ -82,18 +142,39 @@ export class EditorModel {
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
+        this.historyOpen = false;
+        this.checking = false;
+        this.held = null;
         // A reader without the right to write changes nothing: every method
-        // that changes the Document answers false while readOnly is set.
+        // that changes the Document answers false while readOnly is set, but
+        // undo and redo while the history stays open (a page the render
+        // refused can always be taken back). Every other change is checked.
         for (const name of MUTATORS) {
             const change = this[name];
-            this[name] = (...args) => (this.readOnly ? false : change.apply(this, args));
+            this[name] = (...args) => {
+                if (this.readOnly && !(this.historyOpen && HISTORY.has(name))) return false;
+                if (this.checking) return change.apply(this, args);
+                if (UNCHECKED.has(name)) {
+                    // The check's count is read again after a change it did not see.
+                    const result = change.apply(this, args);
+                    this.known = null;
+                    return result;
+                }
+                return this.checked(() => change.apply(this, args), {values: VALUE_EDITS.has(name)});
+            };
         }
         this.buildRegistry();
         this.setDocument(options.document);
     }
 
-    setReadOnly(on) {
+    /**
+     * Read-only on or off; {history: true} keeps undo and redo open while it
+     * is on (the page is read-only because the render refused it, not
+     * because the reader may not write).
+     */
+    setReadOnly(on, {history = false} = {}) {
         this.readOnly = on === true;
+        this.historyOpen = this.readOnly && history === true;
         if (this.readOnly) {
             this.typing = null;
             this.templateEditing = false;
@@ -153,6 +234,11 @@ export class EditorModel {
     }
 
     changed(reason, extra = {}) {
+        // While a change is checked its news waits: a refused change is never heard.
+        if (this.held) {
+            this.held.push([reason, extra]);
+            return;
+        }
         for (const listener of this.listeners) listener({reason, scope: this.templateEditing ? "template" : "page", ...extra});
     }
 
@@ -398,6 +484,129 @@ export class EditorModel {
     isColumnArea(id) {
         const at = locate(this.doc.root, id);
         return Boolean(at?.parent?.type === "layout.columns");
+    }
+
+    // ------------------------------------------------------------ the check
+
+    /** The Document's problems by code: {code: count}. */
+    problems() {
+        if (!this.known || this.known.doc !== this.doc) {
+            const counts = {};
+            for (const entry of this.validate().diagnostics ?? []) counts[problemKey(entry)] = (counts[problemKey(entry)] ?? 0) + 1;
+            this.known = {doc: this.doc, counts};
+        }
+        return this.known.counts;
+    }
+
+    /** Whether the Document passes Composition.validate now (the count the check keeps). */
+    get valid() {
+        return Object.keys(this.problems()).length === 0;
+    }
+
+    /**
+     * The block a diagnostic's path names ($.root.slots.<slot>[i]... and,
+     * for a value problem, .data.<key> or .props.<key> after it), with the
+     * value's key: {node, key}.
+     */
+    atPath(path) {
+        let node = this.doc.root;
+        let key = null;
+        const rest = String(path ?? "").replace(/^\$\.root/u, "");
+        for (const match of rest.matchAll(/\.slots\.([\w-]+)\[(\d+)\]|\.(?:data|props)\.([\w-]+)/gu)) {
+            if (match[3]) {
+                key ??= match[3];
+                break;
+            }
+            const next = node?.slots?.[match[1]]?.[Number(match[2])];
+            if (!next) break;
+            node = next;
+        }
+        return {node, key};
+    }
+
+    /** What the check finds now: Composition.validate's diagnostics (empty when valid). */
+    diagnostics() {
+        return this.valid ? [] : this.validate().diagnostics ?? [];
+    }
+
+    /**
+     * Runs a change and keeps it only when the Document is no worse for it:
+     * no problem code more often than before (values: false lets a new
+     * block's own unfilled values through, see VALUE_EDITS) (a Document that came in with a
+     * problem can still be edited around it). A worse change is taken back
+     * whole (the Document, the choice, the history) and refused as
+     * 'invalid' with the new problems; the listeners hear only kept changes.
+     */
+    checked(run, {values = true} = {}) {
+        const before = {
+            doc: JSON.stringify(this.doc), selected: this.selected, typing: this.typing ? {...this.typing} : null,
+            undo: [...this.undoStack], redo: [...this.redoStack], typingKey: this.typingKey, typingUntil: this.typingUntil,
+        };
+        const known = this.problems();
+        this.checking = true;
+        this.held = [];
+        let result;
+        try {
+            result = run();
+        } finally {
+            this.checking = false;
+        }
+        const held = this.held;
+        this.held = null;
+        if (JSON.stringify(this.doc) !== before.doc) {
+            const found = this.validate().diagnostics ?? [];
+            const counts = {};
+            for (const entry of found) counts[problemKey(entry)] = (counts[problemKey(entry)] ?? 0) + 1;
+            // A value problem counts against a value edit only; structure against every change.
+            const worse = found.filter((entry) => (values || !isValueProblem(entry)) && (counts[problemKey(entry)] ?? 0) > (known[problemKey(entry)] ?? 0));
+            if (worse.length) {
+                this.doc = JSON.parse(before.doc);
+                this.next = idMaker(this.doc.root, "e");
+                this.selected = before.selected && this.place(before.selected) ? before.selected : null;
+                this.typing = before.typing;
+                this.undoStack = before.undo;
+                this.redoStack = before.redo;
+                this.typingKey = before.typingKey;
+                this.typingUntil = before.typingUntil;
+                this.known = {doc: this.doc, counts: known};
+                return {ok: false, reason: "invalid", diagnostics: worse};
+            }
+            this.known = {doc: this.doc, counts};
+        }
+        for (const [reason, extra] of held) this.changed(reason, extra);
+        return result;
+    }
+
+    /**
+     * What a change would answer, without making it: run and taken back
+     * whatever the answer, heard by nobody ({ok} or {ok: false, reason}). The drop line asks this before it
+     * offers a place, so a place the check refuses is never shown.
+     */
+    wouldKeep(name, ...args) {
+        if (this.readOnly || !MUTATORS.includes(name) || UNCHECKED.has(name)) return refused("read-only");
+        const before = {
+            doc: JSON.stringify(this.doc), selected: this.selected, typing: this.typing ? {...this.typing} : null,
+            undo: [...this.undoStack], redo: [...this.redoStack], typingKey: this.typingKey, typingUntil: this.typingUntil,
+            next: this.next, known: this.known,
+        };
+        const listeners = this.listeners;
+        this.listeners = new Set();
+        let result;
+        try {
+            result = this[name](...args);
+        } finally {
+            this.listeners = listeners;
+            this.doc = JSON.parse(before.doc);
+            this.next = before.next;
+            this.selected = before.selected;
+            this.typing = before.typing;
+            this.undoStack = before.undo;
+            this.redoStack = before.redo;
+            this.typingKey = before.typingKey;
+            this.typingUntil = before.typingUntil;
+            this.known = before.known?.doc ? {...before.known, doc: this.doc} : null;
+        }
+        return result && typeof result === "object" ? result : refused("read-only");
     }
 
     // ------------------------------------------------------------ history
@@ -823,6 +1032,72 @@ export class EditorModel {
         this.selected = id;
         this.changed("move", {id});
         return done({id, index});
+    }
+
+    /**
+     * The slots a block may go to (drop variant 2, owner 2026-12-04): every
+     * slot, in reading order, that takes the type, is not locked, is not
+     * inside the block that moves, and whose result the Document's check
+     * keeps (asked once per slot, at its end). The moved block's own slot is
+     * always one. movingId names the block that moves; a new block is asked
+     * as the catalogue choice. [{parent, slot, size}]
+     */
+    slotsFor(type, {movingId = null, choice = null} = {}) {
+        const from = movingId ? locate(this.doc.root, movingId) : null;
+        if (movingId && !from?.parent) return [];
+        const out = [];
+        walk(this.doc.root, (node) => {
+            // The moved block and everything in it are no place for it.
+            if (movingId && node.id === movingId) return false;
+            for (const slot of Object.keys(this.manifestOf(node.type)?.slots ?? {})) {
+                const size = node.slots?.[slot]?.length ?? 0;
+                const own = from?.parent?.id === node.id && from.slot === slot;
+                if (this.placeLock(node.id)) continue;
+                if (!own && !this.accepts(node.id, slot, type)) continue;
+                if (!own) {
+                    const place = {parent: node.id, slot, index: size};
+                    const result = movingId ? this.wouldKeep("move", movingId, place) : this.wouldKeep("insert", choice ?? {type}, place);
+                    if (!result.ok && result.reason !== "same") continue;
+                }
+                out.push({parent: node.id, slot, size});
+            }
+            return undefined;
+        });
+        return out;
+    }
+
+    /**
+     * Every place a block may go to, in reading order: a slot's places
+     * interleaved with what stands in it ({parent, slot, index}). ⌘/Ctrl+Shift+↑↓
+     * walks it, so a block steps over containers that would not take it.
+     */
+    placesFor(type, options = {}) {
+        const allowed = new Set(this.slotsFor(type, options).map((entry) => `${entry.parent}\u0000${entry.slot}`));
+        const movingId = options.movingId ?? null;
+        const out = [];
+        const visit = (node) => {
+            for (const slot of Object.keys(this.manifestOf(node.type)?.slots ?? {})) {
+                const list = node.slots?.[slot] ?? [];
+                const ok = allowed.has(`${node.id}\u0000${slot}`);
+                for (let index = 0; index <= list.length; index += 1) {
+                    if (ok) out.push({parent: node.id, slot, index});
+                    if (index < list.length && list[index].id !== movingId) visit(list[index]);
+                }
+            }
+        };
+        visit(this.doc.root);
+        return out;
+    }
+
+    /** The next place in reading order a block may go to, up (delta < 0) or down, or null. */
+    stepPlace(id, delta) {
+        const at = locate(this.doc.root, id);
+        if (!at?.parent) return null;
+        const list = this.placesFor(at.node.type, {movingId: id});
+        const here = list.findIndex((place) => place.parent === at.parent.id && place.slot === at.slot && place.index === at.index);
+        if (here < 0) return null;
+        // here + 1 is the place right after the block itself: nothing moves there.
+        return list[here + (delta < 0 ? -1 : 2)] ?? null;
     }
 
     /** Alt+↑↓ (and Alt+Shift+↑↓ while typing): one step among the siblings. */

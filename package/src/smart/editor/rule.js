@@ -1,6 +1,7 @@
 // Generated from component.json by scripts/generate-component-files.mjs; do not edit.
 // The editor draws its bar, panels, gutter and library from Framework parts, so those come with it.
 // The grip's menu (sf-menu-context) and the output dialog (sf-modal) open on a press, so they are fetched after the page is ready.
+// Below 75rem Blocks, Parameters and «Move to…» slide in as sf-drawer on a press (C157), so it is fetched after the page is ready too.
 SF.RuleLoader['cl-editor'] = {
   tags: ['sf-editor'],
   type: 'smart',
@@ -22,5 +23,6 @@ SF.RuleLoader['cl-editor'] = {
     { name: 'cl-menu-context', lazy: true },
     { name: 'cl-empty-state', lazy: true },
     { name: 'cl-modal', lazy: true },
+    { name: 'cl-drawer', lazy: true },
   ],
 };

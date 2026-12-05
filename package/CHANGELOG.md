@@ -3,6 +3,82 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased (round editor-r2, 2026-12-05)
+
+Owner decisions 2026-12-04: invalid drop variant 2, tablet and phone variant 3.
+
+- `sf-editor`: while a block is dragged, the places that take it are outlined
+  (`EditorModel.slotsFor`); over a place that does not, the pointer is
+  `not-allowed` and the reason stands beside it; let go there and nothing
+  moves, the reason stays in the status line.
+- `sf-editor`: the status line is in sight: a pill under the bar for 2.4 s
+  (6 s for a refusal or Save's reason, in the error colours); the text stays
+  for screen readers. Save off: its reason is the status bar's first row.
+- `sf-editor`: «Переместить в…» in the block menu (Shift+⌘/Ctrl+↓) opens a
+  drawer with only the places that take the block (`EditorModel.placesFor`);
+  ⌘/Ctrl+Shift+↑↓ steps to the next such place (`EditorModel.stepPlace`).
+- `sf-editor`: three columns only from 75rem (1200). Below, the bar is one
+  row (help, output, theme and the template in «Ещё»), «Блоки» and
+  «Параметры» slide in as `sf-drawer` (C157); on a phone they are bottom
+  sheets, the chosen block's actions (up, down, add below, hide on the
+  phone, parameters, delete) stand at the bottom, «+» offers paragraph,
+  heading, picture, list and button, and columns, the template and the block
+  builder are off with «На планшете или компьютере». While typing on a phone
+  the formatting strip has the bottom and the actions step aside.
+- `sf-editor` uses `sf-drawer` (lazy relation `cl-drawer`).
+- `sf-editor` (r2b): «Скрыть на телефоне» is a plain toggle with one name;
+  `aria-pressed` says it is on and the Framework draws the pressed look
+  (C211, C309, C393), so the console stays clean. The bar's buttons of one
+  group are 8 apart (C105). A field value the check refuses names its field
+  in the status line, and the field shows the kept value again.
+
+## Unreleased (round editor-r1, 2026-12-04)
+
+- `sf-editor`: every change is held to the SIMAI Framework Document check. A
+  change after which the Document fails `Composition.validate` where it did
+  not before (a list item dragged out of its list, a required field cleared)
+  is taken back before anyone hears of it and refused with «That would break
+  the page»; the page, the choice and the history stay as they were. The drop
+  line asks first (`EditorModel.wouldKeep`), so such a place is never offered.
+- `sf-editor`: the check tells structure from values. Where a block stands
+  and what a slot holds is held for every change; a value a block's own
+  schema requires is held only against a value edit (a field cleared). A
+  block the catalogue offers (a picture, a file, HTML) goes in with its value
+  still to fill, as before (G-24: the split hero's empty picture place takes
+  a picture again); until it is filled the page is not valid, and the line,
+  `invalidReason` and the `change` event's `invalid` say which block and
+  which value.
+- `sf-editor`: a refused drop and a part at its block's edge (Alt+↑ on the
+  first list item) say why in the line: «Этот блок стоит только внутри
+  блока «Список».». A drop on the block's own place says nothing.
+- `sf-editor`: undo and redo stay on a page the render refused (it is
+  read-only only because it cannot be drawn), so the step that broke it can be
+  taken back. A reader without the right to write still has no history.
+- `sf-editor`: the `change` event says `valid` (false while the Document fails
+  the check, for a page that came in broken); such a Document is never
+  written to a document port as a draft.
+- `sf-editor`: on a phone (below 600px) the bar is two rows that do not wrap
+  further: the page's name, undo, redo and the template as an icon; the
+  screens, the host's controls and «More» (help, output, theme).
+- `sf-editor`: the library tabs keep the panel's inset at every width (the
+  inset stood on `sf-tabs`' host, which draws no box; at 768 «Блоки» touched
+  the edge).
+- `sf-editor`: after every undo and redo the frame and the floating bar are
+  placed again once the page has its new layout.
+- `sf-editor`: every `sf-dropdown` of the editor's own carries a
+  `data-sf-role`, so its part ids never repeat those of a dropdown drawn on the
+  page (two `sf-dropdown-1--trigger`).
+- `sf-editor`: a page the render refuses only for values not filled yet (a
+  picture placed from the catalogue, its file still empty) is drawn from a
+  copy where they do not stop the drawing (an unfilled address becomes a
+  media reference no host knows, drawn as the block's placeholder; other
+  values are left out): the block can be chosen and filled and the page is no
+  longer turned read-only. Save stays off with the reason until the value is
+  filled.
+- `sf-editor`: a list item let go in a refused place says why every time; the
+  per-drag answer was cached as a bare yes/no, so a second pass over the same
+  place lost the reason and the drop was silent.
+
 ## 1.6.4 — 2026-12-01
 
 - `sf-editor` 1.6.4: a block pressed or dragged in from the library hands the keys
