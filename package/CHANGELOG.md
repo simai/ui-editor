@@ -3,7 +3,17 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased (round editor-r2, 2026-12-05)
+## 1.7.0 — 2026-12-05
+
+`sf-editor` 1.7.0, rounds editor-r1 and editor-r2 (merged from
+`round/editor-r2` b5e72f9, accepted by DEV), released over the SIMAI
+Framework pair `ui-1528362d8563` (group build 26; ui-source `b11f57eed`;
+npm `@simai-studio/ui@5.20261204.638`). New behaviour and the `change`
+event's `valid`, hence a minor version. Evidence: ui-control
+`control/evidence/2026-12-05-editor-r2b-accept`, release evidence
+`control/evidence/2026-12-05-editor-release`.
+
+### Round editor-r2 (2026-12-05)
 
 Owner decisions 2026-12-04: invalid drop variant 2, tablet and phone variant 3.
 
@@ -32,7 +42,7 @@ Owner decisions 2026-12-04: invalid drop variant 2, tablet and phone variant 3.
   group are 8 apart (C105). A field value the check refuses names its field
   in the status line, and the field shows the kept value again.
 
-## Unreleased (round editor-r1, 2026-12-04)
+### Round editor-r1 (2026-12-04)
 
 - `sf-editor`: every change is held to the SIMAI Framework Document check. A
   change after which the Document fails `Composition.validate` where it did
