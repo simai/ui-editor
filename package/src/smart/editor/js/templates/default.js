@@ -110,7 +110,7 @@ export function renderEditorTemplate(component) {
                         ${toolbar(component, view, w)}
                     </div>
                     ${pathBar(component, view, w)}
-                    ${layout === "phone" && view.selected && !view.readOnly && !component.builder ? phoneActions(component, view, w) : nothing}
+                    ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
                 </div>
                 ${wide ? right(component, view, w) : nothing}
             </div>
@@ -237,7 +237,8 @@ function phoneAdd(component, view, w) {
 
 /**
  * The chosen block's actions at the bottom of a phone's screen (C170 (4)):
- * up, down, add below, hide on the phone, parameters, delete.
+ * up, down, add below, hide on the phone, parameters, delete. While typing,
+ * the formatting strip over the keyboard has the bottom (study M6, C172 (3)).
  */
 function phoneActions(component, view, w) {
     const node = view.selected;
