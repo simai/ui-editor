@@ -2104,26 +2104,32 @@ class SfEditor extends EditorElement {
     }
 
     /**
-     * «More» in the bar on a narrow screen (below 600px, where the bar is two
-     * rows): help, the output and the theme, which stand in the bar as
-     * buttons of their own on a wider one.
+     * «More» in the bar below 75rem (one row, phone variant 3): help, the
+     * output and the theme, which stand in the bar as buttons of their own on
+     * a wider one, and the template; on a phone also redo and the structure.
      */
     openBarMenu(anchor) {
         const menu = this.querySelector(".sf-editor-menu");
         if (!menu) return;
         const theme = this.main.theme;
         const themeName = theme?.label ?? theme?.name ?? "";
-        // A phone (variant 3): redo and the structure are here; the template and
-        // the block builder are seen, off, and say they are a tablet's or a computer's.
+        // Below 75rem (variant 3) the template is here; on a phone also redo and
+        // the structure, and the template and the block builder are seen, off,
+        // and say they are a tablet's or a computer's.
+        const phone = this.layout === "phone";
         const wideOnly = {disabled: true, caption: this.sfWord("wide-only")};
         const template = this.main.hasRegions() && this.main.rights.template && !this.builder && !this.isReadOnly;
-        const builder = this.model.rights.builder && !this.builder && !this.isReadOnly;
-        menu.entries = [
-            ...(this.isReadOnly && !this.main.historyOpen ? [] : [{id: "bar:redo", text: this.sfWord("redo-label"), icon: "redo", shortcut: "shift+mod+z", disabled: !this.model.canRedo}]),
-            {id: "bar:structure", text: this.sfWord("menu-structure"), icon: "account_tree"},
-            ...(template ? [{id: "bar:template", text: this.sfWord("template-edit"), icon: "web", ...wideOnly}] : []),
+        const builder = phone && this.model.rights.builder && !this.builder && !this.isReadOnly;
+        const editing = this.model.templateEditing;
+        const own = [
+            ...(phone && !(this.isReadOnly && !this.main.historyOpen) ? [{id: "bar:redo", text: this.sfWord("redo-label"), icon: "redo", shortcut: "shift+mod+z", disabled: !this.model.canRedo}] : []),
+            ...(phone ? [{id: "bar:structure", text: this.sfWord("menu-structure"), icon: "account_tree"}] : []),
+            ...(template && !editing ? [{id: "bar:template", text: this.sfWord("template-edit"), icon: "web", ...(phone ? wideOnly : {})}] : []),
             ...(builder ? [{id: "bar:builder", text: this.sfWord("menu-builder"), icon: "dashboard_customize", ...wideOnly}] : []),
-            {type: "separator"},
+        ];
+        menu.entries = [
+            ...own,
+            ...(own.length ? [{type: "separator"}] : []),
             {id: "bar:help", text: this.sfWord("help-label"), icon: "help"},
             {id: "bar:output", text: this.sfWord("output-open"), icon: "data_object"},
             ...(themeName ? [{id: "bar:theme", text: this.sfWord("theme-label", {vars: {name: themeName}}), icon: "palette"}] : []),
@@ -2156,6 +2162,7 @@ class SfEditor extends EditorElement {
             queueMicrotask(() => {
                 if (action === "bar:redo") this.history("redo");
                 else if (action === "bar:structure") this.openPanel("left", "structure");
+                else if (action === "bar:template") this.toggleTemplate(true);
                 else if (action === "bar:help") this.helpAt(anchor);
                 else if (action === "bar:output") this.openOutput("json");
                 else if (action === "bar:theme") this.showTheme();
