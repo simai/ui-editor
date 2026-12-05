@@ -969,6 +969,11 @@
     line-height: var(--sf-editor-small-height);
   }
 
+  .sf-editor-save[data-state="invalid"] {
+    color: var(--sf-error);
+    white-space: normal;
+  }
+
   .sf-editor-save[data-state="conflict"],
   .sf-editor-save[data-state="refused"],
   .sf-editor-save[data-state="failed"] {

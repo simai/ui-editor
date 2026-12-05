@@ -2637,6 +2637,8 @@ class SfEditor extends EditorElement {
             refused: this.renderRefused ?? null,
             tree: this.treeOf(model.doc.root, 0),
             layout: this.layout,
+            // Why the page cannot be saved, in sight under the page while it holds (drop variant 2: Save off with a reason).
+            invalid: !this.renderRefused && !this.main.valid ? this.invalidReason : "",
         };
     }
 
