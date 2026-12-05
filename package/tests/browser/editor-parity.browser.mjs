@@ -448,7 +448,10 @@ try {
         };
       });
       check(`8 ${label}: the page's name (the editor's text, 14 at 1440) and caption (12) at the start of the bar`, bar.name === 'Главная' && bar.caption === 'Страница сайта · черновик' && bar.nameSize === bar.body && (options.viewport || bar.nameSize === '14px') && bar.captionSize === '12px', bar);
-      check(`8 ${label}: «Изменить шаблон» is a quiet text link with no icon`, !bar.toggleIcon && bar.toggleBorder === 0, bar);
+      // On a phone the template is not edited (owner 2026-12-04, phone variant 3): no toggle in the
+      // bar; «Ещё» offers it off, «На планшете или компьютере».
+      if (options.viewport) check(`8 ${label}: no «Изменить шаблон» in the bar of a phone`, bar.toggleBorder === -1 && !bar.toggleIcon, bar);
+      else check(`8 ${label}: «Изменить шаблон» is a quiet text link with no icon`, !bar.toggleIcon && bar.toggleBorder === 0, bar);
       await choose(tab, 'h2');
       await settle(tab, 400);
       check(`8 ${label}: every step of the status bar is on-surface-variant`, bar.crumbs.length >= 0 && await tab.evaluate(() => {
@@ -510,8 +513,14 @@ try {
         check(`8 ${label}: a quiet info card on top names SIMAI Framework, the notes are cards at the end`, /SIMAI Framework/u.test(panel.first ?? '') && panel.firstOnTop && panel.last && panel.count >= 2 && panel.size === '12px' && !/rgba\(0, 0, 0, 0\)/u.test(panel.fill), panel);
       }
       // Alignment and «show on this screen» on a heading, as the prototype (Framework 2f1865e8).
+      // On a phone the parameters are a bottom sheet (an sf-drawer, its panel at the end of body),
+      // opened from the chosen block's actions (owner 2026-12-04, phone variant 3).
+      if (options.viewport) {
+        await tab.locator('#editor .sf-editor-actions button[data-act="params"]').click();
+        await settle(tab, 600);
+      }
       const sets = await tab.evaluate(() => {
-        const right = document.querySelector('#editor .sf-editor-right');
+        const right = document.querySelector('#editor .sf-editor-right') ?? document.querySelector('.sf-drawer-panel .sf-editor-right');
         const align = right.querySelector('.sf-editor-field[data-key="align"]');
         const hidden = right.querySelector('.sf-editor-field[data-key="hidden"]');
         return {
