@@ -26,6 +26,11 @@ Owner decisions 2026-12-04: invalid drop variant 2, tablet and phone variant 3.
   builder are off with «На планшете или компьютере». While typing on a phone
   the formatting strip has the bottom and the actions step aside.
 - `sf-editor` uses `sf-drawer` (lazy relation `cl-drawer`).
+- `sf-editor` (r2b): «Скрыть на телефоне» is a plain toggle with one name;
+  `aria-pressed` says it is on and the Framework draws the pressed look
+  (C211, C309, C393), so the console stays clean. The bar's buttons of one
+  group are 8 apart (C105). A field value the check refuses names its field
+  in the status line, and the field shows the kept value again.
 
 ## Unreleased (round editor-r1, 2026-12-04)
 

@@ -2335,7 +2335,16 @@ class SfEditor extends EditorElement {
         if (field.shown) value = !value;
         if (Array.isArray(value)) value = value[0];
         const result = this.model.setParam(id, field.key, value, this.breakpoint);
-        if (!result.ok) this.say(this.sfWord(`refused-${result.reason}`), {tone: "error"});
+        if (!result.ok) {
+            // A value the check refuses names its field, and the control shows
+            // the kept value again: the redraw alone leaves what was typed,
+            // since the value it draws did not change.
+            this.say(result.reason === "invalid" ? this.sfWord("refused-invalid-field", {vars: {field: field.label}}) : this.sfWord(`refused-${result.reason}`), {tone: "error"});
+            const kept = field.value === undefined || field.value === null ? "" : field.value;
+            this.afterDraw(() => {
+                if (element.isConnected && field.kind !== "toggle" && "value" in element) element.value = String(kept);
+            });
+        }
         this.redraw();
     }
 

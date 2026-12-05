@@ -239,6 +239,9 @@ function phoneAdd(component, view, w) {
  * The chosen block's actions at the bottom of a phone's screen (C170 (4)):
  * up, down, add below, hide on the phone, parameters, delete. While typing,
  * the formatting strip over the keyboard has the bottom (study M6, C172 (3)).
+ * Hide on the phone is a toggle: one name, aria-pressed says it is on, and
+ * the Framework draws the pressed look of a ghost on-surface button (C211,
+ * C309, C393).
  */
 function phoneActions(component, view, w) {
     const node = view.selected;
@@ -252,8 +255,8 @@ function phoneActions(component, view, w) {
                             ?disabled=${!at || at.last} @click=${() => component.moveBy(node.id, 1)}></sf-button-icon>
             <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="add" aria-label=${w("plus-label")} title=${w("plus-label")} data-act="add" aria-haspopup="dialog"
                             @click=${() => component.openPanel("left", "add")}></sf-button-icon>
-            <sf-button-icon size="1" appearance=${hide.on ? "tonal" : "ghost"} scheme=${hide.on ? "primary" : "on-surface"} icon=${hide.on ? "visibility" : "visibility_off"}
-                            aria-label=${w(hide.on ? "show-phone" : "hide-phone")} title=${hide.field ? w(hide.on ? "show-phone" : "hide-phone") : w("hide-phone-none")}
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="visibility_off"
+                            aria-label=${w("hide-phone")} title=${hide.field ? w("hide-phone") : w("hide-phone-none")}
                             aria-pressed=${hide.on ? "true" : "false"} data-act="hide"
                             ?disabled=${!hide.field} @click=${() => component.togglePhoneHide(node.id)}></sf-button-icon>
             <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="tune" aria-label=${w("right-label")} title=${w("right-label")} data-act="params" aria-haspopup="dialog"

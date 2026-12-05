@@ -138,6 +138,7 @@
     "refused-item-parent": "This block stands only inside «{parent}».",
     "refused-inside-itself": "A block cannot go inside itself.",
     "refused-invalid": "That would break the page.",
+    "refused-invalid-field": "«{field}»: the page would break without this value; it is kept.",
     "refused-layout": "The layout is set by the site.",
     "refused-leaf": "This block has nothing inside.",
     "refused-limit": "No more fit here.",
