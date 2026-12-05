@@ -763,3 +763,43 @@ test("r1b R1: the canvas draws a page refused only for values from a copy withou
     assert.equal(withoutValueProblems(doc, []), null);
     assert.equal(withoutValueProblems(doc, [{code: "schema_required", path: "$.root.slots.default[0].slots.media[0].data.title"}]), null, "nothing to take out");
 });
+
+test("r2 drop variant 2: the slots that take a block are the ones its drop would keep; a list item's are its list only", () => {
+    const {model, list, items} = withList();
+    const before = JSON.stringify(model.doc);
+    const key = (entry) => `${entry.parent}/${entry.slot}`;
+    // A list item moved: its own list, nothing else (the text areas take a list item only to break the page).
+    assert.deepEqual(model.slotsFor("content.list-item", {movingId: items[1]}).map(key), [`${list}/items`]);
+    // A paragraph moved: the open text areas, never the template's regions (locked) nor inside itself.
+    const paragraph = model.slotsFor("content.paragraph", {movingId: "p1"}).map(key);
+    assert.ok(paragraph.includes("a1/default"));
+    assert.ok(!paragraph.some((entry) => entry.startsWith("hd/") || entry.startsWith("ft/")), "the template is locked");
+    // A new block from the library is asked as its catalogue choice.
+    assert.ok(model.slotsFor("content.paragraph", {choice: {type: "content.paragraph"}}).map(key).includes("a1/default"));
+    assert.equal(JSON.stringify(model.doc), before, "asking changes nothing");
+    valid(model);
+});
+
+test("r2 drop variant 2: ⌘/Ctrl+Shift+↑↓ steps to the next place that takes the block, over the ones that do not", () => {
+    const {model, list, items} = withList();
+    // Reading order of a paragraph's places in the area: before h1, before p1, before the list, (inside the list: none), after it.
+    const places = model.placesFor("content.paragraph", {movingId: "p1"}).filter((place) => place.parent === "a1");
+    assert.deepEqual(places.map((place) => place.index), [0, 1, 2, 3]);
+    // p1 down: the next place in reading order that takes it, the first list item's text (an item holds
+    // paragraphs); every place offered is one the move would keep.
+    const all = model.placesFor("content.paragraph", {movingId: "p1"});
+    for (const place of all) assert.ok(["same", undefined].includes(model.wouldKeep("move", "p1", place).reason), JSON.stringify(place));
+    const down = model.stepPlace("p1", 1);
+    const here = all.findIndex((place) => place.parent === "a1" && place.index === 1);
+    assert.deepEqual(down, all[here + 2]);
+    assert.equal(down.parent, items[0]);
+    assert.equal(model.move("p1", down).ok, true);
+    assert.equal(model.place("p1").parent.id, items[0]);
+    // Up again: back into the area, before the list.
+    const up = model.stepPlace("p1", -1);
+    assert.deepEqual(up, {parent: "a1", slot: "default", index: 1});
+    // A list item steps inside its list only: at the list's top there is nowhere further up.
+    assert.equal(model.stepPlace(items[0], -1), null);
+    assert.deepEqual(model.stepPlace(items[0], 1), {parent: list, slot: "items", index: 2});
+    valid(model);
+});

@@ -288,6 +288,23 @@
     "upload-label": "Upload a file for {name}",
     "upload-busy": "Uploading…",
     "upload-done": "The file is uploaded",
-    "upload-failed": "The file is not uploaded: {reason}"
+    "upload-failed": "The file is not uploaded: {reason}",
+    "move-to": "Move to…",
+    "move-to-end": "{place}: to the end",
+    "move-to-note": "Only the places that take «{type}» are shown.",
+    "moved-into": "Moved: {place}",
+    "move-none-up": "There is no place for «{type}» above.",
+    "move-none-down": "There is no place for «{type}» below.",
+    "wide-only": "On a tablet or a computer",
+    "menu-structure": "Page structure",
+    "menu-builder": "Block builder",
+    "phone-add-note": "Cards, columns and forms are added on a tablet or a computer.",
+    "phone-layout-note": "The number of columns, widths and the block's template are changed on a tablet or a computer.",
+    "hide-phone": "Hide on the phone",
+    "show-phone": "Show on the phone",
+    "hide-phone-none": "This block cannot be hidden by screen.",
+    "hidden-phone-text": "Hidden on the phone",
+    "shown-phone-text": "Shown everywhere",
+    "actions-label": "Block actions"
   }
 }

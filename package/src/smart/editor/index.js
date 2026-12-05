@@ -25,8 +25,8 @@ import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
 import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, isValueProblem, refusedClasses, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
-import {isPlainObject, locate} from "./js/tree.mjs";
-import {renderEditorTemplate} from "./js/templates/default.js";
+import {isPlainObject, locate, walk} from "./js/tree.mjs";
+import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
 import {DocumentSession, isDocumentPort} from "./js/document-port.mjs";
 import manifest from "./component.json";
 import en from "./lang/en.json";
@@ -53,6 +53,9 @@ const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list
 // The part of a block's width a drop near its side counts as a side drop.
 const SIDE_ZONE = 0.18;
 const DRAG_THRESHOLD = 4;
+// How long the status line stands in sight (the phone prototype's 2.4 s; a refusal longer).
+const NOTICE_MS = 2400;
+const NOTICE_ERROR_MS = 6000;
 const SCREEN_ORDER = ["desktop", "tablet", "phone"];
 const SCREEN_ICONS = {desktop: "desktop_windows", tablet: "tablet_mac", phone: "smartphone"};
 const STATES = ["auto", "empty", "error", "loading"];
@@ -159,6 +162,13 @@ class SfEditor extends EditorElement {
         this.documentSession = null;
         this.documentLanguage = "";
         this.uploading = "";
+        // The panel that slides in below 75rem (owner decision 2026-12-04, phone variant 3):
+        // "" closed, "left" (Blocks, or on a phone the short «add below» list or the structure), "right" (Parameters), "move" (Move to…).
+        this.panel = "";
+        this.panelMode = "";
+        this.moveTo = null;
+        this.layoutQueries = null;
+        this.noticeTimer = 0;
     }
 
     // ------------------------------------------------------------ inputs
@@ -169,6 +179,24 @@ class SfEditor extends EditorElement {
 
     get breakpoint() {
         return SCREENS[this.screenName];
+    }
+
+    /**
+     * The editor's layout by the window (owner decision 2026-12-04, variant 3
+     * of control/studies/2026-12-04-editor-on-tablet-and-phone): «wide» from
+     * 75rem keeps the three columns; «tablet» from 48rem draws the page the
+     * whole width and slides Blocks and Parameters in as sf-drawer (C157);
+     * «phone» below it edits the content only (text, pictures, order,
+     * hiding, simple blocks), and columns, the template and the block
+     * builder say they are for a tablet or a computer.
+     */
+    get layout() {
+        const media = globalThis.matchMedia;
+        if (!this.layoutQueries && typeof media === "function") this.layoutQueries = {wide: media("(min-width: 75rem)"), tablet: media("(min-width: 48rem)")};
+        const queries = this.layoutQueries;
+        if (!queries) return "wide";
+        if (queries.wide.matches) return "wide";
+        return queries.tablet.matches ? "tablet" : "phone";
     }
 
     get locale() {
@@ -1149,7 +1177,7 @@ class SfEditor extends EditorElement {
         const written = this.model.setText(id, "content", content);
         // Text the check refuses is not kept; the line says so and the
         // text is drawn from the model again when typing ends.
-        if (written?.reason === "invalid") this.say(this.sfWord("refused-invalid"));
+        if (written?.reason === "invalid") this.say(this.sfWord("refused-invalid"), {tone: "error"});
         this.refresh();
         const node = this.model.textNode(id);
         if (node?.type === "content.paragraph" && !id.includes(":")) {
@@ -1238,6 +1266,11 @@ class SfEditor extends EditorElement {
             // Enter on a site block's instance goes into its first text (G-40).
             if (result.reason === "closed" && this.typeInInstance(id)) return;
             this.choose(this.model.selected);
+            return;
+        }
+        if (mod && event.shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+            event.preventDefault();
+            this.stepMove(id, key === "ArrowUp" ? -1 : 1);
             return;
         }
         if (event.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
@@ -1337,8 +1370,8 @@ class SfEditor extends EditorElement {
             // A part at its block's edge (the first list item and Alt+↑) stays in its block: said so.
             const at = this.model.place(id);
             const part = at?.node && ["content.list-item", "content.tab", "content.step"].includes(at.node.type);
-            if (result.reason === "edge" && part) this.say(this.sfWord("refused-item-parent", {vars: {parent: this.typeLabel(at.parent.type)}}));
-            else if (result) this.say(this.refusalText(result));
+            if (result.reason === "edge" && part) this.say(this.sfWord("refused-item-parent", {vars: {parent: this.typeLabel(at.parent.type)}}), {tone: "error"});
+            else if (result) this.say(this.refusalText(result), {tone: "error"});
             return;
         }
         this.redraw();
@@ -1348,7 +1381,7 @@ class SfEditor extends EditorElement {
 
     run(result, said) {
         if (!result.ok) {
-            this.say(this.refusalText(result));
+            this.say(this.refusalText(result), {tone: "error"});
             return result;
         }
         this.redraw();
@@ -1363,13 +1396,28 @@ class SfEditor extends EditorElement {
      * meets nodes it did not make (writing into a template part broke every
      * later render, G-27).
      */
-    say(text) {
+    say(text, {tone = ""} = {}) {
         // While the page cannot be saved, every word in the line says why too.
         const reason = this.main && !this.main.valid ? this.invalidReason : "";
         if (reason && text && !text.includes(reason)) text = `${text} ${reason}`;
         this.notice = text;
         const live = this.querySelector(".sf-editor-live");
-        if (live) live.textContent = text;
+        if (!live) return;
+        live.textContent = text;
+        // Drop variant 2 (owner 2026-12-04): the line is seen, not only heard. It
+        // stands under the bar a moment (the phone prototype's 2.4 s), a refusal
+        // or a reason the page cannot be saved longer; the text stays for a reader.
+        const error = tone === "error" || Boolean(reason && text);
+        live.dataset.tone = error ? "error" : "";
+        clearTimeout(this.noticeTimer);
+        if (!text) {
+            delete live.dataset.shown;
+            return;
+        }
+        live.dataset.shown = "";
+        this.noticeTimer = setTimeout(() => {
+            if (live.isConnected) delete live.dataset.shown;
+        }, error ? NOTICE_ERROR_MS : NOTICE_MS);
     }
 
     // ------------------------------------------------------------ the catalogue
@@ -1576,6 +1624,10 @@ class SfEditor extends EditorElement {
             event.stopPropagation();
             this.hintUsed();
             this.openGripMenu(id, event.currentTarget);
+        } else if ((event.metaKey || event.ctrlKey) && event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.stepMove(id, event.key === "ArrowUp" ? -1 : 1);
         } else if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
             event.preventDefault();
             event.stopPropagation();
@@ -1624,16 +1676,19 @@ class SfEditor extends EditorElement {
                 this.drag = {...what, target: null};
                 this.finishSession(false);
                 this.classList.add("sf-editor-dragging");
+                // Drop variant 2 (owner 2026-12-04): every place that takes the block is outlined from the start.
+                this.drag.allowed = this.allowedSlots(this.drag);
                 this.placeOverlays();
             }
             next.preventDefault();
             this.drag.refusal = null;
             this.drag.target = this.dropTarget(next.clientX, next.clientY);
+            this.drag.point = {x: next.clientX, y: next.clientY};
             this.placeDropLine();
         };
         const end = (last) => {
             controller.abort();
-            this.classList.remove("sf-editor-dragging");
+            this.classList.remove("sf-editor-dragging", "sf-editor-refused");
             const drag = this.drag;
             this.drag = null;
             this.placeDropLine();
@@ -1644,8 +1699,9 @@ class SfEditor extends EditorElement {
             }
             if (last.type === "pointercancel" || !drag?.target) {
                 this.placeOverlays();
-                // Let go where the check refused every place: the line says why nothing moved.
-                if (last.type !== "pointercancel" && drag?.refusal) this.say(this.refusalText(drag.refusal));
+                // Let go where no place takes the block: the line says why nothing moved.
+                const why = last.type === "pointercancel" ? "" : this.dropRefusal(drag, last.clientX, last.clientY);
+                if (why) this.say(why, {tone: "error"});
                 return;
             }
             this.dropOn(drag, drag.target);
@@ -1734,7 +1790,82 @@ class SfEditor extends EditorElement {
         return kept;
     }
 
+    /**
+     * The slots that take the dragged block (drop variant 2): the model's
+     * answer, with the element each is drawn in: the slot's own holder in
+     * its block, else the block, else the page for the page's own slot.
+     */
+    allowedSlots(drag) {
+        const type = drag.kind === "move" ? this.model.node(drag.id)?.type : drag.item?.type;
+        if (!type || this.isReadOnly) return [];
+        const choice = drag.kind === "move" ? null : {type, ...(drag.item.variant ? {variant: drag.item.variant} : {})};
+        const slots = this.model.slotsFor(type, drag.kind === "move" ? {movingId: drag.id} : {choice});
+        const out = [];
+        const seen = new Set();
+        for (const entry of slots) {
+            const block = this.blockElement(entry.parent);
+            const holder = block ? [...block.querySelectorAll(`[data-sf-composition-slot="${cssEscape(entry.slot)}"]`)].find((candidate) => candidate.closest(`[${ID}]`) === block) ?? block : entry.parent === this.model.doc.root.id ? this.pageElement : null;
+            if (!holder || seen.has(holder)) continue;
+            seen.add(holder);
+            out.push({...entry, element: holder});
+        }
+        return out;
+    }
+
+    /** Why a drop at a point is refused, or "" when the point is not on the page. */
+    dropRefusal(drag, x, y) {
+        if (!drag) return "";
+        const under = this.ownerDocument.elementFromPoint(x, y);
+        if (!under || !this.pageElement?.contains(under)) return "";
+        return drag.refusal ? this.refusalText(drag.refusal) : this.sfWord("refused-place");
+    }
+
+    /** The outlines of the places that take the dragged block, and the reason at the pointer over one that does not. */
+    placeAllowed() {
+        const layer = this.querySelector(".sf-editor-allowed");
+        const hint = this.querySelector(".sf-editor-drop-hint");
+        const canvas = this.canvasElement;
+        const drag = this.drag;
+        if (layer) {
+            if (!drag?.allowed?.length || !canvas) layer.replaceChildren();
+            else {
+                const box = canvas.getBoundingClientRect();
+                const doc = this.ownerDocument;
+                const boxes = drag.allowed.map((entry) => {
+                    const rect = entry.element.getBoundingClientRect();
+                    const outline = doc.createElement("div");
+                    outline.className = "sf-editor-allowed-place";
+                    Object.assign(outline.style, {
+                        insetBlockStart: `${rect.top - box.top + canvas.scrollTop}px`,
+                        insetInlineStart: `${(this.isRtl ? box.right - rect.right : rect.left - box.left) + canvas.scrollLeft}px`,
+                        inlineSize: `${rect.width}px`,
+                        blockSize: `${rect.height}px`,
+                    });
+                    return outline;
+                });
+                layer.replaceChildren(...boxes);
+            }
+        }
+        const why = drag && !drag.target && drag.point ? this.dropRefusal(drag, drag.point.x, drag.point.y) : "";
+        this.classList.toggle("sf-editor-refused", Boolean(why));
+        if (!hint) return;
+        if (!why) {
+            hint.hidden = true;
+            return;
+        }
+        hint.textContent = why;
+        hint.hidden = false;
+        // Beside the pointer, under it, as the prototype; kept inside the window.
+        const width = hint.offsetWidth;
+        const view = this.ownerDocument.documentElement.clientWidth;
+        Object.assign(hint.style, {
+            top: `${drag.point.y + 24}px`,
+            left: `${Math.max(8, Math.min(drag.point.x + 12, view - width - 8))}px`,
+        });
+    }
+
     placeDropLine() {
+        this.placeAllowed();
         const line = this.querySelector(".sf-editor-drop");
         const canvas = this.canvasElement;
         if (!line || !canvas) return;
@@ -1793,6 +1924,157 @@ class SfEditor extends EditorElement {
         });
     }
 
+    // ------------------------------------------------------------ moving to a place (drop variant 2)
+
+    /** ⌘/Ctrl+Shift+↑↓: the block goes to the next place up or down that takes it, over containers that do not. */
+    stepMove(id, delta) {
+        const node = this.model.node(id);
+        if (!node) return;
+        const place = this.model.stepPlace(id, delta);
+        if (!place) {
+            this.say(this.sfWord(delta < 0 ? "move-none-up" : "move-none-down", {vars: {type: this.typeLabel(node.type)}}), {tone: "error"});
+            return;
+        }
+        const from = this.model.place(id)?.parent?.id;
+        const typing = Boolean(this.session);
+        this.finishSession(false);
+        const result = this.model.move(id, place);
+        if (!result.ok) {
+            this.say(this.refusalText(result), {tone: "error"});
+            return;
+        }
+        this.redraw();
+        this.afterDraw(() => {
+            if (typing) this.activate(id, "end");
+            this.blockElement(id)?.scrollIntoView?.({block: "nearest", inline: "nearest"});
+            requestAnimationFrame(() => this.placeOverlays());
+        });
+        this.say(place.parent === from ? this.sfWord("moved-text") : this.sfWord("moved-into", {vars: {place: this.placeName(place.parent)}}));
+    }
+
+    /** A place's name for a person: the page, or the block's name with its first words. */
+    placeName(id) {
+        if (!id || id === this.model.doc.root.id) return this.sfWord("path-page");
+        const node = this.model.node(id);
+        if (!node) return "";
+        let words = excerptOf(node);
+        if (!words) walk(node, (inner) => {
+            if (words || inner === node) return words ? false : undefined;
+            words = excerptOf(inner);
+            return words ? false : undefined;
+        });
+        return words ? `${this.typeLabel(node.type)} «${words}»` : this.typeLabel(node.type);
+    }
+
+    /** «Move to…»: the drawer lists the places that take the block, only those (each to its end). */
+    openMoveTo(id) {
+        const node = this.model.node(id);
+        const at = this.model.place(id);
+        if (!node || !at?.parent) return;
+        const places = this.model.slotsFor(node.type, {movingId: id}).map((entry) => ({
+            ...entry,
+            name: this.placeName(entry.parent),
+            current: entry.parent === at.parent.id && entry.slot === at.slot,
+        }));
+        this.moveTo = {id, type: node.type, places};
+        this.openPanel("move");
+    }
+
+    moveInto(id, place) {
+        this.closePanel();
+        this.moveTo = null;
+        const result = this.model.move(id, {parent: place.parent, slot: place.slot, index: place.size});
+        if (!result.ok) {
+            // Its own place, already the last: nothing to move.
+            this.say(result.reason === "same" ? this.sfWord("refused-same") : this.refusalText(result), {tone: result.reason === "same" ? "" : "error"});
+            return;
+        }
+        this.redraw();
+        this.afterDraw(() => {
+            this.blockElement(id)?.scrollIntoView?.({block: "nearest", inline: "nearest"});
+            this.canvasElement?.focus({preventScroll: true});
+            requestAnimationFrame(() => this.placeOverlays());
+        });
+        this.say(this.sfWord("moved-into", {vars: {place: place.name}}));
+    }
+
+    // ------------------------------------------------------------ panels below 75rem (phone variant 3)
+
+    /** The drawer of a panel: left (Blocks; on a phone the add list or the structure), right (Parameters), move. */
+    drawerOf(name) {
+        return this.querySelector(`sf-drawer[data-sf-editor-drawer="${name}"]`);
+    }
+
+    async openPanel(name, mode = "") {
+        if (this.panel && this.panel !== name) this.closePanel();
+        this.panel = name;
+        this.panelMode = mode;
+        if (name === "left" && mode === "structure") this.leftTab = "structure";
+        else if (name === "left" && !mode) this.leftTab = "blocks";
+        this.refresh();
+        const drawer = await this.defined(() => this.drawerOf(name), "sf-drawer", "open");
+        if (!drawer || this.panel !== name) return;
+        // The drawer takes its placement from the render: opened after it.
+        requestAnimationFrame(() => {
+            if (this.panel === name) drawer.open();
+        });
+    }
+
+    closePanel() {
+        const name = this.panel;
+        this.panel = "";
+        this.panelMode = "";
+        if (name) {
+            const drawer = this.drawerOf(name);
+            if (drawer?.openState) drawer.close?.({reason: "api"});
+        }
+    }
+
+    /** A drawer closed by its ×, Escape, the scrim or a swipe: the editor forgets it was open. */
+    panelClosed(name) {
+        if (this.panel !== name) return;
+        this.panel = "";
+        this.panelMode = "";
+        if (name === "move") this.moveTo = null;
+        this.refresh();
+    }
+
+    /** The blocks a phone adds below the chosen block (the short list), each type once. */
+    phoneItems() {
+        const place = this.model.selected ? this.model.placeAfter(this.model.selected) : null;
+        const items = catalogueAt(this.model, place, {word: (key) => this.word(key), groups: CATALOGUE_GROUPS}).items;
+        return PHONE_TYPES.map((type) => items.find((item) => item.type === type)).filter(Boolean);
+    }
+
+    phoneInsert(item) {
+        const place = this.model.selected ? this.model.placeAfter(this.model.selected) : null;
+        this.closePanel();
+        const choice = {type: item.type, ...(item.variant ? {variant: item.variant} : {})};
+        this.keysOnCanvas(this.insertChoice(choice, place && this.model.accepts(place.parent, place.slot, item.type) ? place : null, item));
+    }
+
+    /** Whether a block can be hidden on the phone (its visibility field) and is. */
+    phoneHide(id) {
+        const field = id ? this.model.fields(id, SCREENS.phone).find((entry) => entry.key === "hidden" || entry.target === "hidden") : null;
+        return {field, on: field ? field.value === true : false};
+    }
+
+    togglePhoneHide(id) {
+        const {field, on} = this.phoneHide(id);
+        if (!field) {
+            this.say(this.sfWord("hide-phone-none"), {tone: "error"});
+            return;
+        }
+        // Set for the phone only: the wider screens keep their own value.
+        const result = this.model.setParam(id, field.key, !on, SCREENS.phone);
+        if (!result.ok) {
+            this.say(this.refusalText(result), {tone: "error"});
+            return;
+        }
+        this.redraw();
+        this.say(this.sfWord(on ? "shown-phone-text" : "hidden-phone-text"));
+    }
+
     // ------------------------------------------------------------ the grip menu
 
     openGripMenu(id, anchor) {
@@ -1802,12 +2084,16 @@ class SfEditor extends EditorElement {
         const node = this.model.node(id);
         const at = locate(this.model.doc.root, id);
         const columns = node?.type === "layout.columns";
+        // On a phone the layout is a tablet's or a computer's (variant 3): seen, off, and said why.
+        const phone = this.layout === "phone";
+        const wideOnly = phone ? {disabled: true, caption: this.sfWord("wide-only")} : {};
         const entries = [
             {id: "up", text: this.sfWord("menu-up"), icon: "arrow_upward", shortcut: "alt+up", disabled: !at || at.index === 0},
             {id: "down", text: this.sfWord("menu-down"), icon: "arrow_downward", shortcut: "alt+down", disabled: !at?.parent || at.index >= at.parent.slots[at.slot].length - 1},
+            {id: "move-to", text: this.sfWord("move-to"), icon: "move_down", shortcut: "shift+mod+down", disabled: !at?.parent},
             {id: "duplicate", text: this.sfWord("menu-duplicate"), icon: "content_copy", shortcut: "mod+d"},
-            ...(this.model.rights.layout ? [{id: "columns", text: this.sfWord(columns ? "menu-add-column" : "menu-columns"), icon: "view_column", disabled: columns && node.slots?.columns?.length >= MAX_COLUMNS}] : []),
-            ...(this.model.rights.builder && !this.builder ? [{id: "build", text: this.sfWord(isComposed(this.model.manifestOf(node?.type)) ? "menu-change-block" : "menu-make-block"), icon: "dashboard_customize"}] : []),
+            ...(this.model.rights.layout ? [{id: "columns", text: this.sfWord(columns ? "menu-add-column" : "menu-columns"), icon: "view_column", disabled: phone || (columns && node.slots?.columns?.length >= MAX_COLUMNS), ...wideOnly}] : []),
+            ...(this.model.rights.builder && !this.builder ? [{id: "build", text: this.sfWord(isComposed(this.model.manifestOf(node?.type)) ? "menu-change-block" : "menu-make-block"), icon: "dashboard_customize", ...wideOnly}] : []),
             {id: "remove", text: this.sfWord("menu-remove"), icon: "delete", danger: true, shortcut: "backspace"},
         ];
         menu.entries = entries;
@@ -1827,7 +2113,17 @@ class SfEditor extends EditorElement {
         if (!menu) return;
         const theme = this.main.theme;
         const themeName = theme?.label ?? theme?.name ?? "";
+        // A phone (variant 3): redo and the structure are here; the template and
+        // the block builder are seen, off, and say they are a tablet's or a computer's.
+        const wideOnly = {disabled: true, caption: this.sfWord("wide-only")};
+        const template = this.main.hasRegions() && this.main.rights.template && !this.builder && !this.isReadOnly;
+        const builder = this.model.rights.builder && !this.builder && !this.isReadOnly;
         menu.entries = [
+            ...(this.isReadOnly && !this.main.historyOpen ? [] : [{id: "bar:redo", text: this.sfWord("redo-label"), icon: "redo", shortcut: "shift+mod+z", disabled: !this.model.canRedo}]),
+            {id: "bar:structure", text: this.sfWord("menu-structure"), icon: "account_tree"},
+            ...(template ? [{id: "bar:template", text: this.sfWord("template-edit"), icon: "web", ...wideOnly}] : []),
+            ...(builder ? [{id: "bar:builder", text: this.sfWord("menu-builder"), icon: "dashboard_customize", ...wideOnly}] : []),
+            {type: "separator"},
             {id: "bar:help", text: this.sfWord("help-label"), icon: "help"},
             {id: "bar:output", text: this.sfWord("output-open"), icon: "data_object"},
             ...(themeName ? [{id: "bar:theme", text: this.sfWord("theme-label", {vars: {name: themeName}}), icon: "palette"}] : []),
@@ -1858,7 +2154,9 @@ class SfEditor extends EditorElement {
         if (typeof action === "string" && action.startsWith("bar:")) {
             const anchor = this.barMenuAnchor;
             queueMicrotask(() => {
-                if (action === "bar:help") this.helpAt(anchor);
+                if (action === "bar:redo") this.history("redo");
+                else if (action === "bar:structure") this.openPanel("left", "structure");
+                else if (action === "bar:help") this.helpAt(anchor);
                 else if (action === "bar:output") this.openOutput("json");
                 else if (action === "bar:theme") this.showTheme();
             });
@@ -1869,7 +2167,7 @@ class SfEditor extends EditorElement {
             this.stepsField = null;
             if (!field || id !== this.model.selected) return;
             const result = this.model.setParam(id, field.key, action.slice(5), this.breakpoint);
-            if (!result.ok) this.say(this.sfWord(`refused-${result.reason}`));
+            if (!result.ok) this.say(this.sfWord(`refused-${result.reason}`), {tone: "error"});
             this.redraw();
             return;
         }
@@ -1877,6 +2175,7 @@ class SfEditor extends EditorElement {
             // The menu closes: the keys (mod+z first) act where a person works, on the canvas.
             if (action !== "build") this.canvasElement?.focus({preventScroll: true});
             if (action === "up" || action === "down") this.moveBy(id, action === "up" ? -1 : 1);
+            else if (action === "move-to") this.openMoveTo(id);
             else if (action === "duplicate") this.run(this.model.duplicate(id), "duplicated-text");
             else if (action === "remove") this.run(this.model.remove(id), "removed-text");
             else if (action === "columns") {
@@ -2029,7 +2328,7 @@ class SfEditor extends EditorElement {
         if (field.shown) value = !value;
         if (Array.isArray(value)) value = value[0];
         const result = this.model.setParam(id, field.key, value, this.breakpoint);
-        if (!result.ok) this.say(this.sfWord(`refused-${result.reason}`));
+        if (!result.ok) this.say(this.sfWord(`refused-${result.reason}`), {tone: "error"});
         this.redraw();
     }
 
@@ -2257,6 +2556,19 @@ class SfEditor extends EditorElement {
         });
         globalThis.addEventListener("resize", relayout, signal);
         this.addEventListener("scroll", relayout, {...signal, capture: true, passive: true});
+        if (this.layout && this.layoutQueries) {
+            let was = this.layout;
+            const changed = () => {
+                if (this.layout === was) return;
+                was = this.layout;
+                // A panel open at one layout is a column or another drawer at the next.
+                this.closePanel();
+                this.refresh();
+                this.afterDraw(() => requestAnimationFrame(() => this.placeOverlays()));
+            };
+            this.layoutQueries.wide.addEventListener?.("change", changed, signal);
+            this.layoutQueries.tablet.addEventListener?.("change", changed, signal);
+        }
     }
 
     // ------------------------------------------------------------ drawing
@@ -2317,6 +2629,7 @@ class SfEditor extends EditorElement {
             historyOpen: this.isReadOnly && this.main.historyOpen,
             refused: this.renderRefused ?? null,
             tree: this.treeOf(model.doc.root, 0),
+            layout: this.layout,
         };
     }
 

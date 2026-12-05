@@ -1034,6 +1034,72 @@ export class EditorModel {
         return done({id, index});
     }
 
+    /**
+     * The slots a block may go to (drop variant 2, owner 2026-12-04): every
+     * slot, in reading order, that takes the type, is not locked, is not
+     * inside the block that moves, and whose result the Document's check
+     * keeps (asked once per slot, at its end). The moved block's own slot is
+     * always one. movingId names the block that moves; a new block is asked
+     * as the catalogue choice. [{parent, slot, size}]
+     */
+    slotsFor(type, {movingId = null, choice = null} = {}) {
+        const from = movingId ? locate(this.doc.root, movingId) : null;
+        if (movingId && !from?.parent) return [];
+        const out = [];
+        walk(this.doc.root, (node) => {
+            // The moved block and everything in it are no place for it.
+            if (movingId && node.id === movingId) return false;
+            for (const slot of Object.keys(this.manifestOf(node.type)?.slots ?? {})) {
+                const size = node.slots?.[slot]?.length ?? 0;
+                const own = from?.parent?.id === node.id && from.slot === slot;
+                if (this.placeLock(node.id)) continue;
+                if (!own && !this.accepts(node.id, slot, type)) continue;
+                if (!own) {
+                    const place = {parent: node.id, slot, index: size};
+                    const result = movingId ? this.wouldKeep("move", movingId, place) : this.wouldKeep("insert", choice ?? {type}, place);
+                    if (!result.ok && result.reason !== "same") continue;
+                }
+                out.push({parent: node.id, slot, size});
+            }
+            return undefined;
+        });
+        return out;
+    }
+
+    /**
+     * Every place a block may go to, in reading order: a slot's places
+     * interleaved with what stands in it ({parent, slot, index}). ⌘/Ctrl+Shift+↑↓
+     * walks it, so a block steps over containers that would not take it.
+     */
+    placesFor(type, options = {}) {
+        const allowed = new Set(this.slotsFor(type, options).map((entry) => `${entry.parent}\u0000${entry.slot}`));
+        const movingId = options.movingId ?? null;
+        const out = [];
+        const visit = (node) => {
+            for (const slot of Object.keys(this.manifestOf(node.type)?.slots ?? {})) {
+                const list = node.slots?.[slot] ?? [];
+                const ok = allowed.has(`${node.id}\u0000${slot}`);
+                for (let index = 0; index <= list.length; index += 1) {
+                    if (ok) out.push({parent: node.id, slot, index});
+                    if (index < list.length && list[index].id !== movingId) visit(list[index]);
+                }
+            }
+        };
+        visit(this.doc.root);
+        return out;
+    }
+
+    /** The next place in reading order a block may go to, up (delta < 0) or down, or null. */
+    stepPlace(id, delta) {
+        const at = locate(this.doc.root, id);
+        if (!at?.parent) return null;
+        const list = this.placesFor(at.node.type, {movingId: id});
+        const here = list.findIndex((place) => place.parent === at.parent.id && place.slot === at.slot && place.index === at.index);
+        if (here < 0) return null;
+        // here + 1 is the place right after the block itself: nothing moves there.
+        return list[here + (delta < 0 ? -1 : 2)] ?? null;
+    }
+
     /** Alt+↑↓ (and Alt+Shift+↑↓ while typing): one step among the siblings. */
     moveBy(id, delta) {
         const at = locate(this.doc.root, this.place(id)?.node.id);
