@@ -52,6 +52,10 @@ SF.RuleLoader.registerPackage("editor", {
         {
           "lazy": true,
           "name": "cl-modal"
+        },
+        {
+          "lazy": true,
+          "name": "cl-drawer"
         }
       ],
       "tags": [

@@ -27,6 +27,10 @@ import {shortcutView} from "../../../../component/kbd/js/shortcut";
 // a page with its own (banner, main, contentinfo) keeps them top level, and
 // the canvas is then an unnamed group that says its role. Every control is a Framework
 // part: sf-button, sf-button-icon, sf-segmented, sf-tabs, sf-input,
+// Every sf-dropdown of the editor's own carries a data-sf-role: its part ids
+// (the trigger's, the list's) are then the editor's role path, never the
+// document index a dropdown drawn on the page also counts (E5: two
+// sf-dropdown-1--trigger, the page's form and the page panel).
 // sf-dropdown, sf-switch, sf-tree, sf-menu-context, sf-modal, sf-skeleton,
 // sf-icon.
 /**
@@ -68,17 +72,19 @@ export function renderEditorTemplate(component) {
     const stop = (event) => {
         if (event.target !== event.currentTarget) event.stopPropagation();
     };
-    const classes = ["sf-editor", component.getRootClass?.() ?? "", component.builder ? "sf-editor--builder" : "", view.model.templateEditing ? "sf-editor--template" : "", view.readOnly ? "sf-editor--readonly" : ""].filter(Boolean).join(" ");
+    const layout = view.layout;
+    const classes = ["sf-editor", `sf-editor--${layout}`, component.getRootClass?.() ?? "", component.builder ? "sf-editor--builder" : "", view.model.templateEditing ? "sf-editor--template" : "", view.readOnly ? "sf-editor--readonly" : ""].filter(Boolean).join(" ");
+    const wide = layout === "wide";
     return html`
         <div class=${classes} @input=${stop} @change=${stop}>
             <div class="sf-editor-top" role="region" aria-label=${component.label || w("label")}>
                 ${bar(component, view, w)}
                 ${component.builder ? builderBar(component, w) : nothing}
                 <p id="sf-editor-help" class="sf-editor-visually-hidden">${w("help-text", keyWords())}</p>
-                <div class="sf-editor-live sf-editor-visually-hidden" role="status" aria-live="polite"></div>
+                <div class="sf-editor-live" role="status" aria-live="polite"></div>
             </div>
             <div class="sf-editor-body">
-                ${left(component, view, w)}
+                ${wide ? left(component, view, w) : nothing}
                 <div class="sf-editor-stage">
                     ${view.save?.conflict ? conflictBar(component, view, w) : nothing}
                     ${view.refused ? refusedBar(view, w) : nothing}
@@ -89,6 +95,7 @@ export function renderEditorTemplate(component) {
                         </div>
                         <div class="sf-editor-hover" hidden aria-hidden="true"></div>
                         <div class="sf-editor-chosen" hidden aria-hidden="true"></div>
+                        <div class="sf-editor-allowed" aria-hidden="true"></div>
                         <div class="sf-editor-drop" hidden aria-hidden="true"></div>
                         <div class="sf-editor-gutter" role="region" aria-label=${w("gutter-label")} hidden>
                             <sf-button-icon class="sf-editor-plus" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="add"
@@ -103,9 +110,13 @@ export function renderEditorTemplate(component) {
                         ${toolbar(component, view, w)}
                     </div>
                     ${pathBar(component, view, w)}
+                    ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
                 </div>
-                ${right(component, view, w)}
+                ${wide ? right(component, view, w) : nothing}
             </div>
+            ${wide ? nothing : panelDrawers(component, view, w)}
+            ${moveDrawer(component, view, w)}
+            <div class="sf-editor-drop-hint" role="presentation" hidden></div>
             ${view.pop ? popover(component, view, w) : nothing}
             ${component.helpOpen ? helpPop(component, w) : nothing}
             ${component.lockNote ? html`<div class="sf-editor-lock-note" role="status"
@@ -132,13 +143,17 @@ function bar(component, view, w) {
         <div class="sf-editor-bar" role="toolbar" aria-label=${w("bar-label")}>
             <div class="sf-editor-bar-start">
                 ${slotted(component, "start")}
+                ${view.layout === "tablet" && !view.readOnly ? html`<sf-button-icon class="sf-editor-panel-open" data-panel="left" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="add_box"
+                                aria-label=${w("left-blocks")} title=${w("left-blocks")} aria-haspopup="dialog"
+                                @click=${() => component.openPanel("left")}></sf-button-icon>` : nothing}
                 ${view.heading ? html`<span class="sf-editor-title"><strong class="sf-editor-title-name">${view.heading}</strong>${view.caption ? html`<span class="sf-editor-title-caption">${view.caption}</span>` : nothing}</span>` : nothing}
-                ${view.readOnly ? html`<span class="sf-editor-readonly-mark"><sf-icon icon="visibility" size="1/3" aria-hidden="true"></sf-icon><span>${w("read-only")}</span></span>` : html`
+                ${view.readOnly ? html`<span class="sf-editor-readonly-mark"><sf-icon icon="visibility" size="1/3" aria-hidden="true"></sf-icon><span>${w("read-only")}</span></span>` : nothing}
+                ${view.readOnly && !view.historyOpen ? nothing : html`
                 <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="undo" aria-label=${w("undo-label")} title=${`${w("undo-label")} (${keysText("mod+z")})`}
                                 ?disabled=${!model.canUndo} @click=${() => component.history("undo")}></sf-button-icon>
-                <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText("shift+mod+z")})`}
+                <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText("shift+mod+z")})`}
                                 ?disabled=${!model.canRedo} @click=${() => component.history("redo")}></sf-button-icon>`}
-                ${template && !view.readOnly ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
+                ${template && !view.readOnly && (view.layout === "wide" || model.templateEditing) ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
                         icon-start=${model.templateEditing ? "check" : ""} text=${w(model.templateEditing ? "template-done" : "template-edit")}
                         @click=${() => component.toggleTemplate(!model.templateEditing)}></sf-button>` : nothing}
                 ${model.templateEditing ? html`<span class="sf-editor-badge">${w("template-badge")}</span>` : nothing}
@@ -150,6 +165,9 @@ function bar(component, view, w) {
                                  component.setScreen(event.detail?.value ?? event.currentTarget.value);
                              }}></sf-segmented>
             <div class="sf-editor-bar-end">
+                ${view.layout === "tablet" ? html`<sf-button-icon class="sf-editor-panel-open" data-panel="right" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="tune"
+                                aria-label=${w("right-label")} title=${w("right-label")} aria-haspopup="dialog"
+                                @click=${() => component.openPanel("right")}></sf-button-icon>` : nothing}
                 ${slotted(component, "actions")}
                 <sf-button-icon class="sf-editor-help-open" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="help"
                                 aria-label=${w("help-label")} title=${w("help-label")} aria-haspopup="dialog" aria-expanded=${component.helpOpen ? "true" : "false"}
@@ -160,8 +178,113 @@ function bar(component, view, w) {
                 ${themeName ? html`<sf-button-icon class="sf-editor-theme-open" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="palette"
                                 aria-label=${w("theme-label", {name: themeName})} title=${`${w("theme-label", {name: themeName})}. ${w("theme-read-only")}`}
                                 @click=${() => component.showTheme()}></sf-button-icon>` : nothing}
+                <sf-button-icon class="sf-editor-bar-more" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="more_vert"
+                                aria-label=${w("menu-more")} title=${w("menu-more")} aria-haspopup="menu"
+                                @click=${(event) => component.openBarMenu(event.currentTarget)}></sf-button-icon>
             </div>
         </div>
+    `;
+}
+
+// ------------------------------------------------------------ below 75rem (phone variant 3, owner 2026-12-04)
+
+/** The types a phone adds below the chosen block: the short list of the study's variant 3. */
+export const PHONE_TYPES = Object.freeze(["content.paragraph", "content.heading", "content.figure", "content.list", "element.button"]);
+
+/**
+ * Below 75rem the library with the structure and the parameter panel are
+ * sf-drawer panels (C157): Blocks from the start edge, Parameters from the
+ * end; on a phone (below 48rem) Parameters is the sheet at the bottom, and
+ * «+» opens the short list of blocks a phone adds (C157 (5)). Each drawer
+ * holds one element the editor draws into, so the drawer can carry it to
+ * the end of the page and the editor keeps drawing it there.
+ */
+function panelDrawers(component, view, w) {
+    const phone = view.layout === "phone";
+    const adding = phone && component.panelMode === "add";
+    return html`
+        <sf-drawer class="sf-editor-drawer" data-sf-editor-drawer="left" placement=${adding ? "bottom" : "inline-start"} size="1"
+                   heading=${adding ? w("plus-label") : w("left-label")}
+                   @sf-drawer-closed=${() => component.panelClosed("left")}>
+            <div class="sf-editor-sheet">${component.panel === "left" ? (adding ? phoneAdd(component, view, w) : left(component, view, w)) : nothing}</div>
+        </sf-drawer>
+        <sf-drawer class="sf-editor-drawer" data-sf-editor-drawer="right" placement=${phone ? "bottom" : "inline-end"} size="1"
+                   heading=${w("right-label")}
+                   @sf-drawer-closed=${() => component.panelClosed("right")}>
+            <div class="sf-editor-sheet">${component.panel === "right" ? html`${right(component, view, w)}${phone ? phoneLayoutNote(component, view, w) : nothing}` : nothing}</div>
+        </sf-drawer>
+    `;
+}
+
+/** On a phone, a block whose columns, widths or template are the layout's says where they are changed. */
+function phoneLayoutNote(component, view, w) {
+    const type = view.selected?.type ?? "";
+    return ["layout.columns", "layout.grid", "content.grid", "form.form", "layout.section"].includes(type)
+        ? html`<p class="sf-editor-note sf-editor-wide-note">${w("phone-layout-note")}</p>` : nothing;
+}
+
+/** The short list a phone adds below the chosen block, and where the rest is added. */
+function phoneAdd(component, view, w) {
+    const items = component.phoneItems();
+    return html`
+        <div class="sf-editor-phone-add">
+            ${items.map((item) => html`<sf-button size="1/2" appearance="ghost" scheme="on-surface" icon-start=${item.icon} text=${item.typeLabel}
+                    data-type=${item.type} @click=${() => component.phoneInsert(item)}></sf-button>`)}
+            <p class="sf-editor-note">${w("phone-add-note")}</p>
+        </div>
+    `;
+}
+
+/**
+ * The chosen block's actions at the bottom of a phone's screen (C170 (4)):
+ * up, down, add below, hide on the phone, parameters, delete. While typing,
+ * the formatting strip over the keyboard has the bottom (study M6, C172 (3)).
+ * Hide on the phone is a toggle: one name, aria-pressed says it is on, and
+ * the Framework draws the pressed look of a ghost on-surface button (C211,
+ * C309, C393).
+ */
+function phoneActions(component, view, w) {
+    const node = view.selected;
+    const at = view.position;
+    const hide = component.phoneHide(node.id);
+    return html`
+        <nav class="sf-editor-actions" aria-label=${w("actions-label")}>
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="arrow_upward" aria-label=${w("menu-up")} title=${w("menu-up")} data-act="up"
+                            ?disabled=${!at || at.first} @click=${() => component.moveBy(node.id, -1)}></sf-button-icon>
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="arrow_downward" aria-label=${w("menu-down")} title=${w("menu-down")} data-act="down"
+                            ?disabled=${!at || at.last} @click=${() => component.moveBy(node.id, 1)}></sf-button-icon>
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="add" aria-label=${w("plus-label")} title=${w("plus-label")} data-act="add" aria-haspopup="dialog"
+                            @click=${() => component.openPanel("left", "add")}></sf-button-icon>
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="visibility_off"
+                            aria-label=${w("hide-phone")} title=${hide.field ? w("hide-phone") : w("hide-phone-none")}
+                            aria-pressed=${hide.on ? "true" : "false"} data-act="hide"
+                            ?disabled=${!hide.field} @click=${() => component.togglePhoneHide(node.id)}></sf-button-icon>
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="tune" aria-label=${w("right-label")} title=${w("right-label")} data-act="params" aria-haspopup="dialog"
+                            @click=${() => component.openPanel("right")}></sf-button-icon>
+            <sf-button-icon size="1" appearance="ghost" scheme="on-surface" icon="delete" aria-label=${w("menu-remove")} title=${w("menu-remove")} data-act="delete"
+                            @click=${() => component.run(component.model.remove(node.id), "removed-text")}></sf-button-icon>
+        </nav>
+    `;
+}
+
+/**
+ * «Move to…» (drop variant 2, owner 2026-12-04): for the keyboard and a
+ * touch screen, the places that take the block and only those, each to its
+ * end; the place it stands in is marked.
+ */
+function moveDrawer(component, view, w) {
+    const moving = component.moveTo;
+    return html`
+        <sf-drawer class="sf-editor-drawer" data-sf-editor-drawer="move" placement="inline-end" size="1" heading=${w("move-to")}
+                   @sf-drawer-closed=${() => component.panelClosed("move")}>
+            <div class="sf-editor-sheet">${moving ? html`
+                <div class="sf-editor-moves">
+                    ${moving.places.map((place) => html`<sf-button size="1/2" appearance=${place.current ? "tonal" : "ghost"} scheme=${place.current ? "primary" : "on-surface"}
+                            icon-start=${place.current ? "check" : ""} text=${w("move-to-end", {place: place.name})} aria-current=${place.current ? "true" : "false"}
+                            @click=${() => component.moveInto(moving.id, place)}></sf-button>`)}
+                    <p class="sf-editor-note">${w("move-to-note", {type: component.typeLabel(moving.type)})}</p>
+                </div>` : nothing}</div>
+        </sf-drawer>
     `;
 }
 
@@ -189,7 +312,7 @@ function builderBar(component, w) {
                           builder.name = String(event.currentTarget.value ?? "");
                           component.refresh();
                       }}></sf-input>
-            <sf-dropdown size="1/2" label=${w("builder-group")} .options=${component.builderGroups().map((id) => ({value: id, text: component.word(groupWordKey(id))}))}
+            <sf-dropdown size="1/2" data-sf-role="sf-editor-builder-group" label=${w("builder-group")} .options=${component.builderGroups().map((id) => ({value: id, text: component.word(groupWordKey(id))}))}
                          .value=${builder.catalogue?.group ?? "marketing"}
                          @change=${(event) => {
                              event.stopPropagation();
@@ -444,6 +567,7 @@ function pathBar(component, view, w) {
                            text=${component.typeLabel(node.type)} aria-current=${node.id === view.model.selected ? "true" : "false"}
                            @click=${() => component.choose(node.id)}></sf-button>`)}
             <span class="sf-editor-spacer"></span>
+            ${view.invalid ? html`<span class="sf-editor-save" data-state="invalid">${view.invalid}</span>` : nothing}
             ${view.save ? html`<span class="sf-editor-save" data-state=${view.save.state}>${view.save.text}</span>
                 ${view.save.retry ? html`<sf-button size="1/3" appearance="ghost" scheme="primary" text=${w("save-retry")} @click=${() => component.retrySave()}></sf-button>` : nothing}` : nothing}
             <span class="sf-editor-keys">${w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>
@@ -567,7 +691,7 @@ function pagePanel(component, view, w) {
                         @change=${change("address")}></sf-input>` : nothing}
                 ${template ? html`
                     <div class="sf-editor-page-field" data-key="template">
-                        ${options.length ? html`<sf-dropdown label=${w("template-title")} .options=${options} .value=${String(template.value ?? "")}
+                        ${options.length ? html`<sf-dropdown data-sf-role="sf-editor-page-template" label=${w("template-title")} .options=${options} .value=${String(template.value ?? "")}
                                 @change=${change("template")}></sf-dropdown>` : html`
                             <span class="sf-editor-page-label">${w("template-title")}</span><span class="sf-editor-page-value">${template.label ?? template.value ?? ""}</span>`}
                         <span class="sf-editor-hint">${template.note ?? w(component.main.rights.template ? "template-help" : "template-no-rights")}</span>
@@ -695,7 +819,7 @@ function fieldRow(component, field, w) {
             ? {value: choice.value, label: choice.text, icon: icon[choice.value], "icon-only": true}
             : {value: choice.value, label: choice.text})), value, component);
     } else if (field.choiceLabels.length) {
-        control = html`<sf-dropdown class="sf-editor-control" aria-label=${field.label} .options=${field.choiceLabels} .value=${String(value)}
+        control = html`<sf-dropdown class="sf-editor-control" data-sf-role=${`sf-editor-field-${field.key}`} aria-label=${field.label} .options=${field.choiceLabels} .value=${String(value)}
                                     @change=${(event) => component.onField(event, field)}></sf-dropdown>`;
     } else {
         const numeric = field.kind === "number" || field.kind === "integer";
@@ -762,16 +886,16 @@ function dataPanel(component, view, w) {
             return html`
                 <section class="sf-editor-group sf-editor-data-group" data-sf-density="compact" aria-label=${entry.target}>
                     <h3>${w("data-binding", {target: component.word(entry.target)})}</h3>
-                    <sf-dropdown label=${w("data-source")} placeholder=${w("data-none")} ?disabled=${!port}
+                    <sf-dropdown data-sf-role=${`sf-editor-source-${entry.target}`} label=${w("data-source")} placeholder=${w("data-none")} ?disabled=${!port}
                                  .options=${[{value: "", text: w("data-none")}, ...sources.map((item) => ({value: item.id, text: item.label}))]} .value=${ref}
                                  @change=${(event) => component.onSource(event, entry)}></sf-dropdown>
-                    ${source?.presets?.length ? html`<sf-dropdown label=${w("data-preset")}
+                    ${source?.presets?.length ? html`<sf-dropdown data-sf-role=${`sf-editor-preset-${entry.target}`} label=${w("data-preset")}
                                  .options=${[{value: "", text: w("data-own-mapping")}, ...source.presets.map((preset) => ({value: preset.id, text: preset.label ?? preset.id}))]}
                                  .value=${entry.settings.preset ?? ""}
                                  @change=${(event) => component.onSetting(event, entry, "preset")}></sf-dropdown>` : nothing}
                     ${ref && !entry.settings.preset ? html`<div class="sf-editor-mapping">
                         <h4>${w("data-mapping")}</h4>
-                        ${shapeFields.map((field) => html`<sf-dropdown label=${field}
+                        ${shapeFields.map((field) => html`<sf-dropdown data-sf-role=${`sf-editor-map-${entry.target}-${field}`} label=${field}
                                  .options=${[{value: "", text: w("data-none")}, ...fields.map((item) => ({value: item.key, text: item.label}))]}
                                  .value=${entry.settings.mapping?.[field] ?? ""}
                                  @change=${(event) => component.onMapping(event, entry, field)}></sf-dropdown>`)}
@@ -785,7 +909,7 @@ function dataPanel(component, view, w) {
         ${view.data.runtime.map((entry) => html`
             <section class="sf-editor-group sf-editor-data-group" data-sf-density="compact">
                 <h3>${w("data-runtime", {target: component.word(entry.target)})}</h3>
-                <sf-dropdown label=${w("data-follows")}
+                <sf-dropdown data-sf-role=${`sf-editor-follows-${entry.target}`} label=${w("data-follows")}
                              .options=${[{value: "", text: w("data-none")}, ...entry.publishers.map((item) => ({value: `${item.id}#${item.state}`, text: `${component.typeLabel(item.type)} · ${item.state}`}))]}
                              .value=${entry.binding?.ref ?? ""}
                              @change=${(event) => component.onRuntime(event, entry)}></sf-dropdown>
