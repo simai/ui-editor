@@ -3,6 +3,30 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased (round editor-r2, 2026-12-05)
+
+Owner decisions 2026-12-04: invalid drop variant 2, tablet and phone variant 3.
+
+- `sf-editor`: while a block is dragged, the places that take it are outlined
+  (`EditorModel.slotsFor`); over a place that does not, the pointer is
+  `not-allowed` and the reason stands beside it; let go there and nothing
+  moves, the reason stays in the status line.
+- `sf-editor`: the status line is in sight: a pill under the bar for 2.4 s
+  (6 s for a refusal or Save's reason, in the error colours); the text stays
+  for screen readers. Save off: its reason is the status bar's first row.
+- `sf-editor`: «Переместить в…» in the block menu (Shift+⌘/Ctrl+↓) opens a
+  drawer with only the places that take the block (`EditorModel.placesFor`);
+  ⌘/Ctrl+Shift+↑↓ steps to the next such place (`EditorModel.stepPlace`).
+- `sf-editor`: three columns only from 75rem (1200). Below, the bar is one
+  row (help, output, theme and the template in «Ещё»), «Блоки» and
+  «Параметры» slide in as `sf-drawer` (C157); on a phone they are bottom
+  sheets, the chosen block's actions (up, down, add below, hide on the
+  phone, parameters, delete) stand at the bottom, «+» offers paragraph,
+  heading, picture, list and button, and columns, the template and the block
+  builder are off with «На планшете или компьютере». While typing on a phone
+  the formatting strip has the bottom and the actions step aside.
+- `sf-editor` uses `sf-drawer` (lazy relation `cl-drawer`).
+
 ## Unreleased (round editor-r1, 2026-12-04)
 
 - `sf-editor`: every change is held to the SIMAI Framework Document check. A
