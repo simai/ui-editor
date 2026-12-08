@@ -3,6 +3,21 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Not released: repairs gathered for 1.7.1
+
+No new behaviour and no change of look; version and date are set by the
+release.
+
+- Typed text stays on the canvas when another block is chosen. The Document,
+  the `change` event and the saved draft were right, but the canvas showed
+  the text as it was before the typing until the next full redraw
+  (`finishSession` drew the text only on Escape). Found by the ui-mail page.
+- README: the page links the Core stylesheet
+  (`distr/core/css/core.min.css`); without it the editor is drawn unstyled.
+- The light example no longer puts `class` on `sf-editor`: the element is
+  `display: contents` and the class did nothing; a host renderer that checks
+  attributes refused it.
+
 ## 1.7.0 — 2026-12-05
 
 `sf-editor` 1.7.0, rounds editor-r1 and editor-r2 (merged from

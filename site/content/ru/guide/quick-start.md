@@ -36,7 +36,7 @@ profile: tutorial
 
    ```html
    <div class="flex flex-col" style="block-size: calc(var(--sf-space-7) * 16)">
-     <sf-editor id="editor" class="grow min-h-0" heading="Новая страница" caption="Черновик"></sf-editor>
+     <sf-editor id="editor" heading="Новая страница" caption="Черновик"></sf-editor>
    </div>
    ```
 

@@ -29,7 +29,7 @@ editor.theme = {name: 'brand', label: 'Фирменная', settings_url: '/admi
 | Событие | Когда | Что несёт |
 |:---|:---|:---|
 | `change` | документ изменился | `document`, `reason`, `scope` (`page` или `template`), `valid` |
-| `select` | выбран блок или выбор снят | `ids` |
+| `sf-editor-select` | выбран блок или выбор снят | `ids` |
 | `sf-editor-block-save` | конструктор сохранил блок сайта | `manifest`, `words`, `changes` |
 | `sf-editor-page-change` | изменена настройка страницы | `key` (`name`, `address`, `template`), `value` |
 | `sf-editor-page-action` | нажато «Опубликовать» или «История» | `action` (`publish`, `history`) |

@@ -61,7 +61,7 @@ profile: reference
 | Событие | Когда | Что несёт |
 |:---|:---|:---|
 | `change` | документ изменился: набор, вставка, перемещение, колонки, параметр, данные, отмена | `document`, `reason`, `scope` (`page`, `template`), `valid` |
-| `select` | блок выбран или выбор снят | `ids` |
+| `sf-editor-select` | блок выбран или выбор снят | `ids` |
 | `sf-editor-block-save` | конструктор сохранил блок сайта | `manifest`, `words`, `changes` |
 | `sf-editor-page-change` | изменена настройка страницы | `key` (`name`, `address`, `template`), `value` |
 | `sf-editor-page-action` | нажато «Опубликовать» или «История» | `action` (`publish`, `history`) |

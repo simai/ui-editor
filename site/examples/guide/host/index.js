@@ -78,7 +78,7 @@ customElements.whenDefined('sf-editor').then(() => {
     state.setAttribute('scheme', 'warning');
     save.removeAttribute('disabled');
   });
-  editor.addEventListener('select', (event) => {
+  editor.addEventListener('sf-editor-select', (event) => {
     const [id] = event.detail.ids;
     if (id) log.textContent = `Выбран блок «${id}».`;
   });
