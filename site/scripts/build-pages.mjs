@@ -45,6 +45,7 @@ const cdn = `https://cdn.jsdelivr.net/npm/${ui}/distr/core/js/core.min.js`;
 const code = (language, text) => `\`\`\`${language}\n${text}\n\`\`\``;
 
 const blocks = {
+  css: code('html', `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/${ui}/distr/core/css/core.min.css">`),
   cdn: code('html', `<script src="${cdn}" data-sf-sets="${name}"></script>`),
   'cdn-ru': code('html', `<script src="https://cdn.jsdelivr.net/npm/${ui}/distr/core/lang/ru.js"></script>\n<script src="${cdn}" data-sf-sets="${name}"></script>`),
   'cdn-pinned': code('html', `<script src="${cdn}" data-sf-sets="${name}@${version}"></script>`),

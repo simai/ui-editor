@@ -15,8 +15,14 @@ profile: tutorial
 
 ## Шаги
 
-1. Подключите SIMAI Framework и назовите набор `editor`. Для русского
-   интерфейса перед Core стоит строка с русским языком Framework:
+1. Подключите стили Core, SIMAI Framework и назовите набор `editor`. Для
+   русского интерфейса перед Core стоит строка с русским языком Framework:
+
+   <!-- release:css -->
+   ```html
+   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261204.638/distr/core/css/core.min.css">
+   ```
+   <!-- /release:css -->
 
    <!-- release:cdn-ru -->
    ```html

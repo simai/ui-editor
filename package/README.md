@@ -33,6 +33,14 @@ is published by this repository's own hand. One line connects it:
 <script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261204.638/distr/core/js/core.min.js" data-sf-sets="editor@1.7.0"></script>
 ```
 
+The page links the Core stylesheet itself, in its head; the Loader brings the
+components' styles, but the theme variables and the system classes are in the
+Core file, and without it the editor works unstyled:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261204.638/distr/core/css/core.min.css">
+```
+
 ## A Russian page needs the Russian language file
 
 Since SIMAI Framework pair `ui-dc9fc39aeb26` (owner decision C282) the
