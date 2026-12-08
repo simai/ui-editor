@@ -2,51 +2,59 @@
   "schema": "simai.ui-editor.framework-lock",
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
-  "pair": "ui-1528362d8563",
-  "pinned_on": "2026-12-05",
+  "pair": "ui-8c775096829b",
+  "pinned_on": "2026-12-08",
   "ui": {
     "repository": "simai/ui",
-    "commit": "1528362d85637398ff09ec12aa8e000f901d8bdc",
+    "commit": "8c775096829b5f26cde68f860f2c50c937c1b8b8",
     "npm": {
       "package": "@simai-studio/ui",
-      "version": "5.20261204.638",
-      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261204.638.tgz",
-      "integrity": "sha512-u7HXVBQEA/JMWPeTk72hylSxMzzVX+woh8owjq4JO/x7bo3lSThd3BhSoBxCPPWWLoIm0hOGXmC1O6Cc+lrwXQ==",
-      "shasum": "a1b7d71e0a62d21024483cb8c44c141a105af7be",
-      "tarball_sha256": "8724da61bdc3c8642dfef141ce4a5fd585124c8604a369faafea8926a661abcb",
-      "file_count": 8242,
+      "version": "5.20261208.1129",
+      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261208.1129.tgz",
+      "integrity": "sha512-lmrnSMoYKcxB70IXQlilsYX6yOvfV2t3vQwDASqkJtix1XgHYg6SoNIXLcUpTipSME+W/pqkbPLINKvSXJUsdw==",
+      "shasum": "f5a24ce4ab80df2074f792597ccf9a716f064b79",
+      "tarball_sha256": "4b166b632504e2dd6e4aad0a3117c8e282d29b2832f685f068fc73752934436d",
+      "file_count": 8388,
       "license": "Apache-2.0"
     },
     "package_manifest": {
       "path": "package-manifest.json",
-      "sha256": "2ef0f164685896fae4b22d2ee0e4da39720a1ce2c580b98596de3070372bd9d5",
-      "files": 8236
+      "sha256": "629051e1b6712a8935a3db4683e033ea3ab51dd70551249456e72b012e955e1c",
+      "files": 8382
     }
   },
   "ui_source": {
     "repository": "simai/ui-source",
-    "commit": "b11f57eed8f581ab77a58972bf6594d54d13361d"
+    "commit": "ff9e7e1b5afcfe1bf3cc31b53980eeef817d7a39"
   },
   "package": {
     "name": "editor",
-    "release": "editor-dd821b37ecdb",
-    "version": "1.7.0",
+    "release": "editor-5bce32ecc2bf",
+    "version": "1.7.1",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "dd821b37ecdb7c30e394f724945c8ad7d9e7cf9f"
+      "commit": "5bce32ecc2bfa97a0121939f9678762e3ff884ea"
     },
-    "release_lock": "contracts/releases/editor-dd821b37ecdb.lock.json",
+    "release_lock": "contracts/releases/editor-5bce32ecc2bf.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "60314677be754576c66395c04e0f65a64c7ea6904ea4e5c9146d91f1d64364e4",
-    "built_over": "ui-1528362d8563",
+    "receipt_sha256": "3f12881ff068e682243b5bbd6aba8949c050e96223d6cf00ca31fde3e171df35",
+    "built_over": "ui-8c775096829b",
     "core_runtime": ">=1.43.0",
     "base": "pkg/editor/smart",
     "one_editor": "sf-editor",
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-1528362d8563",
+      "npm": "5.20261204.638",
+      "package": "editor-dd821b37ecdb",
+      "pinned_on": "2026-12-05",
+      "replaced_on": "2026-12-08",
+      "why": "editor 1.7.1 (editor-5bce32ecc2bf) over pair ui-8c775096829b (group build 27): the repairs gathered after 1.7.0 (typed text stays on the canvas, Enter keeps a table, figure, alert or details)"
+    },
     {
       "pair": "ui-a2bff293ba2a",
       "npm": "5.20261201.1039",
