@@ -1157,7 +1157,13 @@ class SfEditor extends EditorElement {
         } catch {
             // the element left the page with its session
         }
-        if (redrawText && element?.isConnected) element.replaceChildren(renderInlineDom(element.ownerDocument, this.model.textOf(id, "content")));
+        // The inline session puts the element's first DOM back when it commits
+        // and leaves the saved text to its host. The session is already
+        // forgotten here, so the listener of its commit does not draw it: the
+        // text is drawn from the model in every case (a caller that redraws
+        // the whole canvas next only does it twice).
+        const content = element?.isConnected ? this.model.textOf(id, "content") : null;
+        if (content) element.replaceChildren(renderInlineDom(element.ownerDocument, content));
     }
 
     caretOffset() {
