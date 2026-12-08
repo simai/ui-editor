@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Три вопроса о редакторе — как это выглядит сегодня</title>
+  <link rel="icon" href="data:,">
+  <!-- A local review page, not a part of the set site: three live sf-editor
+       1.7.0 instances that show today's behaviour behind three questions to
+       the owner. It is laid beside the locally published set site and uses
+       that site's copy of SIMAI Framework and of the set. -->
+  <link rel="stylesheet" href="/_docara/vendor/simai-framework/runtime/1528362d85637398ff09ec12aa8e000f901d8bdc/distr/core/css/core.min.css">
+  <script>
+    // The same boot settings the locally published set site gives its pages.
+    window.SF_BOOT_CONFIG = {cacheVersion: 'ui-1528362d8563', pluginListVersion: 'ui-1528362d8563', theme: false, preloader: {enabled: false}, icons: {enabled: false, accumulate: false}, smart: {base: true}, minified: true, packages: {editor: '/_docara/framework-packages/editor/dd821b37ecdb7c30e394f724945c8ad7d9e7cf9f/smart'}};
+    window.sfPath = '/_docara/vendor/simai-framework/runtime/1528362d85637398ff09ec12aa8e000f901d8bdc/distr/';
+    window.sfSmartPath = '/_docara/framework-runtime';
+  </script>
+  <script defer src="/_docara/vendor/simai-framework/runtime/1528362d85637398ff09ec12aa8e000f901d8bdc/distr/core/lang/ru.js"></script>
+  <script defer src="/_docara/vendor/simai-framework/runtime/1528362d85637398ff09ec12aa8e000f901d8bdc/distr/core/js/smart-base.min.js"></script>
+  <script defer src="/_docara/vendor/simai-framework/runtime/1528362d85637398ff09ec12aa8e000f901d8bdc/distr/core/js/core.min.js"></script>
+</head>
+<body class="bg-surface color-on-surface">
+  <main class="flex flex-col gap-6 p-4 mx-auto" style="max-inline-size: 75rem">
+    <header class="flex flex-col gap-1">
+      <h1 class="m-0 text-2">Три вопроса о редакторе</h1>
+      <p class="m-0 color-on-surface-variant">Ниже три живых редактора (набор editor 1.7.0, выпущенный). Каждый показывает, что человек видит сегодня. Варианты решения — под каждым редактором; ни один из них ещё не сделан.</p>
+    </header>
+
+    <section class="flex flex-col gap-2" aria-labelledby="q1">
+      <h2 class="m-0 text-1" id="q1">1. Блок приложения со списком внутри (почта)</h2>
+      <p class="m-0">Блок «Шаги» — свой блок приложения: заголовок и список из трёх шагов. Выберите его щелчком и нажмите кнопку «Параметры» в строке редактора: в панели правится только заголовок. Шаги изменить, добавить или убрать нельзя — у редактора нет поля для списка. У почты так 13 блоков писем из 47.</p>
+      <div class="flex flex-col" style="block-size: calc(var(--sf-space-7) * 14)"><sf-editor id="editor-list" heading="Письмо" caption="Блок приложения со списком"></sf-editor></div>
+      <ul class="m-0">
+        <li><b>А. Поле «список» в панели.</b> Строки с полями шага, кнопки «добавить», «убрать», перетаскивание. Плюс: все 13 блоков почты правятся сразу, одно правило для всех приложений. Минус: длинный список в узкой панели, это изменение стандарта манифеста Framework.</li>
+        <li><b>Б. Шаги — вложенные блоки.</b> Каждый шаг становится блоком внутри блока и правится на холсте, как абзац. Плюс: правка на месте, без панели. Минус: каждое приложение переделывает свои блоки и хранение.</li>
+        <li><b>В. Окно приложения.</b> Редактор показывает кнопку «Изменить…», список правит само приложение в своём окне. Плюс: ничего не меняется в стандарте. Минус: у каждого приложения своё окно, единого вида нет.</li>
+      </ul>
+    </section>
+
+    <section class="flex flex-col gap-2" aria-labelledby="q2">
+      <h2 class="m-0 text-1" id="q2">2. Блоки Docara на холсте</h2>
+      <p class="m-0">Страница документации: герой, заголовок, абзац, преимущества, пример. Редактор показывает только заголовок и абзац. Три блока Docara на холсте не видны вовсе — хотя при сохранении они не теряются.</p>
+      <div class="flex flex-col" style="block-size: calc(var(--sf-space-7) * 14)"><sf-editor id="editor-docara" heading="Страница документации" caption="Три блока Docara из пяти не видны"></sf-editor></div>
+      <details><summary>Исходный Markdown этой страницы</summary><pre class="m-0" id="source-docara"></pre></details>
+      <ul class="m-0">
+        <li><b>А. Заглушка.</b> На месте блока — плашка «Блок Docara: герой» с замком; двигать и удалять можно, править нельзя. Плюс: быстро, страница видна целиком и ничего не ломается. Минус: содержимое блока по-прежнему правится только в файле.</li>
+        <li><b>Б. Настоящие блоки Docara в каталоге.</b> Герой, преимущества и пример становятся блоками редактора с параметрами. Плюс: полноценная правка. Минус: заметная работа в Docara и Framework на каждый блок.</li>
+        <li><b>В. Заглушка с исходным текстом.</b> Плашка, а в панели — исходный текст блока для правки. Плюс: править можно всё. Минус: человек правит разметку руками и может её сломать.</li>
+      </ul>
+    </section>
+
+    <section class="flex flex-col gap-2" aria-labelledby="q3">
+      <h2 class="m-0 text-1" id="q3">3. Правка таблицы</h2>
+      <p class="m-0">Таблица на холсте видна, но текст в ячейках не правится и строку не добавить. В выпущенном 1.7.0 есть и дефект: щёлкните по таблице и нажмите Enter — она превратится в пустое поле (данные целы). Дефект исправлен в ветке и уйдёт с выпуском 1.7.1; вопрос ниже — о правке ячеек.</p>
+      <div class="flex flex-col" style="block-size: calc(var(--sf-space-7) * 14)"><sf-editor id="editor-table" heading="Страница с таблицей" caption="Ячейки не правятся"></sf-editor></div>
+      <ul class="m-0">
+        <li><b>А. Правка на холсте.</b> Щелчок по ячейке — печать; Tab — следующая ячейка; строки и столбцы — кнопками у края таблицы. Плюс: привычно, как в текстовом редакторе. Минус: самая большая работа.</li>
+        <li><b>Б. Правка в панели.</b> Таблица на холсте только для показа, а в панели — сетка полей и кнопки строк и столбцов. Плюс: проще и надёжнее. Минус: широкая таблица в узкой панели неудобна.</li>
+        <li><b>В. Вставка готовой таблицы.</b> Ячейки не правятся; таблицу заменяют целиком вставкой из Excel или Markdown. Плюс: совсем мало работы. Минус: исправить одну цифру нельзя.</li>
+      </ul>
+    </section>
+  </main>
+  <script type="module" src="page.js"></script>
+</body>
+</html>
