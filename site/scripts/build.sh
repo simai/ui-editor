@@ -27,7 +27,13 @@ ui=$(cd "$ui" && pwd)
 cd "$site"
 [ -d vendor/simai/docara ] || composer install --no-interaction
 php -d memory_limit=2G scripts/materialize-framework-runtime.php "$ui" \
-  --receipt="$repository/package/dist/package-receipt.json" --from="$repository/package/dist" > /dev/null
+  --receipt="$repository/package/dist/package-receipt.json" --from="$repository/package/dist" > "$site/.materialize.log" 2>&1 || {
+  # PHP writes a fatal error to stdout: without this the build stopped in silence.
+  cat "$site/.materialize.log" >&2
+  echo "build: the Framework release and the set were not laid out; the site is not built" >&2
+  exit 1
+}
+rm -f "$site/.materialize.log"
 commit=$(php -r '$l=json_decode(file_get_contents("simai-framework.lock.json"),true); echo $l["runtime"]["ui"]["commit"];')
 if [ "$(cat .framework/COMMIT 2>/dev/null || true)" != "$commit" ]; then
   rm -rf .framework && mkdir -p .framework
