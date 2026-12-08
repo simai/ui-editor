@@ -3784,7 +3784,7 @@ class SfEditor extends EditorElement {
 
   activate(id, at = "end") {
     const element = this.blockElement(id);
-    if (!element) return;
+    if (!element || !this.model.typesOnCanvas(id)) return;
 
     if (this.sessionElement === element && this.session) {
       setCaret(element, at);
@@ -3842,9 +3842,15 @@ class SfEditor extends EditorElement {
     try {
       session.commit();
     } catch {// the element left the page with its session
-    }
+    } // The inline session puts the element's first DOM back when it commits
+    // and leaves the saved text to its host. The session is already
+    // forgotten here, so the listener of its commit does not draw it: the
+    // text is drawn from the model in every case (a caller that redraws
+    // the whole canvas next only does it twice).
 
-    if (redrawText && element?.isConnected) element.replaceChildren((0,_core_js_composition_inline_editor_mjs__WEBPACK_IMPORTED_MODULE_5__.renderInlineDom)(element.ownerDocument, this.model.textOf(id, "content")));
+
+    const content = element?.isConnected ? this.model.textOf(id, "content") : null;
+    if (content) element.replaceChildren((0,_core_js_composition_inline_editor_mjs__WEBPACK_IMPORTED_MODULE_5__.renderInlineDom)(element.ownerDocument, content));
   }
 
   caretOffset() {
@@ -20290,6 +20296,17 @@ class EditorModel {
         return Boolean(node && (0,_core_js_composition_composed_mjs__WEBPACK_IMPORTED_MODULE_2__.textFields)(this.manifestOf(node.type)).length);
     }
 
+    /**
+     * Whether the id's drawn element is its text. Only a `content` field is
+     * typed on the canvas: a table's caption, an alert's title or a details'
+     * summary is a part of the drawn block, and a typing session over the
+     * whole block would put an empty field in its place.
+     */
+    typesOnCanvas(id) {
+        const node = this.textNode(id);
+        return Boolean(node && (0,_core_js_composition_composed_mjs__WEBPACK_IMPORTED_MODULE_2__.textFields)(this.manifestOf(node.type)).includes("content"));
+    }
+
     /** The node a drawn id edits text of: a part of a site block is its tree node. */
     textNode(id) {
         const own = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(this.doc.root, id)?.node;
@@ -20368,7 +20385,7 @@ class EditorModel {
             return done({id: first.id});
         }
         const node = this.node(this.selected);
-        if (this.isText(node.id) && !(0,_core_js_composition_composed_mjs__WEBPACK_IMPORTED_MODULE_2__.isComposed)(this.manifestOf(node.type))) {
+        if (this.typesOnCanvas(node.id) && !(0,_core_js_composition_composed_mjs__WEBPACK_IMPORTED_MODULE_2__.isComposed)(this.manifestOf(node.type))) {
             const started = this.startTyping(node.id);
             return started.ok ? done({id: node.id, typing: true}) : started;
         }
@@ -22107,7 +22124,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"runtime":{"heading":"This block coul
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.0","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.1","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 
