@@ -62,6 +62,25 @@ const walk = (folder) => {
 };
 walk(join(site, 'content/ru'));
 pages.sort((a, b) => a.route.localeCompare(b.route));
+// --only ru/guide/,ru/recipes/x/ checks the named pages again (the home page is «ru/»).
+const only = option('--only')?.split(',');
+if (only) pages.splice(0, pages.length, ...pages.filter(({route}) => only.includes(route || 'ru/')));
+
+// A request to another host that the network dropped says nothing of the site:
+// the load is taken once more and the retry is written to the report.
+const notes = [];
+const outsideDrop = (said) => said.failed.length > 0 && said.failed.every((line) => !line.startsWith(new URL(base).origin) && /net::ERR_(SOCKET|CONNECTION|NETWORK|TIMED_OUT|INTERNET|NAME_NOT_RESOLVED)/.test(line));
+const visit = async (where, route, size, scheme, expectEditor) => {
+  let opened = await open(route, size, scheme);
+  let state = await settle(opened.page, expectEditor);
+  if (outsideDrop(opened.said)) {
+    notes.push(`${where}: taken again, the network dropped ${opened.said.failed.join('; ')}`);
+    await opened.context.close();
+    opened = await open(route, size, scheme);
+    state = await settle(opened.page, expectEditor);
+  }
+  return {...opened, state};
+};
 
 const browser = await chromium.launch({executablePath: chrome, headless: true});
 const records = [];
@@ -85,6 +104,13 @@ const open = async (route, [width, height], scheme) => {
 
 // The editors of the page's example frames have drawn; nothing is left undefined.
 const settle = async (page, expectEditor) => {
+  // Example frames are lazy: one below the fold loads only when it is scrolled to.
+  await page.evaluate(async () => {
+    for (const frame of document.querySelectorAll('iframe')) {
+      frame.scrollIntoView({block: 'center'});
+      await new Promise((done) => setTimeout(done, 300));
+    }
+  });
   if (expectEditor) {
     await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some((frame) => {
       const editor = frame.contentDocument?.querySelector('sf-editor .sf-editor');
@@ -128,8 +154,7 @@ for (const {route, example} of pages) {
   for (const size of WIDTHS) {
     for (const scheme of SCHEMES) {
       const where = `${route || 'ru/'} ${size[0]} ${scheme}`;
-      const {context, page, said} = await open(route, size, scheme);
-      const state = await settle(page, example);
+      const {context, page, said, state} = await visit(where, route, size, scheme, example);
       judge(where, said, state, example);
       if (example || route === 'ru/') await page.screenshot({path: join(out, 'shots', `${(route || 'home').replaceAll('/', '_')}${size[0]}-${scheme}.png`)});
       records.push({where, said, state});
@@ -142,8 +167,7 @@ for (const {route, example} of pages) {
 // Three cold loads of the home page.
 for (let load = 1; load <= 3; load += 1) {
   const where = `ru/ load ${load}`;
-  const {context, page, said} = await open('ru/', WIDTHS[0], 'light');
-  const state = await settle(page, true);
+  const {context, page, said, state} = await visit(where, 'ru/', WIDTHS[0], 'light', true);
   judge(where, said, state, true);
   records.push({where, said, state});
   await context.close();
@@ -205,10 +229,11 @@ for (let load = 1; load <= 3; load += 1) {
 }
 
 await browser.close();
-const summary = {site: base, pages: pages.length, loads: records.length, failures};
+const summary = {site: base, pages: pages.length, loads: records.length, failures, notes};
 writeFileSync(join(out, 'evidence.json'), `${JSON.stringify(records, null, 1)}\n`);
 writeFileSync(join(out, 'summary.json'), `${JSON.stringify(summary, null, 1)}\n`);
 console.log(`evidence: ${pages.length} page(s), ${records.length} load(s), ${failures.length} failure(s)`);
+for (const note of notes) console.log(`  note: ${note}`);
 if (failures.length) {
   console.error(failures.map((line) => `  ${line}`).join('\n'));
   process.exit(1);
