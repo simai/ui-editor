@@ -3,10 +3,15 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Not released: repairs gathered for 1.7.1
+## 1.7.1 — 2026-12-08
 
-No new behaviour and no change of look; version and date are set by the
-release.
+`sf-editor` 1.7.1, the repairs gathered after 1.7.0 (head cee4f9d,
+accepted by the acceptance desk), released over the SIMAI Framework pair
+`ui-8c775096829b` (group build 27; ui-source `ff9e7e1b5`; npm
+`@simai-studio/ui@5.20261208.1129`). No new behaviour and no change of
+look, hence a patch version. Evidence: ui-control
+`control/evidence/2026-12-08-editor-171-repairs-accept`, release evidence
+`control/evidence/2026-12-08-editor-1.7.1`.
 
 - Typed text stays on the canvas when another block is chosen. The Document,
   the `change` event and the saved draft were right, but the canvas showed

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -637,7 +637,7 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "59fad7de5a25b2efc0b176bdf28501a3403288805ec58feae3b30703baa9f583"
+        "sha256": "ba5363b1d62a3f5fac2b9abecfe3830c9073f7b144fc874c1cd9b303957434b6"
       },
       {
         "path": "src/smart/editor/lang/en.json",

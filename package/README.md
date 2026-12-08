@@ -30,7 +30,7 @@ Paid sets publish on the public npm registry (owner, 2026-11-05); nothing here
 is published by this repository's own hand. One line connects it:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261204.638/distr/core/js/core.min.js" data-sf-sets="editor@1.7.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261208.1129/distr/core/js/core.min.js" data-sf-sets="editor@1.7.1"></script>
 ```
 
 The page links the Core stylesheet itself, in its head; the Loader brings the
@@ -38,7 +38,7 @@ components' styles, but the theme variables and the system classes are in the
 Core file, and without it the editor works unstyled:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261204.638/distr/core/css/core.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261208.1129/distr/core/css/core.min.css">
 ```
 
 ## A Russian page needs the Russian language file
@@ -67,9 +67,10 @@ ui-source at the revision `framework.lock.json` pins (from git, never a
 working tree), with this folder's `src/` and `tests/` laid over it. A file
 here may not replace a ui-source file.
 
-The pin is `b11f57eed8f5`, the source of the released pair
-`ui-1528362d8563` (group build 26: composition contract 1.1, core.runtime
-1.76.0); `ui-4f5678e8c0ed` (group build 20, `1b1b9ea75610`) was the first whose Composition render takes
+The pin is `ff9e7e1b5afc`, the source of the released pair
+`ui-8c775096829b` (group build 27: core.runtime 1.77.0); `ui-1528362d8563`
+(group build 26, `b11f57eed8f5`: composition contract 1.1, core.runtime
+1.76.0) carried 1.7.0; `ui-4f5678e8c0ed` (group build 20, `1b1b9ea75610`) was the first whose Composition render takes
 the host's `media(ref)` address for a `media:<id>` reference; `ui-73df5d1b4d4c` (group build 19) carried 1.5.2 and 1.6.0; `ui-9ceecc24c988` (group build 15) was the first whose sf-button-icon has the
 toggle look (1.14.0, C393); `ui-dc9fc39aeb26` was the first that carries `simai.document-port` 1.0.0,
 `sf-form` and the core roving helper; `ui-7fb26d395af2` was the first segmented track folds into its dropdown when its
