@@ -51,6 +51,30 @@ editor.theme = {name: 'brand', label: 'Фирменная', settings_url: '/admi
 нажатие приходят событиями, приложение сохраняет и ставит `pageSettings`
 заново.
 
+Кнопки «Опубликовать» и «История» включает только `pageSettings`:
+возможности порта хранилища их не включают.
+
+```js
+editor.pageSettings = {
+  ...editor.pageSettings,
+  publish: {note: 'Посетители видят прошлую версию.', disabled: false},
+  history: {count: 12},
+};
+editor.addEventListener('sf-editor-page-action', (event) => {
+  if (event.detail.action === 'publish') publishPage();
+  else openHistory();
+});
+```
+
+- `publish` — объект: кнопка есть, пока он задан; `label` меняет подпись,
+  `disabled` гасит кнопку, `note` — строка под кнопками.
+- `history` — объект: `count` даёт подпись с числом версий, `label` — свою
+  подпись.
+
+Событие несёт только `action`. Отвечать на него не нужно: приложение
+публикует или открывает свою историю и, если что-то изменилось (статус,
+число версий), ставит `pageSettings` заново.
+
 ## Почему так
 
 У каждого приложения своё хранилище, свои версии и свои правила публикации.
