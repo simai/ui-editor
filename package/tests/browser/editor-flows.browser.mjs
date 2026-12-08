@@ -67,7 +67,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const HOME = MOD === 'Meta' ? 'Meta+ArrowLeft' : 'Home';
 const END = MOD === 'Meta' ? 'Meta+ArrowRight' : 'End';
 try {
-  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference'} = {}) => {
+  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT} = {}) => {
     const page = await browser.newPage({viewport: {width: 1400, height: 900}, reducedMotion});
     page.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) errors.push(error.message); });
     // A secure page: the renderers hash with crypto.subtle, which a blank page lacks.
@@ -91,7 +91,7 @@ try {
       if (rights) editor.rights = rights;
       editor.theme = {name: 'brand', label: 'Brand', defaults: {}};
       document.getElementById('box').append(editor);
-    }, {doc: DOCUMENT, rights});
+    }, {doc: source, rights});
     await page.waitForSelector('#editor [data-sf-composition-id="p1"]', {timeout: 10000});
     await page.waitForTimeout(300);
     return page;
@@ -387,6 +387,44 @@ try {
     return {gutterLeft: Math.round(gutter.left), blockRight: Math.round(block.right), transition: getComputedStyle(document.querySelector('#editor .sf-editor-gutter')).transitionDuration};
   });
   check('in RTL the gutter stands at the block\'s right; reduced motion has no transition', rtl.gutterLeft >= rtl.blockRight - 4 && /^0s/u.test(rtl.transition), rtl);
+  await page.close();
+
+  // 13. The 1.7.1 repairs. Typed text stays on the canvas when another block
+  // is chosen (it showed the text of before the typing until a redraw).
+  page = await open();
+  at = await box(page, 'p1');
+  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(100);
+  await page.keyboard.press(END);
+  await page.keyboard.type(' kept');
+  await page.waitForTimeout(150);
+  at = await box(page, 'p2');
+  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(200);
+  const kept = await page.evaluate(() => document.querySelector('#editor [data-sf-composition-id="p1"]')?.textContent ?? null);
+  check('1.7.1: typed text stays on the canvas when another block is chosen', kept === 'First paragraph of the page kept' && textOf(find((await doc(page)).root, 'p1')) === kept, kept);
+  await page.close();
+
+  // Enter on a chosen table leaves the table drawn and types nothing (it put
+  // an empty typing field in the table's place).
+  const withTable = JSON.parse(JSON.stringify(DOCUMENT));
+  find(withTable.root, 'a1').slots.default.push({id: 't1', type: 'content.table', data: {caption: t('Prices'), rows: [[t('Plan'), t('Price')], [t('Basic'), t('10')]]}});
+  page = await open({source: withTable});
+  const cells = () => page.evaluate(() => {
+    const table = document.querySelector('#editor [data-sf-composition-id="t1"]');
+    return {cells: [...(table?.querySelectorAll('td, th') ?? [])].map((cell) => cell.textContent.trim()), editable: Boolean(table?.isContentEditable || table?.querySelector('[contenteditable="true"]'))};
+  });
+  const before13 = await cells();
+  at = await box(page, 'p2');
+  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowDown');
+  const onTable = (await state(page)).selected;
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  const after13 = await cells();
+  check('1.7.1: Enter on a chosen table leaves it drawn and types nothing', onTable === 't1' && before13.cells.length === 4 && JSON.stringify(after13.cells) === JSON.stringify(before13.cells) && !after13.editable && (await state(page)).typing === null, {onTable, before13, after13, state: await state(page)});
   await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));

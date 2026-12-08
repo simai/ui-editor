@@ -803,3 +803,34 @@ test("r2 drop variant 2: ⌘/Ctrl+Shift+↑↓ steps to the next place that take
     assert.deepEqual(model.stepPlace(items[0], 1), {parent: list, slot: "items", index: 2});
     valid(model);
 });
+
+test("1.7.1: only a block whose text is its drawn element is typed on the canvas; Enter on a table types nothing", () => {
+    const doc = page();
+    const area = doc.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push({id: "t1", type: "content.table", data: {caption: t("Prices"), rows: [[t("Plan"), t("Price")], [t("Basic"), t("10")]]}});
+    const model = editor({document: doc});
+    valid(model);
+    assert.equal(model.typesOnCanvas("p1"), true);
+    assert.equal(model.typesOnCanvas("h1"), true);
+    assert.equal(model.typesOnCanvas("t1"), false);
+    assert.equal(model.typesOnCanvas("a1"), false);
+    model.select("t1");
+    const down = model.down();
+    assert.notEqual(down.typing, true, JSON.stringify(down));
+    assert.equal(model.typing, null);
+    assert.equal(model.selected, "t1");
+    // A block with children passes the choice down instead of typing its title.
+    const alert = model.insert({type: "content.alert"}, {parent: "a1", slot: "default", index: 0});
+    assert.equal(alert.ok, true, JSON.stringify(alert));
+    assert.equal(model.typesOnCanvas(alert.id), false);
+    model.select(alert.id);
+    const child = model.firstChoosable(model.node(alert.id));
+    assert.ok(child, "an alert from the catalogue has a first block");
+    const into = model.down();
+    assert.notEqual(into.typing, true, JSON.stringify(into));
+    assert.equal(into.id, child.id);
+    assert.equal(model.typing, null);
+    // Text still types.
+    model.select("p1");
+    assert.equal(model.down().typing, true);
+});

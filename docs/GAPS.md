@@ -10,7 +10,8 @@ the set `editor` 1.7.0 `editor-dd821b37ecdb` (`sf-editor` 1.7.0, [`framework.loc
 The gaps below were written against `sf-editor` 1.2.0 (`pro-4032e9f6f316`
 over `ui-c759b3cb3e31`); the one-editor scenarios and the accessibility suite
 were re-run on `sf-editor` 1.6.x on 2026-12-01 (below, «The scenarios on
-sf-editor 1.6.x»): the known gaps are unchanged, G-34 and G-35 are new.
+sf-editor 1.6.x»): the known gaps are unchanged, G-34 and G-35 are new. G-43 was found
+by the acceptance of the 1.7.1 repairs on 2026-12-08.
 
 | Id | Gap | Owner | Meanwhile | Closes when |
 |:---|:---|:---|:---|:---|
@@ -84,6 +85,7 @@ are not listed as known:
 |:---|:---|:---|:---|:---|
 | G-34 | After «Ещё» of `sf-tabs` has opened once, the shared `sf-menu-context` (`data-sf-menu-shared`, at the end of `body`, `display: contents`) keeps `aria-label="Ещё"` on its host while closed; axe counts it as content outside a landmark (`region`). Without that attribute axe finds nothing | Framework (`sf-menu-context`, `core/js/menu-open.js`) | S18 «axe: the Data tab» | the closed shared menu carries no name outside a landmark |
 | G-35 | On a narrow screen (400 % zoom) the inline text toolbar (`core/js/composition/inline-editor.mjs`) is shown while typing and is appended to `body`: a `role="toolbar"` outside every landmark (`region`) | Framework (Composition inline editor) | e2e-a11y «400 % zoom, typing» | the toolbar stands in a landmark, or the host can give it a place |
+| G-43 | The own text of seven blocks is edited nowhere: the caption of a table, a figure and signatures, the title of an alert, a step and a card, the summary of details. `EditorModel.fields()` keeps a data field named `content`, `summary`, `title` or `caption` out of the panel as text typed on the canvas, and only `content` is typed there. The same rule hides such a field of a host's own type. Until 1.7.1 Enter on these blocks put an empty typing field in their place instead (repaired; the gap is what is left) | sf-editor, a behaviour change: the owner's decision | acceptance of the 1.7.1 repairs (ui-control `control/evidence/2026-12-08-editor-171-repairs-accept`, `probe/panel.mjs`) | the text is typed on the canvas at its own element, or the panel shows the field |
 
 ## What sf-editor 1.2.0 closed
 
