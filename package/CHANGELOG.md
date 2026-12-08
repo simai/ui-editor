@@ -12,6 +12,14 @@ release.
   the `change` event and the saved draft were right, but the canvas showed
   the text as it was before the typing until the next full redraw
   (`finishSession` drew the text only on Escape). Found by the ui-mail page.
+- Enter on a chosen table, figure, alert or details block no longer puts an
+  empty typing field in its place. Only a block whose drawn element is its
+  text (a `content` field) is typed on the canvas; the caption, title or
+  summary of the others is edited in the panel, as before. The Document was
+  never touched; the block's look came back only after a redraw. Found by
+  the Docara page.
+- docs.md: what a host should know (the `document` property, the rate of
+  `change`, event names, calling actions, height); no old pair, no promise.
 - README: the page links the Core stylesheet
   (`distr/core/css/core.min.css`); without it the editor is drawn unstyled.
 - The light example no longer puts `class` on `sf-editor`: the element is

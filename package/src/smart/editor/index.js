@@ -1112,7 +1112,7 @@ class SfEditor extends EditorElement {
     /** Starts typing in a drawn text element through sf-editor-inline, at an offset or "end". */
     activate(id, at = "end") {
         const element = this.blockElement(id);
-        if (!element) return;
+        if (!element || !this.model.typesOnCanvas(id)) return;
         if (this.sessionElement === element && this.session) {
             setCaret(element, at);
             return;

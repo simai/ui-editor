@@ -333,6 +333,17 @@ export class EditorModel {
         return Boolean(node && textFields(this.manifestOf(node.type)).length);
     }
 
+    /**
+     * Whether the id's drawn element is its text. Only a `content` field is
+     * typed on the canvas: a table's caption, an alert's title or a details'
+     * summary is a part of the drawn block, and a typing session over the
+     * whole block would put an empty field in its place.
+     */
+    typesOnCanvas(id) {
+        const node = this.textNode(id);
+        return Boolean(node && textFields(this.manifestOf(node.type)).includes("content"));
+    }
+
     /** The node a drawn id edits text of: a part of a site block is its tree node. */
     textNode(id) {
         const own = locate(this.doc.root, id)?.node;
@@ -411,7 +422,7 @@ export class EditorModel {
             return done({id: first.id});
         }
         const node = this.node(this.selected);
-        if (this.isText(node.id) && !isComposed(this.manifestOf(node.type))) {
+        if (this.typesOnCanvas(node.id) && !isComposed(this.manifestOf(node.type))) {
             const started = this.startTyping(node.id);
             return started.ok ? done({id: node.id, typing: true}) : started;
         }
