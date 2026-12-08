@@ -29,3 +29,14 @@ node site/scripts/evidence.mjs <site URL> <out directory>
   under `/stand/`; in the build a link to `/stand/` is the one reference
   allowed to point outside it.
 - The site is Russian only and is not deployed anywhere.
+
+## When `package/` is ahead of the release
+
+The site shows the released set: `build.sh` refuses to build
+(`FRAMEWORK_PACKAGE_STALE`) while `package/` at HEAD differs from the commit
+the build in `package/dist` was made from. On a branch that also carries
+repairs not released yet, build the site in a throwaway worktree whose
+`package/` is the released one (`git checkout <release commit> -- package`,
+committed there only), with `site/vendor` and `site/.framework` linked from
+this checkout, and publish from it with `--release` named after this branch's
+head. After the release the plain build works again.
