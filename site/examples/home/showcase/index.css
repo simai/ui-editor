@@ -1,0 +1,23 @@
+/* The editor's states on cards of the theme's surface-1 with an outline, the
+   page each shows named on top. The editor fills the height its host gives. */
+sf-tabs:not(:defined) > [slot] { display: none; }
+.showcase-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sf-space-2);
+  min-width: 0;
+  padding: var(--sf-space-3);
+  border: 1px solid var(--sf-outline-variant);
+  border-radius: var(--sf-radius--surface);
+  background: var(--sf-surface-1);
+}
+.showcase-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sf-space-1); color: var(--sf-on-surface-variant); }
+.showcase-head a { color: var(--sf-on-surface); font-weight: 600; text-decoration: none; }
+.showcase-head a:hover { text-decoration: underline; }
+.showcase-editor { display: flex; flex-direction: column; block-size: 44rem; min-inline-size: 0; overflow: hidden; border-radius: var(--sf-radius--surface); background: var(--sf-surface-0); }
+.showcase-editor > sf-editor { flex: 1; min-block-size: 0; }
+@media (max-width: 48rem) {
+  .showcase-card { padding: var(--sf-space-2); }
+  .showcase-editor { block-size: 36rem; }
+}
+body { min-block-size: 56rem; }

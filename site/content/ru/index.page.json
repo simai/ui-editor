@@ -1,0 +1,9 @@
+{
+  "schema": "docara.page.v1",
+  "title": "SIMAI Editor",
+  "preset": "landing",
+  "navigation": {
+    "hidden": true,
+    "order": 0
+  }
+}

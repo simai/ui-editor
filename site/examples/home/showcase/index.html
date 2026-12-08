@@ -1,0 +1,32 @@
+<div class="flex flex-col gap-3" data-showcase>
+  <sf-tabs type="pills" scheme="link" overflow="wrap" aria-label="Примеры SIMAI Editor" items="Страница сайта|Автор текста|Только просмотр|Пустая страница">
+    <section slot="panel-0" class="flex flex-col gap-2 p-top-2" data-demo="page" aria-label="Страница сайта">
+      <p class="m-0 color-on-surface-variant">Страница с шапкой и подвалом шаблона. Щёлкните по тексту и печатайте; щёлкните рядом — выберется блок, над ним появится панель. «+» между блоками и библиотека слева вставляют новый блок, справа — его параметры.</p>
+      <figure class="showcase-card m-0">
+        <figcaption class="showcase-head"><a href="/ru/components/editor/" target="_top">Редактор страницы</a><span aria-hidden="true">·</span><span>полные права</span></figcaption>
+        <div class="showcase-editor" data-editor></div>
+      </figure>
+    </section>
+    <section slot="panel-1" class="flex flex-col gap-2 p-top-2" data-demo="author" aria-label="Автор текста">
+      <p class="m-0 color-on-surface-variant">Тот же редактор для автора: приложение разрешило только текст. Писать можно внутри текстовых областей, раскладка приглушена и закрыта замком с объяснением.</p>
+      <figure class="showcase-card m-0">
+        <figcaption class="showcase-head"><a href="/ru/guide/concepts/rights/" target="_top">Права</a><span aria-hidden="true">·</span><span>только текст</span></figcaption>
+        <div class="showcase-editor" data-editor></div>
+      </figure>
+    </section>
+    <section slot="panel-2" class="flex flex-col gap-2 p-top-2" data-demo="readonly" aria-label="Только просмотр">
+      <p class="m-0 color-on-surface-variant">Страница открыта без правки: блоки выбираются, работают переключатель экранов и «Результат», а вставки, перемещения и параметров нет.</p>
+      <figure class="showcase-card m-0">
+        <figcaption class="showcase-head"><a href="/ru/recipes/read-only/" target="_top">Только просмотр</a><span aria-hidden="true">·</span><span>атрибут readonly</span></figcaption>
+        <div class="showcase-editor" data-editor></div>
+      </figure>
+    </section>
+    <section slot="panel-3" class="flex flex-col gap-2 p-top-2" data-demo="empty" aria-label="Пустая страница">
+      <p class="m-0 color-on-surface-variant">Новая страница без единого блока: редактор предлагает начать с текста или выбрать блок из библиотеки.</p>
+      <figure class="showcase-card m-0">
+        <figcaption class="showcase-head"><a href="/ru/guide/quick-start/" target="_top">Быстрый старт</a><span aria-hidden="true">·</span><span>пустой документ</span></figcaption>
+        <div class="showcase-editor" data-editor></div>
+      </figure>
+    </section>
+  </sf-tabs>
+</div>

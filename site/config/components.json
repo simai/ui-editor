@@ -1,0 +1,23 @@
+{
+  "schema": "ui-editor.site-components",
+  "schema_version": 1,
+  "$comment": "The Components section of the site. scripts/build-pages.mjs writes from it the top of each component page between <!-- component:top --> and <!-- /component:top -->: the title in words, the badges tag and version from the component's component.json, «Предварительная версия» from package/set.json, and the introduction. Below the introduction a page is hand-written.",
+  "groups": [
+    {
+      "id": "editor",
+      "title": "Компоненты набора",
+      "components": [
+        {
+          "folder": "editor",
+          "title": "Редактор страницы",
+          "description": "Редактор страницы sf-editor — раскладка и текст в одном документе: библиотека блоков, параметры, данные, конструктор блоков, права и хранилище страницы.",
+          "what": "правит страницу как один документ: текст на месте, блоки и колонки, параметры, данные, конструктор блоков; хранит и публикует приложение",
+          "intro": [
+            "Редактор страницы показывает страницу такой, какой её увидит посетитель, и даёт менять её на месте: щелчок по тексту — печать, щелчок рядом — выбор блока. Раскладка и текст лежат в одном документе (Composition Document SIMAI Framework), поэтому режимов нет — есть глубина: Esc поднимает на уровень выше, Enter опускает ниже.",
+            "Редактор ничего не хранит. Приложение отдаёт ему документ, свои типы блоков, тему и права, а после каждого изменения получает событие `change` с новым документом и сохраняет его само — или отдаёт редактору порт хранилища `simai.document-port`, и тогда черновик сохраняется сам."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "docara.section.v1",
+  "title": "SIMAI Editor",
+  "preset": "docs",
+  "navigation": {
+    "scope": "section"
+  },
+  "header_navigation": {
+    "enabled": true,
+    "items": [
+      {
+        "id": "guide",
+        "label": "Руководство",
+        "href": "/ru/guide/"
+      },
+      {
+        "id": "components",
+        "label": "Компоненты",
+        "href": "/ru/components/"
+      },
+      {
+        "id": "recipes",
+        "label": "Рецепты",
+        "href": "/ru/recipes/"
+      }
+    ]
+  }
+}

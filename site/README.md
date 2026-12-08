@@ -1,0 +1,31 @@
+# The site of the set editor
+
+Documentation and demonstrations of SIMAI Editor, built with Docara 3.18.0
+(`composer.json` pins it). Its live examples run the set's released build
+(`package/dist`) over the SIMAI Framework pair the set is built on. The
+layout follows the set site rules of ui-control
+(`control/decisions/2026-11-03-component-sets.md`, «The set site», and
+`control/standards/component-set-1.1-draft.md` §11); the plan, what is
+missing and where the standard and the two earlier set sites differ are in
+[PLAN.md](PLAN.md) (Russian, for the owner).
+
+```bash
+sh site/scripts/build.sh                 # lay the Framework and the set, build, verify, lint
+node site/scripts/build-pages.mjs        # rewrite the release data and the component tops
+node site/scripts/serve.mjs              # http://127.0.0.1:8790/
+site/scripts/publish-local.sh            # a new release folder and the local host's symlink
+node site/scripts/evidence.mjs <site URL> <out directory>
+```
+
+- `content/ru/` — the pages; `examples/` — the live examples, each a real
+  `sf-editor` given a page by a few lines of JavaScript.
+- `config/components.json` — the Components section; `build-pages.mjs`
+  writes each component page's top and every `<!-- release:… -->` block from
+  the release data, and `--check` fails on drift.
+- `simai-framework.lock.json` and `contracts/generated/` are written by
+  `scripts/materialize-framework-runtime.php`; commit them after a rebuild.
+- `vendor/`, `.framework/` and `build_production/` are local.
+- `publish-local.sh` lays the editor's full-screen stand beside the site
+  under `/stand/`; in the build a link to `/stand/` is the one reference
+  allowed to point outside it.
+- The site is Russian only and is not deployed anywhere.
