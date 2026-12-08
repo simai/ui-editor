@@ -55,10 +55,13 @@ const page = {
   },
 };
 
+// The application's own button is found before the editor starts: it takes
+// the button into its bar when it connects.
+const editor = document.querySelector('#reference-editor');
+const save = document.querySelector('#reference-save');
+const log = document.querySelector('#reference-log');
+
 customElements.whenDefined('sf-editor').then(() => {
-  const editor = document.querySelector('#reference-editor');
-  const save = document.querySelector('#reference-save');
-  const log = document.querySelector('#reference-log');
   const settings = {
     name: 'Курс для начинающих',
     address: '/courses/beginners',

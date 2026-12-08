@@ -57,11 +57,14 @@ const page = {
 
 const count = (node) => 1 + Object.values(node.slots ?? {}).flat().reduce((sum, child) => sum + count(child), 0);
 
+// The application's own controls are found before the editor starts: it
+// takes them into its bar when it connects.
+const editor = document.querySelector('#host-editor');
+const state = document.querySelector('#host-state');
+const save = document.querySelector('#host-save');
+const log = document.querySelector('#host-log');
+
 customElements.whenDefined('sf-editor').then(() => {
-  const editor = document.querySelector('#host-editor');
-  const state = document.querySelector('#host-state');
-  const save = document.querySelector('#host-save');
-  const log = document.querySelector('#host-log');
   let draft = null;
   let revision = 1;
 
