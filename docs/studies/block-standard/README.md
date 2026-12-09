@@ -19,3 +19,9 @@ kinds and mark rules in the SIMAI Framework standard first; nothing in
 
 Local page: laid beside the scenario stand as `studies/block-standard/`, using
 the stand's Framework (`../../scenarios/fw/`).
+
+The owner agreed option B and added nesting (a block declares whether it
+holds other blocks, the whole block or named parts, and which).
+`STANDARD.md` is the draft of the Framework standard from that decision:
+field kinds, places (whole, named, repeated per list item), marks, the check,
+and examples (mail Steps, table, card, columns).
