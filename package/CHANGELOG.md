@@ -3,6 +3,31 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.8.0
+
+Three owner decisions of 2026-12-10 (ui-control `board/decisions.md`,
+items 2, 4 and 5). New behaviour and new look, hence a minor version.
+
+- Foreign and unknown blocks: a block of a type the host did not register,
+  and a preserved block of another editor (`content.foreign`, a Docara
+  directive), are drawn as the Framework's plate with a lock and the words
+  "Foreign block". They are chosen, moved and deleted like any block, never
+  edited, and saved as they are. The editor's check passes the Framework's
+  `unknown: 'placeholder'`, so such a page is no longer refused as
+  `type_unknown`; the HTML result still refuses an unknown type.
+- A refused save points at the block: `data.diagnostics[].path` (the
+  Framework check's spelling, a JSON Pointer, alone or under
+  `/values/<language>`, or `node:<id>`) outlines the block, chooses it,
+  brings it into view and names its type in the save line. The storage's
+  own text (`message`) is still not shown. A refusal code outside the
+  contract is "the storage refused" instead of the bare key.
+- Publish and History through the editor: a port announcing `publish`
+  gets `document.publish` (after the typed input is saved) and
+  `document.rollback`; one announcing `history` gets `history.list` and
+  `document.restore`. The answer is shown in the page panel, which now opens
+  for such a port without `pageSettings`. Without the capability the host
+  hears `sf-editor-page-action` as before, never both.
+
 ## 1.7.1 — 2026-12-08
 
 `sf-editor` 1.7.1, the repairs gathered after 1.7.0 (head cee4f9d,

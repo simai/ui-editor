@@ -834,3 +834,60 @@ test("1.7.1: only a block whose text is its drawn element is typed on the canvas
     model.select("p1");
     assert.equal(model.down().typing, true);
 });
+
+test("Unknown and foreign blocks (owner 2026-12-10): the page stays valid, the block is moved and deleted, never typed in, kept on save", () => {
+    const doc = page();
+    const area = doc.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push(
+        {id: "u1", type: "docara.hero", data: {title: "Hello"}, slots: {default: [{id: "u1p", type: "content.paragraph", data: {content: t("inner")}}]}},
+        {id: "f1", type: "content.foreign", data: {source: "markdown", raw: ":::hero\nHello\n:::"}},
+    );
+    const model = editor({document: doc});
+    valid(model);
+    assert.equal(model.isForeign("u1"), true);
+    assert.equal(model.isForeign("f1"), true);
+    assert.equal(model.isForeign("p1"), false);
+    assert.equal(model.typesOnCanvas("u1"), false);
+    assert.deepEqual(model.fields("u1"), []);
+    model.select("u1");
+    assert.notEqual(model.down().typing, true);
+    // Moved like any block, and its own data and children travel untouched.
+    const moved = model.moveBy("u1", -1);
+    assert.equal(moved.ok, true, JSON.stringify(moved));
+    const kept = model.node("u1");
+    assert.deepEqual(kept.data, {title: "Hello"});
+    assert.equal(kept.slots.default[0].id, "u1p");
+    valid(model);
+    // Deleted like any block.
+    assert.equal(model.remove("f1").ok, true);
+    assert.equal(model.node("f1"), null);
+    valid(model);
+});
+
+test("A refused save points at a block (owner 2026-12-10): the three spellings of a storage diagnostic's path", () => {
+    const model = editor({document: page()});
+    assert.equal(model.blockAtPortPath("node:p1"), "p1");
+    assert.equal(model.blockAtPortPath("node:nope"), null);
+    const check = model.validate();
+    assert.equal(check.valid, true);
+    // The Framework check's spelling and a JSON Pointer reach the same block.
+    const trail = [];
+    let node = model.doc.root;
+    const pointer = ["/root"];
+    const dollar = ["$.root"];
+    while (node.id !== "p1") {
+        const [slot, list] = Object.entries(node.slots ?? {}).find(([, items]) => items.some((item) => JSON.stringify(item).includes('"id":"p1"')));
+        const index = list.findIndex((item) => JSON.stringify(item).includes('"id":"p1"'));
+        pointer.push(`slots/${slot}/${index}`);
+        dollar.push(`.slots.${slot}[${index}]`);
+        trail.push(list[index].id);
+        node = list[index];
+    }
+    assert.equal(model.blockAtPortPath(`${pointer.join("/")}/data/content`), "p1");
+    assert.equal(model.blockAtPortPath(`/values/ru${pointer.join("/")}`), "p1");
+    assert.equal(model.blockAtPortPath(`${dollar.join("")}.data.content`), "p1");
+    // The page itself, or a path outside the Document, points at no block.
+    assert.equal(model.blockAtPortPath("/root"), null);
+    assert.equal(model.blockAtPortPath("/values"), null);
+    assert.equal(model.blockAtPortPath(""), null);
+});

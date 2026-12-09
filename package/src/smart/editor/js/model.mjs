@@ -344,6 +344,17 @@ export class EditorModel {
         return Boolean(node && textFields(this.manifestOf(node.type)).includes("content"));
     }
 
+    /**
+     * A block the editor shows but cannot edit (owner 2026-12-10): a type
+     * this host did not register, or a preserved block of another editor
+     * (content.foreign, a Docara directive). It is moved and deleted like any
+     * block, never typed in, and kept as it is on save.
+     */
+    isForeign(id) {
+        const node = locate(this.doc.root, id)?.node;
+        return Boolean(node && (node.type === "content.foreign" || !this.manifestOf(node.type)));
+    }
+
     /** The node a drawn id edits text of: a part of a site block is its tree node. */
     textNode(id) {
         const own = locate(this.doc.root, id)?.node;
@@ -533,6 +544,33 @@ export class EditorModel {
             node = next;
         }
         return {node, key};
+    }
+
+    /**
+     * The block a storage's diagnostic points at (owner 2026-12-10: a refused
+     * save shows the block, not the product's text), or null. The port gives
+     * path as a string; three spellings are read: the Framework check's
+     * ($.root.slots.<slot>[i]...), a JSON Pointer into the Document, alone or
+     * under /values/<language> (/root/slots/<slot>/<i>/...), and node:<id>.
+     */
+    blockAtPortPath(path) {
+        const text = String(path ?? "");
+        const named = /^node:(.+)$/u.exec(text);
+        if (named) return this.node(named[1]) ? named[1] : null;
+        let node = null;
+        if (text.startsWith("$.root")) node = this.atPath(text).node;
+        else {
+            const steps = text.split("/").slice(1).map((step) => step.replace(/~1/gu, "/").replace(/~0/gu, "~"));
+            const start = steps[0] === "values" ? 2 : 0;
+            if (steps[start] !== "root") return null;
+            node = this.doc.root;
+            for (let i = start + 1; i + 2 <= steps.length && steps[i] === "slots"; i += 3) {
+                const next = node?.slots?.[steps[i + 1]]?.[Number(steps[i + 2])];
+                if (!next) break;
+                node = next;
+            }
+        }
+        return node && node !== this.doc.root ? node.id : null;
     }
 
     /** What the check finds now: Composition.validate's diagnostics (empty when valid). */
@@ -1772,7 +1810,10 @@ export class EditorModel {
     }
 
     validate() {
-        return Composition.validate(this.doc, this.registry);
+        // A block of a type this host does not know, or a preserved foreign
+        // one, is kept and shown as a locked area (owner 2026-12-10): it is a
+        // notice, not a refusal, so the page is still saved with it.
+        return Composition.validate(this.doc, this.registry, {unknown: "placeholder"});
     }
 }
 

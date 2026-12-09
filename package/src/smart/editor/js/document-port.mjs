@@ -11,7 +11,9 @@
 // unchanged: the person keeps their version (a new save against the stored
 // revision) or takes the stored one. An unavailable save is repeated with the
 // same input and the same client_key, after retry_after when the host gave
-// it; session-expired waits for retry() after sign-in.
+// it; session-expired waits for retry() after sign-in. With the capabilities
+// publish and history the session also publishes, rolls back, lists the
+// history and restores a draft (port editions 1.0.0-1.0.3 name them alike).
 
 export const DOCUMENT_PORT = "simai.document-port";
 
@@ -258,6 +260,74 @@ export class DocumentSession {
         this.emit("taken");
         this.set("ready");
         return true;
+    }
+
+    // Publish and history through the editor (owner 2026-12-10): the editor
+    // sends the port's own intents when the port announces the capability,
+    // and shows the answer where the button was pressed. A page saves first:
+    // only a revision the storage holds is published or taken back from.
+
+    /** The live publication the element answered on load, or null. */
+    get published() {
+        return this.element?.published ?? null;
+    }
+
+    /** Whether the port publishes (capability publish) and the reader may. */
+    get canPublish() {
+        return this.capabilities.has("publish") && this.rights.publish === true;
+    }
+
+    /** Whether the port keeps the element's drafts (capability history). */
+    get hasHistory() {
+        return this.capabilities.has("history");
+    }
+
+    /** Whether nothing is unsaved or on its way: the revision is the page as shown. */
+    get settled() {
+        return Boolean(this.element) && !this.pending && !this.flight && this.state === "ready";
+    }
+
+    /** document.publish of the current draft revision. */
+    async publish() {
+        if (this.closed || !this.canPublish || !this.settled) return {answer: "refused", reason: "unsaved"};
+        const answer = await this.send("document.publish", {revision: this.revision, client_key: this.key(), expected_published: this.published?.id ?? null});
+        if (this.closed) return answer;
+        if (answer.answer === "applied" && answer.data?.publication) this.element = {...this.element, published: answer.data.publication};
+        this.emit("state");
+        return answer;
+    }
+
+    /** document.rollback: an earlier publication published again. */
+    async rollback(publication) {
+        if (this.closed || !this.canPublish) return {answer: "refused", reason: "capability-not-provided"};
+        const answer = await this.send("document.rollback", {publication, client_key: this.key(), expected_published: this.published?.id ?? null});
+        if (this.closed) return answer;
+        if (answer.answer === "applied" && answer.data?.publication) this.element = {...this.element, published: answer.data.publication};
+        this.emit("state");
+        return answer;
+    }
+
+    /** history.list, newest first: {drafts, publications, more} on applied. */
+    async history({limit = 20, before, beforePublication} = {}) {
+        if (this.closed || !this.hasHistory) return {answer: "refused", reason: "capability-not-provided"};
+        const payload = {limit};
+        if (before) payload.before = before;
+        if (beforePublication) payload.before_publication = beforePublication;
+        return this.send("history.list", payload);
+    }
+
+    /** document.restore: a draft revision taken back as a new one; the page is replaced by it. */
+    async restore(revision) {
+        if (this.closed || !this.hasHistory || !this.settled) return {answer: "refused", reason: "unsaved"};
+        const answer = await this.send("document.restore", {revision, expected_revision: this.revision, client_key: this.key()});
+        if (this.closed) return answer;
+        if (answer.answer === "applied") {
+            const data = answer.data ?? {};
+            this.element = {...this.element, revision: data.revision ?? this.revision, values: {...(this.element?.values ?? {}), ...(data.values ?? {})}};
+            this.emit("taken");
+            this.set("ready");
+        } else this.emit("state");
+        return answer;
     }
 
     close() {

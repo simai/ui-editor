@@ -223,3 +223,94 @@ test("a load that is not applied leaves the session failed with the port's reaso
     assert.equal(session.reason, "access-denied");
     assert.equal(session.edit("ru", doc("x")), false);
 });
+
+// Publish and History through the editor (owner 2026-12-10): the session sends
+// the port's own intents when the port announces publish and history.
+function publishingHost() {
+    const store = {revision: "3", values: {ru: doc("три")}, drafts: [{revision: "3", at: "2026-12-10T10:00:00Z", languages: ["ru"]}, {revision: "2", at: "2026-12-09T10:00:00Z", languages: ["ru"]}], publications: [], published: null, old: {"2": {ru: doc("два")}}};
+    const sent = [];
+    return {
+        id: DOCUMENT_PORT,
+        capabilities: ["history", "publish"],
+        sent,
+        store,
+        rights: {save: true, publish: true},
+        async send(intent, payload) {
+            sent.push({intent, payload: structuredClone(payload)});
+            if (intent === "document.load") return {answer: "applied", data: {target: {level: "page", ref: "page:1"}, revision: store.revision, languages: ["ru"], values: structuredClone(store.values), rights: this.rights, limits: {max_nodes: 200, max_bytes: 262144}, published: store.published}};
+            if (intent === "document.save") {
+                store.revision = String(Number(store.revision) + 1);
+                store.values = {...store.values, ...payload.values};
+                store.drafts.unshift({revision: store.revision, at: "2026-12-10T11:00:00Z", languages: ["ru"]});
+                return {answer: "applied", data: {revision: store.revision, values: payload.values}};
+            }
+            if (intent === "document.publish") {
+                if (!this.rights.publish) return {answer: "refused", reason: "access-denied"};
+                if (payload.revision !== store.revision) return {answer: "conflict", reason: "stale-revision", current_revision: store.revision};
+                if ((store.published?.id ?? null) !== payload.expected_published) return {answer: "conflict", reason: "environment-changed", current_revision: store.revision};
+                const publication = {id: `p${store.publications.length + 1}`, revision: store.revision, state: "published", languages: ["ru"], at: "2026-12-10T12:00:00Z"};
+                store.publications.unshift(publication);
+                store.published = publication;
+                return {answer: "applied", data: {publication}};
+            }
+            if (intent === "history.list") return {answer: "applied", data: {drafts: store.drafts.slice(0, payload.limit), publications: store.publications, more: {drafts: false, publications: false}}};
+            if (intent === "document.restore") {
+                if (payload.expected_revision !== store.revision) return {answer: "conflict", reason: "stale-revision", current_revision: store.revision};
+                const values = store.old[payload.revision];
+                if (!values) return {answer: "refused", reason: "not-found"};
+                store.revision = String(Number(store.revision) + 1);
+                store.values = structuredClone(values);
+                return {answer: "applied", data: {revision: store.revision, values: structuredClone(values)}};
+            }
+            return {answer: "refused", reason: "unknown-intent"};
+        },
+    };
+}
+
+test("publish, history and restore go to a port that announces them; an unsaved page is not published", async () => {
+    const host = publishingHost();
+    const timers = clock();
+    const session = new DocumentSession(host, {timers, key: (() => { let n = 0; return () => `k${++n}`; })()});
+    await session.load();
+    assert.equal(session.canPublish, true);
+    assert.equal(session.hasHistory, true);
+    assert.equal(session.published, null);
+    // Typed and not yet saved: refused here, nothing sent.
+    session.edit("ru", doc("четыре"));
+    assert.deepEqual(await session.publish(), {answer: "refused", reason: "unsaved"});
+    assert.equal(host.sent.some((entry) => entry.intent === "document.publish"), false);
+    await timers.run();
+    assert.equal(session.settled, true);
+    const published = await session.publish();
+    assert.equal(published.answer, "applied");
+    assert.deepEqual(host.sent.at(-1).payload, {revision: "4", client_key: host.sent.at(-1).payload.client_key, expected_published: null});
+    assert.equal(session.published.id, "p1");
+    const listed = await session.history();
+    assert.equal(listed.answer, "applied");
+    assert.deepEqual(host.sent.at(-1), {intent: "history.list", payload: {limit: 20}});
+    assert.deepEqual(listed.data.drafts.map((entry) => entry.revision), ["4", "3", "2"]);
+    // Restore: a new revision with the old values; the session takes it as the page.
+    const events = [];
+    session.subscribe((event) => events.push(event.type));
+    const restored = await session.restore("2");
+    assert.equal(restored.answer, "applied");
+    assert.equal(session.revision, "5");
+    assert.deepEqual(session.valueOf("ru"), doc("два"));
+    assert.ok(events.includes("taken"));
+    assert.equal(host.sent.at(-1).payload.expected_revision, "4");
+});
+
+test("a port without publish or history is not asked; a reader without the publish right is not offered it", async () => {
+    const plain = memoryHost();
+    const session = new DocumentSession({...plain, capabilities: []}, {timers: clock()});
+    await session.load();
+    assert.equal(session.canPublish, false);
+    assert.equal(session.hasHistory, false);
+    assert.equal((await session.history()).reason, "capability-not-provided");
+    const host = publishingHost();
+    host.rights = {save: true, publish: false};
+    const reader = new DocumentSession(host, {timers: clock()});
+    await reader.load();
+    assert.equal(reader.canPublish, false);
+    assert.equal(reader.hasHistory, true);
+});

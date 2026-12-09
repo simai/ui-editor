@@ -456,7 +456,10 @@ class SfEditor extends EditorElement {
             const draw = (doc) => Composition.render(doc, {
                 registry: this.model.canvasRegistry,
                 preview: true,
-                options: {embedded: true},
+                // A block of an unknown type, or a preserved foreign one, is drawn
+                // as the Framework's plate (render options.unknown, G-32) and the
+                // rest of the page with it.
+                options: {embedded: true, unknown: "placeholder"},
                 // A media reference (media:<id>) is drawn from the host's
                 // address for it (Composition render option media, pair
                 // ui-4f5678e8c0ed); one the host does not know is drawn as the
@@ -546,6 +549,23 @@ class SfEditor extends EditorElement {
                     element.append(mark);
                 }
             }
+            // Another editor's block: a plate with a lock and the word for why;
+            // it is chosen, moved and deleted, never edited here.
+            if (!lock && this.model.isForeign(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+                element.dataset.sfEditorForeign = "";
+                element.title = this.sfWord("foreign-note");
+                const mark = this.ownerDocument.createElement("span");
+                mark.className = "sf-editor-lock-mark";
+                mark.setAttribute("aria-hidden", "true");
+                const icon = this.ownerDocument.createElement("sf-icon");
+                icon.setAttribute("icon", "lock");
+                icon.setAttribute("size", "1/3");
+                const words = this.ownerDocument.createElement("span");
+                words.textContent = this.sfWord("lock-mark-foreign");
+                mark.append(icon, words);
+                element.append(mark);
+            }
+            if (this.offending?.includes(id)) element.classList.add("sf-editor-offending");
             if (hidden.has(id)) {
                 element.classList.add("sf-editor-hidden-here");
                 element.dataset.sfEditorHidden = this.sfWord("hidden-here");
@@ -633,6 +653,7 @@ class SfEditor extends EditorElement {
         this.documentSession?.close();
         const session = new DocumentSession(port);
         this.documentSession = session;
+        this.portView = null;
         session.subscribe((event) => {
             if (this.documentSession === session) this.onDocumentSession(event);
         });
@@ -715,10 +736,159 @@ class SfEditor extends EditorElement {
             this.seen.readOnly = undefined;
             this.adopt();
             this.redraw();
-            if (type === "taken") this.say(this.sfWord("save-taken"));
+            if (type === "taken" && !this.restoring) this.say(this.sfWord("save-taken"));
             return;
         }
+        this.markRefusal(session);
         this.requestComponentUpdate?.("state");
+    }
+
+    /**
+     * A refused save shows the block the storage points at (owner
+     * 2026-12-10): it is outlined, chosen and brought into view, and the
+     * save line names it. The storage's own text (message) is never shown.
+     */
+    markRefusal(session) {
+        const before = (this.offending ?? []).join(" ");
+        this.offending = [];
+        if (session.state === "refused") {
+            const language = String(this.documentLanguage ?? "").toLowerCase();
+            for (const entry of session.refusal?.data?.diagnostics ?? []) {
+                if (entry?.language && String(entry.language).toLowerCase() !== language) continue;
+                const id = this.main.blockAtPortPath(entry?.path);
+                if (id && !this.offending.includes(id)) this.offending.push(id);
+            }
+        }
+        if (this.offending.join(" ") === before) return;
+        this.redraw();
+        const first = this.offending[0];
+        if (!first || this.model !== this.main) return;
+        this.choose(first);
+        this.afterDraw(() => this.blockElement(first)?.scrollIntoView?.({block: "nearest", inline: "nearest"}));
+    }
+
+    /** A storage reason in plain words; a code of the host's own is one general word. */
+    reasonText(reason) {
+        const key = `reason-${reason}`;
+        const word = this.sfWord(key);
+        return word && word !== key ? word : this.sfWord("reason-other");
+    }
+
+    /**
+     * Publish and History (owner 2026-12-10): pressed in the page panel. A
+     * port that announces publish or history gets its own intents from the
+     * editor and the answer is shown in the panel; otherwise the host hears
+     * page-action as before (a host never gets both).
+     */
+    pageAction(name) {
+        const session = this.documentSession;
+        if (name === "publish" && session?.canPublish) return this.publishThroughPort();
+        if (name === "history" && session?.hasHistory) return this.openPortHistory();
+        this.sfEmit("page-action", {action: name});
+        return null;
+    }
+
+    /** Where the panel's publish and history stand: {busy, note, tone, list}. */
+    get portState() {
+        return this.portView ?? {busy: "", note: "", tone: "", list: null};
+    }
+
+    setPortState(next) {
+        this.portView = {...this.portState, ...next};
+        this.requestComponentUpdate?.("state");
+    }
+
+    /** The answer of a port action in plain words, or "" when it was applied. */
+    portAnswerText(answer, deniedKey) {
+        if (answer?.answer === "applied") return "";
+        const reason = answer?.reason ?? "";
+        if (reason === "access-denied") return this.sfWord("port-failed", {vars: {reason: this.sfWord(deniedKey)}});
+        return this.sfWord("port-failed", {vars: {reason: this.reasonText(reason || "storage-unavailable")}});
+    }
+
+    async publishThroughPort() {
+        const session = this.documentSession;
+        if (!session || this.portState.busy) return null;
+        this.setPortState({busy: "publish", note: "", tone: ""});
+        // What is typed is saved first: only a stored revision is published.
+        if (session.pending && !session.flight) await session.save();
+        if (!session.settled) {
+            this.setPortState({busy: "", note: this.sfWord("port-unsaved"), tone: "error"});
+            return null;
+        }
+        const answer = await session.publish();
+        const failed = this.portAnswerText(answer, "reason-publish-denied");
+        this.setPortState({busy: "", note: failed || this.sfWord("port-published"), tone: failed ? "error" : ""});
+        this.say(failed || this.sfWord("port-published"), {tone: failed ? "error" : ""});
+        if (!failed && this.portState.list) await this.openPortHistory();
+        return answer;
+    }
+
+    async openPortHistory({more = false} = {}) {
+        const session = this.documentSession;
+        if (!session) return null;
+        const list = this.portState.list;
+        this.setPortState({busy: "history", note: "", tone: ""});
+        const before = more && list?.drafts?.length ? list.drafts[list.drafts.length - 1].revision : undefined;
+        const beforePublication = more && list?.publications?.length ? list.publications[list.publications.length - 1].id : undefined;
+        const answer = await session.history({before, beforePublication});
+        const failed = this.portAnswerText(answer, "reason-access-denied");
+        if (failed) {
+            this.setPortState({busy: "", note: failed, tone: "error"});
+            return answer;
+        }
+        const data = answer.data ?? {};
+        const drafts = Array.isArray(data.drafts) ? data.drafts : [];
+        const publications = Array.isArray(data.publications) ? data.publications : [];
+        this.setPortState({busy: "", list: {
+            drafts: more && list ? [...list.drafts, ...drafts] : drafts,
+            publications: more && list ? [...list.publications, ...publications] : publications,
+            more: {drafts: Boolean(data.more?.drafts), publications: Boolean(data.more?.publications)},
+        }});
+        return answer;
+    }
+
+    closePortHistory() {
+        this.setPortState({list: null, note: "", tone: ""});
+    }
+
+    async restoreThroughPort(revision) {
+        const session = this.documentSession;
+        if (!session || this.portState.busy) return null;
+        this.setPortState({busy: `restore:${revision}`, note: "", tone: ""});
+        if (session.pending && !session.flight) await session.save();
+        this.restoring = true;
+        const answer = await session.restore(revision);
+        this.restoring = false;
+        const failed = session.settled || answer.answer !== "refused" ? this.portAnswerText(answer, "reason-access-denied") : this.sfWord("port-unsaved");
+        const done = this.sfWord("port-restored", {vars: {at: this.portTime(this.portState.list?.drafts?.find((entry) => entry.revision === revision)?.at)}});
+        this.setPortState({busy: "", note: failed || done, tone: failed ? "error" : ""});
+        this.say(failed || done, {tone: failed ? "error" : ""});
+        if (!failed) await this.openPortHistory();
+        return answer;
+    }
+
+    async rollbackThroughPort(publication) {
+        const session = this.documentSession;
+        if (!session || this.portState.busy) return null;
+        this.setPortState({busy: `rollback:${publication}`, note: "", tone: ""});
+        const answer = await session.rollback(publication);
+        const failed = this.portAnswerText(answer, "reason-publish-denied");
+        this.setPortState({busy: "", note: failed || this.sfWord("port-republished"), tone: failed ? "error" : ""});
+        this.say(failed || this.sfWord("port-republished"), {tone: failed ? "error" : ""});
+        if (!failed) await this.openPortHistory();
+        return answer;
+    }
+
+    /** A port time (ISO) in the page's language, short. */
+    portTime(at) {
+        const date = at ? new Date(at) : null;
+        if (!date || Number.isNaN(date.getTime())) return "";
+        try {
+            return new Intl.DateTimeFormat(this.documentLanguage || undefined, {dateStyle: "medium", timeStyle: "short"}).format(date);
+        } catch {
+            return date.toISOString();
+        }
     }
 
     /** What the save line says, or null without a document port. */
@@ -730,11 +900,12 @@ class SfEditor extends EditorElement {
             idle: "save-loading", loading: "save-loading", ready: "save-saved", pending: "save-pending", saving: "save-saving",
             conflict: "save-conflict", unavailable: "save-unavailable", failed: "save-load-failed",
         }[session.state] ?? (reason === "session-expired" ? "save-expired" : "save-refused");
-        const reasonWord = reason ? this.sfWord(`reason-${reason}`) : "";
+        const reasonWord = reason ? this.reasonText(reason) : "";
+        const block = key === "save-refused" && this.offending?.length ? this.main.node(this.offending[0]) : null;
         return {
             state: session.state,
             reason,
-            text: this.sfWord(key, {vars: {reason: reasonWord}}),
+            text: block ? this.sfWord("save-refused-block", {vars: {reason: reasonWord, block: this.typeLabel(block.type)}}) : this.sfWord(key, {vars: {reason: reasonWord}}),
             retry: session.state === "refused" && Boolean(session.pending),
             readOnly: this.isReadOnly,
             conflict: session.state === "conflict",
@@ -2645,6 +2816,14 @@ class SfEditor extends EditorElement {
             heading: this.getAttribute("heading") || "",
             caption: this.getAttribute("caption") || "",
             page: this.pageSettings && typeof this.pageSettings === "object" && !Array.isArray(this.pageSettings) ? this.pageSettings : null,
+            // Publish and History the storage answers (owner 2026-12-10).
+            port: this.documentSession?.element ? {
+                publish: this.documentSession.canPublish,
+                history: this.documentSession.hasHistory,
+                published: this.documentSession.published,
+                settled: this.documentSession.settled,
+                ...this.portState,
+            } : null,
             landmarks: Boolean(this.pageLandmarks),
             save: this.saveStatus(),
             readOnly: this.isReadOnly,

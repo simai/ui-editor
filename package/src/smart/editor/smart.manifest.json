@@ -605,11 +605,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "97fe03962636a38708328043b748c03167861604a49a2abf89c388725be8c526"
+        "sha256": "2db38b8f4ab45c76110eac5cb9c3cd65e86da8e4ab510ae69d3c15acacee037a"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "95f07babac92b48a74b9f27063a26a8e967e7cfbee7e20955a8066d8b263a805"
+        "sha256": "fd110a3dba1ce06d01b1e606920e480a9a74e920aaeaa9684533fa1f024347da"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -621,11 +621,11 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "1091f6da7a8350f02dae7db75ec310448124915a17350e1c4092439a3856fab9"
+        "sha256": "2b0f99f58cbc259a53c7bd607c4500b3c00e694ec1121d4536b5aec9a8a4a4f0"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "4dc23314a09b3f30124f79df538e3dee2f30937ae342fe7bf91495322bddf138"
+        "sha256": "b94d3d07be2f9ee6a1905119bcd5263a4f50b034b046c0a469a8fc74e42622b5"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -633,7 +633,7 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "f6116076c06ec6374512ae6d148052d371149127ff2f3ee3bdb91fb3b15d9d24"
+        "sha256": "a59f55c450be6c1746e9dd08c885721cb00a308877be5d463b041a1784017958"
       },
       {
         "path": "src/smart/editor/component.json",
@@ -641,11 +641,11 @@
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "28c4368e7f1f57205bb2f778fc678347a0bd4da56569754a26953a49df0fc7fc"
+        "sha256": "a57233a91a10988a379183fa09172e4e89914f93d911faffc4d3b298d9e91bd2"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "485b64c116df6a83b337ff2f24f4a0363a5ffe8d1e8fe703957cb0df5188fe95"
+        "sha256": "299b9468309f5832adab73e6be68db18082aaabe2d68f1cfdee2881f7b191a22"
       }
     ],
     "generated_runtime": []
