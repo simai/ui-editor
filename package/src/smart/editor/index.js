@@ -788,7 +788,10 @@ class SfEditor extends EditorElement {
     pageAction(name) {
         const session = this.documentSession;
         if (name === "publish" && session?.canPublish) return this.publishThroughPort();
-        if (name === "history" && session?.hasHistory) return this.openPortHistory();
+        if (name === "history" && session?.hasHistory) {
+            this.setPortState({note: "", tone: ""});
+            return this.openPortHistory();
+        }
         this.sfEmit("page-action", {action: name});
         return null;
     }
@@ -833,7 +836,8 @@ class SfEditor extends EditorElement {
         const session = this.documentSession;
         if (!session) return null;
         const list = this.portState.list;
-        this.setPortState({busy: "history", note: "", tone: ""});
+        // The word of the action before (published, restored) stays in sight.
+        this.setPortState({busy: "history"});
         const before = more && list?.drafts?.length ? list.drafts[list.drafts.length - 1].revision : undefined;
         const beforePublication = more && list?.publications?.length ? list.publications[list.publications.length - 1].id : undefined;
         const answer = await session.history({before, beforePublication});
