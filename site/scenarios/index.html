@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru" class="theme-light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Стенд редактора: сценарии</title>
+  <script>
+    if (new URLSearchParams(location.search).get("theme") === "dark") { document.documentElement.className = "theme-dark"; document.documentElement.dataset.theme = "dark"; }
+    window.sfPath = new URL("fw/", document.baseURI).href;
+    // The theme is the class on <html>, set here from the address; the Loader does not choose it.
+    window.SF_BOOT_CONFIG = {theme: false};
+  </script>
+  <link rel="stylesheet" href="fw/core/css/core.css">
+  <script src="fw/core/lang/ru.js"></script>
+  <script src="fw/core/js/core.js"></script>
+  <script type="module" src="index.js"></script>
+</head>
+<body class="m-0 bg-surface color-on-surface">
+  <main class="flex flex-col gap-2 p-3" style="max-inline-size: 56rem; margin-inline: auto">
+    <h1 class="m-0 text-3">Стенд редактора: сценарии</h1>
+    <p class="m-0 color-on-surface-variant">Выпущенный набор editor 1.7.1 (<code>editor-5bce32ecc2bf</code>) на паре SIMAI Framework <code>ui-8c775096829b</code> — той, на которой он выпущен и проверен. Всё работает только в этом браузере: ничего никуда не отправляется. В каждом сценарии сверху есть переключатели «Телефон 390» и «Тёмная тема», внизу — что получает хост.</p>
+    <ol id="list" class="m-0 flex flex-col gap-1"></ol>
+    <h2 class="m-0 text-2">Что известно как сломанное или не сделанное</h2>
+    <ul class="m-0 flex flex-col gap-1/2">
+      <li>Блоки Docara (герой, преимущества, пример) на холсте не видны совсем; при сохранении не теряются. Сценарий 6.</li>
+      <li>Сноска из Markdown не становится сноской: её знак и текст остаются обычным текстом. Сценарий 6.</li>
+      <li>Таблица: ячейки не правятся, строку и столбец не добавить. Блок кода на холсте не правится. Сценарии 2 и 6.</li>
+      <li>Свой текст у таблицы, картинки, подписей, предупреждения, раскрывающегося блока, шага и карточки (подпись, заголовок) править негде.</li>
+      <li>У блока приложения со списком правится только то поле, которое описал хост; сам список — нет. Сценарий 7.</li>
+      <li>Отказ хранилища редактор называет своими словами по коду; текст хоста и блок, на который указал отказ, не показываются. Код вне списка контракта остаётся без слов. Сценарий 4.</li>
+      <li>«Опубликовать» и «История» только сообщают хосту о нажатии: публикацию и историю ведёт хост. Сценарий 10.</li>
+      <li>Наследования областей (раздел, сайт) в редакторе нет. Изменение шаблона сайта в хранилище не пишется.</li>
+      <li>Убрать встроенный блок из каталога хост не может; можно только закрыть всю раскладку. Сценарий 5.</li>
+      <li>Отдельного холста письма нет: письмо открывается на обычном холсте. Сценарий 7.</li>
+      <li>Подсказка «Тяните за…» может перекрывать начало блока под ней.</li>
+    </ul>
+    <p class="m-0 text-1/2 color-on-surface-variant">Полный экран редактора с боковыми панелями — на <a href="../stand/">прежнем стенде</a>; три вопроса с вариантами — на <a href="../questions/">странице вопросов</a>.</p>
+  </main>
+</body>
+</html>

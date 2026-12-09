@@ -40,3 +40,23 @@ repairs not released yet, build the site in a throwaway worktree whose
 committed there only), with `site/vendor` and `site/.framework` linked from
 this checkout, and publish from it with `--release` named after this branch's
 head. After the release the plain build works again.
+
+## The scenario stand
+
+`site/scenarios/` is a small static stand for trying the released editor by
+hand: an index with one link per scenario (an empty page, a long page, save
+and reload against a host kept in `localStorage`, a refused save with every
+reason code of the port, rights, a Markdown article, a host block, inline
+editing, the page panel), each with a phone-width and a dark-theme switch and
+a log of what the host receives. It is not part of the Docara build and not
+published anywhere: it is laid beside the locally published site.
+
+```bash
+sh site/scripts/scenarios.sh <ui checkout> <release folder>/scenarios
+node site/scripts/scenarios-check.mjs <address of the stand>
+```
+
+The first lays the Framework pair of the root `framework.lock.json` (from the
+ui checkout's git objects) and the committed set build; the second opens every
+scenario three times at 1440 and 390 px and fails on a console error, a failed
+request, an unloaded Framework tag or a horizontal overflow.

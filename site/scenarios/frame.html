@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru" class="theme-light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Сценарий редактора</title>
+  <script>
+    // The theme comes in the address, before the first paint.
+    if (new URLSearchParams(location.search).get('theme') === 'dark') { document.documentElement.className = 'theme-dark'; document.documentElement.dataset.theme = 'dark'; }
+    window.sfPath = new URL('fw/', document.baseURI).href;
+    window.SF_BOOT_CONFIG = {theme: false, packages: {editor: {base: new URL('pkg/editor/smart', document.baseURI).pathname, version: '1.7.1'}}};
+  </script>
+  <link rel="stylesheet" href="fw/core/css/core.css">
+  <script src="fw/core/lang/ru.js"></script>
+  <script src="fw/core/js/core.js"></script>
+  <script type="module" src="frame.js"></script>
+</head>
+<body class="m-0 bg-surface color-on-surface" style="block-size: 100vh">
+  <div id="stage" class="flex flex-col" style="block-size: 100vh"></div>
+</body>
+</html>

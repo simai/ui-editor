@@ -1,0 +1,160 @@
+// One scenario of the stand, inside the frame the bar page gives it: the
+// released sf-editor with a page, and for some scenarios a tiny host of the
+// document port kept in localStorage. Nothing leaves the browser.
+import {documents} from './documents.js';
+
+const params = new URLSearchParams(location.search);
+const scenario = params.get('s') || 'empty';
+const option = params.get('opt') || '';
+const stage = document.querySelector('#stage');
+const text = (value) => [{type: 'text', value}];
+const copy = (value) => JSON.parse(JSON.stringify(value));
+const DOC = {schema: 'simai.composition.document', schema_version: 1, profile: 'ui-layout', locale: 'ru'};
+const say = (line) => { try { window.parent.standLog?.(line); } catch { /* the frame opened alone */ } };
+
+/** A layout page around the blocks of a Markdown article. */
+const pageOf = (id, blocks, more = []) => ({...DOC, id, root: {id: 'root', type: 'layout.page', slots: {default: [
+  {id: 's1', type: 'layout.section', props: {width: 'normal'}, slots: {default: [{id: 'a1', type: 'layout.area', slots: {default: copy(blocks)}}]}},
+  ...more,
+]}}});
+const columns = {id: 's2', type: 'layout.section', props: {width: 'normal'}, slots: {default: [
+  {id: 'c1', type: 'layout.columns', props: {columns: {xs: 1, md: 2}}, slots: {columns: [
+    {id: 'a2', type: 'layout.area', slots: {default: [{id: 'h2l', type: 'content.heading', data: {level: 2, content: text('Слева')}}, {id: 'p2l', type: 'content.paragraph', data: {content: text('Колонка на компьютере, строка на телефоне.')}}]}},
+    {id: 'a3', type: 'layout.area', slots: {default: [{id: 'h2r', type: 'content.heading', data: {level: 2, content: text('Справа')}}, {id: 'p2r', type: 'content.paragraph', data: {content: text('Перетащите блок за ручку к краю соседнего.')}}]}},
+  ]}},
+]}};
+const long = () => pageOf('long', documents.long.root.slots.default, [columns]);
+const short = (id) => pageOf(id, [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Страница для проверки')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Измените этот текст.')}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('И этот тоже можно.')}},
+]);
+const empty = () => ({...DOC, id: 'empty', root: {id: 'root', type: 'layout.page', slots: {default: []}}});
+
+// A host's own block with a list inside, as a mail block has.
+const stepsType = {
+  schema: 'simai.composition.type-manifest', schema_version: 1, type: 'demo.steps', version: '1.0.0', category: 'content', mode: 'leaf',
+  profiles: ['structured-content', 'ui-layout'],
+  data_schema: {type: 'object', required: ['heading', 'items'], additionalProperties: false, properties: {
+    heading: {type: 'string', minLength: 1, maxLength: 120},
+    items: {type: 'array', maxItems: 12, items: {type: 'object', required: ['title'], additionalProperties: false, properties: {title: {type: 'string', maxLength: 120}, text: {type: 'string', maxLength: 400}}}},
+  }},
+  props_schema: {type: 'object', additionalProperties: false, properties: {}},
+  presentation: {views: ['default'], presets: [], modifiers: []}, slots: {}, renderer: {kind: 'registered', name: 'demo.steps'}, assets: [], capabilities: ['html'],
+  catalogue: {group: 'text', label_key: 'demo.steps.name', keywords: {en: ['steps'], ru: ['шаги']}},
+};
+const stepsEditor = {
+  schema: 'simai.composition.editor-manifest', schema_version: 1, type: 'demo.steps', type_version: '1.0.0',
+  fields: [{
+    key: 'heading', plane: 'data', target: 'heading', property: {type: 'string', version: 2}, constraints: {min_length: 1, max_length: 120},
+    group: 'basic', visibility: 'visible', label_key: 'demo.steps.heading', help_key: 'demo.steps.heading_help',
+    capability_hints: ['composition.data.heading'], permission_hints: ['composition.node.update'], owner: 'demo/steps',
+  }],
+};
+const stepsWords = {
+  ru: {'demo.steps.name': 'Шаги', 'demo.steps.heading': 'Заголовок', 'demo.steps.heading_help': 'Строка над списком шагов'},
+  en: {'demo.steps.name': 'Steps', 'demo.steps.heading': 'Title', 'demo.steps.heading_help': 'The line above the steps'},
+};
+const escapeHtml = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const drawSteps = ({node}) => `<div data-sf-composition-id="${escapeHtml(node.id)}" class="flex flex-col gap-1 p-2 radius-1 bg-surface-container"><strong>${escapeHtml(node.data?.heading)}</strong><ol class="m-0">${(node.data?.items ?? []).map((item) => `<li><b>${escapeHtml(item.title)}</b>${item.text ? ` — ${escapeHtml(item.text)}` : ''}</li>`).join('')}</ol></div>`;
+const letter = () => pageOf('letter', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Здравствуйте!')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Спасибо за регистрацию. Ниже три шага, чтобы начать.')}},
+  {id: 'steps', type: 'demo.steps', data: {heading: 'Три шага', items: [{title: 'Подтвердите адрес', text: 'по ссылке из письма'}, {title: 'Заполните профиль', text: 'имя и телефон'}, {title: 'Запишитесь на занятие', text: 'в расписании'}]}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('С уважением, команда.')}},
+]);
+
+/** The stand's host of simai.document-port: one page in localStorage. */
+const KEY = `sf-editor-stand:${scenario}`;
+function host(first, {rights = {save: true}, refuse = ''} = {}) {
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const write = (store) => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* a private window: kept until reload only */ } memory = store; };
+  let memory = read() ?? {revision: '1', values: {ru: first}};
+  const current = () => ({revision: memory.revision, languages: ['ru'], values: copy(memory.values)});
+  return {
+    id: 'simai.document-port', capabilities: [],
+    async send(intent, payload) {
+      if (intent === 'document.load') {
+        say(`хост ← document.load · ответ applied, версия ${memory.revision}`);
+        return {answer: 'applied', data: {target: {level: 'page', ref: `stand:${scenario}`}, ...current(), rights, limits: {max_nodes: 2000, max_bytes: 1048576}}};
+      }
+      if (intent !== 'document.save') { say(`хост ← ${intent} · ответ refused unknown-intent`); return {answer: 'refused', reason: 'unknown-intent'}; }
+      const answer = refuse === 'storage-unavailable' ? {answer: 'unavailable', reason: refuse, retry_after: 5}
+        : refuse === 'stale-revision' || refuse === 'idempotency-conflict' ? {answer: 'conflict', reason: refuse, current_revision: memory.revision, current: current()}
+        : refuse ? {answer: 'refused', reason: refuse, message: 'The stand refuses on purpose.', data: {diagnostics: [{code: refuse, path: '$.root', message: 'Текст хоста: стенд отказал нарочно.'}]}}
+        : null;
+      if (answer) { say(`хост ← document.save · ответ ${answer.answer} ${answer.reason}`); return answer; }
+      if (payload.expected_revision !== memory.revision) { say('хост ← document.save · ответ conflict stale-revision'); return {answer: 'conflict', reason: 'stale-revision', current_revision: memory.revision, current: current()}; }
+      write({revision: String(Number(memory.revision) + 1), values: {...memory.values, ...copy(payload.values)}});
+      say(`хост ← document.save · ответ applied, версия ${memory.revision}`);
+      return {answer: 'applied', data: {revision: memory.revision}};
+    },
+  };
+}
+
+async function editorFor({heading, caption, document: page, setup}) {
+  stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
+  await customElements.whenDefined('sf-editor');
+  const editor = stage.querySelector('#editor');
+  editor.addEventListener('change', (event) => say(`change · причина ${event.detail.reason}${event.detail.scope ? `, область ${event.detail.scope}` : ''}${event.detail.valid === false ? ', страница не проходит проверку' : ''}`));
+  editor.addEventListener('sf-editor-page-action', (event) => say(`sf-editor-page-action · ${JSON.stringify(event.detail)}`));
+  editor.addEventListener('sf-editor-page-change', (event) => say(`sf-editor-page-change · ${JSON.stringify(event.detail)}`));
+  editor.rights = {layout: true, template: false, builder: false};
+  setup?.(editor);
+  if (page) editor.document = page;
+  window.editor = editor;
+  return editor;
+}
+
+async function inlinePage() {
+  const page = {...DOC, id: 'inline', profile: 'structured-content', root: {id: 'root', type: 'content.document', slots: {default: [
+    {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Заголовок страницы')}},
+    {id: 'p1', type: 'content.paragraph', data: {content: text('Дважды щёлкните по этому абзацу и измените его.')}},
+    {id: 'p2', type: 'content.paragraph', data: {content: text('Второй абзац: выделите слово, появится панель форматирования.')}},
+  ]}}};
+  stage.innerHTML = '<sf-editor-inline></sf-editor-inline><article id="page" class="p-3 flex flex-col gap-1" style="max-inline-size: 48rem; margin-inline: auto"></article>';
+  const box = stage.querySelector('#page');
+  const find = (id) => page.root.slots.default.find((node) => node.id === id);
+  const draw = async () => { const result = await window.SF.Composition.render(page, {}); box.innerHTML = result.html ?? `<p class="color-error">Страница не нарисована: ${escapeHtml(JSON.stringify(result.diagnostics?.[0] ?? null))}</p>`; };
+  await customElements.whenDefined('sf-editor-inline');
+  await draw();
+  box.addEventListener('dblclick', (event) => {
+    const element = event.target.closest('[data-sf-composition-id]');
+    const node = element && find(element.dataset.sfCompositionId);
+    if (!node?.data?.content) return;
+    window.SF.Composition.startInlineEdit(element, {content: node.data.content, nodeId: node.id, label: node.type === 'content.heading' ? 'Заголовок' : 'Абзац'});
+    say(`правка начата · ${node.id}`);
+  });
+  document.addEventListener('sf-inline-editor-change', async (event) => {
+    const node = find(event.detail.id);
+    if (!node) return;
+    node.data.content = event.detail.content;
+    say(`sf-inline-editor-change · ${event.detail.id} · ${JSON.stringify(event.detail.content).slice(0, 160)}`);
+    await draw();
+  });
+  document.addEventListener('sf-inline-editor-cancel', (event) => say(`sf-inline-editor-cancel · ${event.detail.id}`));
+}
+
+const run = {
+  empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
+  long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
+  save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),
+  refuse: () => editorFor({heading: 'Хост отказывает', caption: `ответ хоста: ${option || 'обычное сохранение'}`, setup: (editor) => editor.connectPort(host(short('refused'), {refuse: option}))}),
+  rights: () => (option === 'port-reader'
+    ? editorFor({heading: 'Читатель', caption: 'хранилище не даёт права save', setup: (editor) => editor.connectPort(host(long(), {rights: {save: false}}))})
+    : editorFor({heading: option === 'readonly' ? 'Только просмотр' : 'Автор без раскладки', caption: `${option === 'readonly' ? 'readonly' : 'rights = {layout: false}'}`, document: long(), setup: (editor) => { if (option !== 'readonly') editor.rights = {layout: false, template: false, builder: false}; }})),
+  markdown: () => editorFor({heading: 'Статья из Markdown', caption: 'как страница Docara', document: copy(documents.docara)}),
+  mail: () => editorFor({heading: 'Письмо', caption: 'блок приложения со списком', document: letter(), setup: (editor) => { editor.types = [stepsType]; editor.renderers = {'demo.steps': drawSteps}; editor.editorManifests = [stepsEditor]; editor.words = stepsWords; }}),
+  inline: inlinePage,
+  panel: () => editorFor({heading: 'Страница с панелью', caption: 'события для хоста', document: short('panel'), setup: (editor) => {
+    editor.pageSettings = {name: 'О компании', address: '/about/', status: 'Черновик', template: {value: 'main', label: 'Основной', options: [{value: 'main', text: 'Основной'}, {value: 'wide', text: 'Широкий'}]}, publish: {note: 'Публикует хост: редактор только сообщает о нажатии.'}, history: {count: 3}};
+  }}),
+};
+
+try {
+  await (run[scenario] ?? run.empty)();
+  say(`сценарий открыт · ${scenario}${option ? ` · ${option}` : ''}`);
+} catch (error) {
+  stage.insertAdjacentHTML('beforeend', `<p class="m-0 p-2 color-error">Сценарий не открылся: ${escapeHtml(error?.message ?? error)}</p>`);
+  say(`ошибка · ${error?.message ?? error}`);
+}
