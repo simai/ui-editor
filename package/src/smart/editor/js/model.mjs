@@ -39,6 +39,10 @@ const DOCUMENT = {schema: "simai.composition.document", schema_version: 1};
 // passed; the others start a mode, or (the builder's save) check the site block themselves.
 const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "saveBuilder"]);
 const HISTORY = new Set(["undo", "redo"]);
+// What writes into one block's own content or settings, its id first: never
+// into a foreign or unknown block (desk return R1, 1.8.0 round 1). Moving and
+// deleting such a block stay open.
+const OWN_WRITES = new Set(["joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
 // The changes that write a value into a block that is already there. They
 // may not leave a value the block's own schema requires empty (G-31: a
 // required field cleared). Every other change (a block inserted, moved,
@@ -171,6 +175,7 @@ export class EditorModel {
             const change = this[name];
             this[name] = (...args) => {
                 if (this.readOnly && !(this.historyOpen && HISTORY.has(name))) return false;
+                if (OWN_WRITES.has(name) && this.isForeign(args[0])) return false;
                 if (this.checking) return change.apply(this, args);
                 if (UNCHECKED.has(name)) {
                     // The check's count is read again after a change it did not see.

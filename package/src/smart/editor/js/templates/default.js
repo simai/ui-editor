@@ -638,6 +638,14 @@ function right(component, view, w) {
                 </dl>
             </aside>`;
     }
+    // A foreign or unknown block has no fields here: nothing may write into it.
+    if (component.model.isForeign(view.selected.id)) {
+        return html`
+            <aside class="sf-editor-right" aria-label=${w("right-label")}>
+                ${panelHead("lock", w("lock-mark-foreign"), view.selected.type)}
+                <p class="sf-editor-note">${w("foreign-note")}</p>
+            </aside>`;
+    }
     const tabs = [
         {id: "parameters", label: w("tab-parameters")},
         ...(view.hasData ? [{id: "data", label: w("tab-data")}] : []),

@@ -28,6 +28,15 @@ items 2, 4 and 5). New behaviour and new look, hence a minor version.
   for such a port without `pageSettings`. Without the capability the host
   hears `sf-editor-page-action` as before, never both.
 
+Desk return, round 1:
+
+- No panel field and no typing writes into a foreign or unknown block (it
+  was given additional classes as modifiers); its panel says it is not
+  edited here and shows no fields.
+- A refusal that names a block while text is being typed outlines the block
+  in place and leaves the caret where it was; it no longer chooses the
+  block and ends the typing.
+
 ## Unreleased — 1.7.2
 
 A repair on 1.7.1, no new behaviour.

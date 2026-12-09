@@ -864,6 +864,34 @@ test("Unknown and foreign blocks (owner 2026-12-10): the page stays valid, the b
     valid(model);
 });
 
+// Desk return R1 (1.8.0 round 1): additional classes set to mt-2 were saved
+// as modifiers on a foreign block. No panel write reaches such a block.
+test("Nothing written by the panel or typing reaches a foreign or unknown block", () => {
+    const doc = page();
+    const area = doc.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push(
+        {id: "u1", type: "shop.promo", data: {title: "Sale"}},
+        {id: "f1", type: "content.foreign", data: {source: "markdown", raw: ":::hero\nHello\n:::"}},
+    );
+    const model = editor({document: doc});
+    const before = JSON.stringify(model.doc);
+    for (const id of ["u1", "f1"]) {
+        assert.equal(model.setModifiers(id, ["mt-2"], []), false, id);
+        assert.equal(model.setParam(id, "tone", "accent"), false, id);
+        assert.equal(model.resetParam(id, "tone"), false, id);
+        assert.equal(model.setSettings(id, "items", {page_size: 3}), false, id);
+        assert.equal(model.setSource(id, "items", "news"), false, id);
+        assert.equal(model.setRuntime(id, "items", "x", {}), false, id);
+        assert.equal(model.setText(id, "title", t("typed")), false, id);
+        assert.equal(model.writeText(id, "title", "typed"), false, id);
+        assert.equal(model.startTyping(id), false, id);
+    }
+    assert.equal(JSON.stringify(model.doc), before);
+    // A native block is still written.
+    assert.notEqual(model.setModifiers("p1", ["mt-2"], []), false);
+    valid(model);
+});
+
 test("A refused save points at a block (owner 2026-12-10): the three spellings of a storage diagnostic's path", () => {
     const model = editor({document: page()});
     assert.equal(model.blockAtPortPath("node:p1"), "p1");

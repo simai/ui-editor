@@ -766,6 +766,14 @@ class SfEditor extends EditorElement {
             }
         }
         if (this.offending.join(" ") === before) return;
+        // While text is being typed the outline changes in place: no redraw,
+        // no choice, so the caret and the typing stay (desk return R2).
+        if (this.session) {
+            for (const id of new Set([...before.split(" ").filter(Boolean), ...this.offending])) {
+                this.blockElement(id)?.classList.toggle("sf-editor-offending", this.offending.includes(id));
+            }
+            return;
+        }
         this.redraw();
         const first = this.offending[0];
         if (!first || this.model !== this.main) return;
