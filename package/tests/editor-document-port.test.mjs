@@ -223,3 +223,32 @@ test("a load that is not applied leaves the session failed with the port's reaso
     assert.equal(session.reason, "access-denied");
     assert.equal(session.edit("ru", doc("x")), false);
 });
+
+// Larena 1.7.68: a language without a value must open as an editable empty
+// page. The draft was made without id and profile, the Framework refused it
+// as document_id_invalid and the editor opened read-only.
+test("a language without a value starts from a valid empty page: editable, saved, drawn", async () => {
+    const {default: Composition} = await import("../src/core/js/composition/index.mjs");
+    const {EditorModel, emptyPortDocument} = await import("../src/smart/editor/js/model.mjs");
+    const host = memoryHost();
+    const session = new DocumentSession(host, {timers: clock()});
+    await session.load();
+    assert.equal(session.valueOf("en"), null);
+    const draft = session.valueOf("en") ?? emptyPortDocument(session.element.target.ref, "en");
+    assert.equal(draft.id, "page:1");
+    assert.equal(draft.profile, "ui-layout");
+    assert.equal(draft.locale, "en");
+    assert.deepEqual(Composition.validate(draft).diagnostics, []);
+    const drawn = await Composition.render(draft, {preview: true});
+    assert.ok(drawn.html, JSON.stringify(drawn.diagnostics));
+    const model = new EditorModel({document: draft});
+    assert.equal(model.valid, true);
+    assert.equal(model.readOnly, false);
+    assert.equal(session.edit("en", model.doc), true);
+    // Any ref becomes a valid id; nothing usable is "page".
+    for (const [ref, id] of [["page:/about/team/", "page:-about-team"], ["/", "page"], ["", "page"], [undefined, "page"], ["Страница 1", "1"], ["x".repeat(300), "x".repeat(120)]]) {
+        const made = emptyPortDocument(ref, "ru");
+        assert.equal(made.id, id, String(ref));
+        assert.deepEqual(Composition.validate(made).diagnostics, [], String(ref));
+    }
+});
