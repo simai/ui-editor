@@ -740,11 +740,19 @@
 
   .sf-editor-port-list > li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--sf-space-1\/2);
+    min-inline-size: 0;
     font-size: var(--sf-editor-small);
     line-height: var(--sf-editor-small-height);
+  }
+
+  .sf-editor-port-list > li > span {
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .sf-editor-hint[data-tone="error"] {

@@ -740,6 +740,11 @@ class SfEditor extends EditorElement {
             return;
         }
         this.markRefusal(session);
+        // An open history follows each saved draft.
+        if (session.state === "ready" && this.portView?.list && !this.portView.busy && session.revision !== this.portView.listedAt) {
+            this.portView = {...this.portView, listedAt: session.revision};
+            this.openPortHistory();
+        }
         this.requestComponentUpdate?.("state");
     }
 
@@ -840,7 +845,7 @@ class SfEditor extends EditorElement {
         const data = answer.data ?? {};
         const drafts = Array.isArray(data.drafts) ? data.drafts : [];
         const publications = Array.isArray(data.publications) ? data.publications : [];
-        this.setPortState({busy: "", list: {
+        this.setPortState({busy: "", listedAt: session.revision, list: {
             drafts: more && list ? [...list.drafts, ...drafts] : drafts,
             publications: more && list ? [...list.publications, ...publications] : publications,
             more: {drafts: Boolean(data.more?.drafts), publications: Boolean(data.more?.publications)},
