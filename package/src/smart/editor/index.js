@@ -23,7 +23,7 @@ import {isComposed} from "../../core/js/composition/composed.mjs";
 import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "../../core/js/composition/inline-editor.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
-import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, isValueProblem, refusedClasses, withoutValueProblems} from "./js/model.mjs";
+import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isValueProblem, refusedClasses, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
@@ -726,7 +726,8 @@ class SfEditor extends EditorElement {
     onDocumentSession({type, session}) {
         if (type === "loaded" || type === "taken") {
             if (type === "loaded") this.documentLanguage = this.pickLanguage(session.languages);
-            const value = session.valueOf(this.documentLanguage) ?? {schema: "simai.composition.document", schema_version: 1, locale: this.documentLanguage, root: {id: "root", type: "layout.page", slots: {default: []}}};
+            // A language without a value starts from the empty page, a valid one.
+            const value = session.valueOf(this.documentLanguage) ?? emptyPortDocument(session.element?.target?.ref, this.documentLanguage);
             this.finishSession(false);
             this.main.setDocument(value);
             this.builder = null;

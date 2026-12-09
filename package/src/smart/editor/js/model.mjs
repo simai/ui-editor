@@ -108,6 +108,24 @@ export function emptyDocument(id = "page") {
     };
 }
 
+/**
+ * The page a document port's element starts from when it has no value in the
+ * language being edited: the empty page, its id made from the element's
+ * target ref (the Framework's document id rule: a letter or digit first,
+ * then letters, digits and . _ : -, 120 at most), "page" when nothing is
+ * left, and the language as its locale. A draft without id or profile is
+ * refused as document_id_invalid and the editor would open read-only
+ * (Larena 1.7.68: a new page could not be made).
+ */
+export function emptyPortDocument(ref, locale) {
+    const id = String(ref ?? "")
+        .replace(/[^a-zA-Z0-9._:-]+/gu, "-")
+        .replace(/^[^a-zA-Z0-9]+/u, "")
+        .slice(0, 120)
+        .replace(/[-.:_]+$/u, "");
+    return {...emptyDocument(id || "page"), ...(locale ? {locale} : {})};
+}
+
 /** The rights the host gave; nothing given is the full set (a designer). */
 export function normalizeRights(rights) {
     const given = isPlainObject(rights) ? rights : {};

@@ -28,6 +28,18 @@ items 2, 4 and 5). New behaviour and new look, hence a minor version.
   for such a port without `pageSettings`. Without the capability the host
   hears `sf-editor-page-action` as before, never both.
 
+## Unreleased — 1.7.2
+
+A repair on 1.7.1, no new behaviour.
+
+- A document port whose element has no value in the language being edited
+  (a new page) opens it as the editor's empty page, editable. The draft was
+  made without `id` and `profile`; the Framework refused it as
+  `document_id_invalid` and the editor opened read-only, so Larena 1.7.68
+  could not create a page. The empty page takes its id from the element's
+  `target.ref` (made to the document id rule, `page` when nothing is left)
+  and the language as its locale.
+
 ## 1.7.1 — 2026-12-08
 
 `sf-editor` 1.7.1, the repairs gathered after 1.7.0 (head cee4f9d,
