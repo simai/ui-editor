@@ -760,7 +760,9 @@
   }
 
   /* The block a refused save points at (owner 2026-12-10). */
-  .sf-editor-page .sf-editor-offending {
+  /* Also while typed in: the typing rule above takes the outline away. */
+  .sf-editor-page .sf-editor-offending,
+  .sf-editor-page .sf-editor-node.sf-editor-offending[contenteditable] {
     outline: 2px solid var(--sf-error);
     outline-offset: 2px;
   }
