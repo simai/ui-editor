@@ -313,6 +313,7 @@ test("a port without publish or history is not asked; a reader without the publi
     await reader.load();
     assert.equal(reader.canPublish, false);
     assert.equal(reader.hasHistory, true);
+});
 
 // Larena 1.7.68: a language without a value must open as an editable empty
 // page. The draft was made without id and profile, the Framework refused it
