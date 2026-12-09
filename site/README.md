@@ -57,6 +57,8 @@ node site/scripts/scenarios-check.mjs <address of the stand>
 ```
 
 The first lays the Framework pair of the root `framework.lock.json` (from the
-ui checkout's git objects) and the committed set build; the second opens every
+ui checkout's git objects) and the committed set build, or, with a built
+`smart` folder and a label as third and fourth arguments, a build not yet
+released (laid beside as `scenarios-next/`); the second opens every
 scenario three times at 1440 and 390 px and fails on a console error, a failed
 request, an unloaded Framework tag or a horizontal overflow.

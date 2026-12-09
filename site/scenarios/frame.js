@@ -64,28 +64,74 @@ const letter = () => pageOf('letter', [
   {id: 'p2', type: 'content.paragraph', data: {content: text('С уважением, команда.')}},
 ]);
 
+// Blocks this editor does not know: a preserved Docara block (content.foreign)
+// and a block of a type no one registered here.
+const foreign = () => pageOf('foreign', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Страница с чужими блоками')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Ниже блок Docara, сохранённый как есть, и блок неизвестного типа.')}},
+  {id: 'hero', type: 'content.foreign', data: {source: 'markdown', raw: ':::hero\ntitle: Документация SIMAI\n:::'}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('Текст между ними правится как обычно.')}},
+  {id: 'promo', type: 'shop.promo', data: {title: 'Скидка 10%', until: '2026-12-31'}},
+  {id: 'p3', type: 'content.paragraph', data: {content: text('Чужие блоки можно двигать и удалять; при сохранении они остаются как были.')}},
+]);
+
 /** The stand's host of simai.document-port: one page in localStorage. */
 const KEY = `sf-editor-stand:${scenario}`;
-function host(first, {rights = {save: true}, refuse = ''} = {}) {
+function host(first, {rights = {save: true}, refuse = '', capabilities = []} = {}) {
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const write = (store) => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* a private window: kept until reload only */ } memory = store; };
-  let memory = read() ?? {revision: '1', values: {ru: first}};
+  const now = () => new Date().toISOString();
+  let memory = read() ?? {revision: '1', values: {ru: first}, drafts: [{revision: '1', at: now(), languages: ['ru'], author: 'Стенд'}], old: {1: {ru: first}}, publications: [], published: null};
+  memory.drafts ??= []; memory.old ??= {}; memory.publications ??= []; memory.published ??= null;
   const current = () => ({revision: memory.revision, languages: ['ru'], values: copy(memory.values)});
+  const newDraft = (values, extra = {}) => {
+    const revision = String(Number(memory.revision) + 1);
+    write({...memory, revision, values, drafts: [{revision, at: now(), languages: ['ru'], author: 'Вы', ...extra}, ...memory.drafts].slice(0, 40), old: {...memory.old, [revision]: copy(values)}});
+  };
+  const publish = (revision, from) => {
+    const publication = {id: `p${memory.publications.length + 1}`, revision, state: 'published', at: now(), languages: ['ru'], author: 'Вы', ...(from ? {from} : {})};
+    write({...memory, published: publication, publications: [publication, ...memory.publications.map((entry) => ({...entry, state: 'superseded'}))]});
+    return publication;
+  };
   return {
-    id: 'simai.document-port', capabilities: [],
+    id: 'simai.document-port', capabilities,
     async send(intent, payload) {
       if (intent === 'document.load') {
         say(`хост ← document.load · ответ applied, версия ${memory.revision}`);
-        return {answer: 'applied', data: {target: {level: 'page', ref: `stand:${scenario}`}, ...current(), rights, limits: {max_nodes: 2000, max_bytes: 1048576}}};
+        return {answer: 'applied', data: {target: {level: 'page', ref: `stand:${scenario}`}, ...current(), rights, limits: {max_nodes: 2000, max_bytes: 1048576}, ...(capabilities.includes('publish') ? {published: memory.published} : {})}};
+      }
+      if (intent === 'history.list' && capabilities.includes('history')) {
+        say(`хост ← history.list ${JSON.stringify(payload)} · ответ applied`);
+        const drafts = payload.before ? memory.drafts.slice(memory.drafts.findIndex((entry) => entry.revision === payload.before) + 1) : memory.drafts;
+        const limit = payload.limit ?? 20;
+        return {answer: 'applied', data: {drafts: drafts.slice(0, limit), publications: memory.publications.slice(0, limit), more: {drafts: drafts.length > limit, publications: memory.publications.length > limit}}};
+      }
+      if (intent === 'document.restore' && capabilities.includes('history')) {
+        if (payload.expected_revision !== memory.revision) { say('хост ← document.restore · ответ conflict stale-revision'); return {answer: 'conflict', reason: 'stale-revision', current_revision: memory.revision, current: current()}; }
+        const values = memory.old[payload.revision];
+        if (!values) { say('хост ← document.restore · ответ refused not-found'); return {answer: 'refused', reason: 'not-found'}; }
+        newDraft(copy(values), {restored_from: payload.revision});
+        say(`хост ← document.restore ${JSON.stringify(payload)} · ответ applied, версия ${memory.revision}`);
+        return {answer: 'applied', data: {revision: memory.revision, values: copy(values)}};
+      }
+      if ((intent === 'document.publish' || intent === 'document.rollback') && capabilities.includes('publish')) {
+        if (!rights.publish) { say(`хост ← ${intent} · ответ refused access-denied`); return {answer: 'refused', reason: 'access-denied'}; }
+        if ((memory.published?.id ?? null) !== payload.expected_published) { say(`хост ← ${intent} · ответ conflict environment-changed`); return {answer: 'conflict', reason: 'environment-changed', current_revision: memory.revision}; }
+        if (intent === 'document.publish' && payload.revision !== memory.revision) { say('хост ← document.publish · ответ conflict stale-revision'); return {answer: 'conflict', reason: 'stale-revision', current_revision: memory.revision}; }
+        const earlier = intent === 'document.rollback' ? memory.publications.find((entry) => entry.id === payload.publication) : null;
+        if (intent === 'document.rollback' && !earlier) { say('хост ← document.rollback · ответ refused not-found'); return {answer: 'refused', reason: 'not-found'}; }
+        const publication = publish(earlier ? earlier.revision : payload.revision, earlier?.id);
+        say(`хост ← ${intent} ${JSON.stringify(payload)} · ответ applied, публикация ${publication.id}`);
+        return {answer: 'applied', data: {publication}};
       }
       if (intent !== 'document.save') { say(`хост ← ${intent} · ответ refused unknown-intent`); return {answer: 'refused', reason: 'unknown-intent'}; }
       const answer = refuse === 'storage-unavailable' ? {answer: 'unavailable', reason: refuse, retry_after: 5}
         : refuse === 'stale-revision' || refuse === 'idempotency-conflict' ? {answer: 'conflict', reason: refuse, current_revision: memory.revision, current: current()}
-        : refuse ? {answer: 'refused', reason: refuse, message: 'The stand refuses on purpose.', data: {diagnostics: [{code: refuse, path: '$.root', message: 'Текст хоста: стенд отказал нарочно.'}]}}
+        : refuse ? {answer: 'refused', reason: refuse, message: 'The stand refuses on purpose.', data: {diagnostics: [{code: refuse, severity: 'error', path: 'node:p1', language: 'ru', message: 'Текст хоста: стенд отказал нарочно.'}]}}
         : null;
       if (answer) { say(`хост ← document.save · ответ ${answer.answer} ${answer.reason}`); return answer; }
       if (payload.expected_revision !== memory.revision) { say('хост ← document.save · ответ conflict stale-revision'); return {answer: 'conflict', reason: 'stale-revision', current_revision: memory.revision, current: current()}; }
-      write({revision: String(Number(memory.revision) + 1), values: {...memory.values, ...copy(payload.values)}});
+      newDraft({...memory.values, ...copy(payload.values)});
       say(`хост ← document.save · ответ applied, версия ${memory.revision}`);
       return {answer: 'applied', data: {revision: memory.revision}};
     },
@@ -146,6 +192,8 @@ const run = {
   markdown: () => editorFor({heading: 'Статья из Markdown', caption: 'как страница Docara', document: copy(documents.docara)}),
   mail: () => editorFor({heading: 'Письмо', caption: 'блок приложения со списком', document: letter(), setup: (editor) => { editor.types = [stepsType]; editor.renderers = {'demo.steps': drawSteps}; editor.editorManifests = [stepsEditor]; editor.words = stepsWords; }}),
   inline: inlinePage,
+  foreign: () => editorFor({heading: 'Чужие блоки', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(foreign()))}),
+  port: () => editorFor({heading: option === 'reader' ? 'Без права публиковать' : 'Публикация через хранилище', caption: 'хранилище с publish и history', setup: (editor) => editor.connectPort(host(short('port'), {capabilities: ['publish', 'history'], rights: {save: true, publish: option !== 'reader'}}))}),
   panel: () => editorFor({heading: 'Страница с панелью', caption: 'события для хоста', document: short('panel'), setup: (editor) => {
     editor.pageSettings = {name: 'О компании', address: '/about/', status: 'Черновик', template: {value: 'main', label: 'Основной', options: [{value: 'main', text: 'Основной'}, {value: 'wide', text: 'Широкий'}]}, publish: {note: 'Публикует хост: редактор только сообщает о нажатии.'}, history: {count: 3}};
   }}),
