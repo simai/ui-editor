@@ -2030,27 +2030,25 @@ class SfEditor extends EditorElement {
         if (!live) return;
         live.textContent = text;
         // Drop variant 2 (owner 2026-12-04): the line is seen, not only heard. It
-        // stands under the bar a moment (the phone prototype's 2.4 s), a refusal
-        // or a reason the page cannot be saved longer; the text stays for a reader.
+        // stands in the status line a moment (the phone prototype's 2.4 s), a
+        // refusal or a reason the page cannot be saved longer; the text stays
+        // in the live region for a reader.
         const error = tone === "error" || Boolean(reason && text);
         live.dataset.tone = error ? "error" : "";
         clearTimeout(this.noticeTimer);
         if (!text) {
-            delete live.dataset.shown;
             if (this.noticeShown) {
                 this.noticeShown = null;
                 this.refresh();
             }
             return;
         }
-        live.dataset.shown = "";
         // Seen in the status line under the canvas, never as a box over the
         // page's text (desk return R2, 1.9.0 round 2); the live region above
         // stays for a screen reader only.
         this.noticeShown = {text, tone: error ? "error" : ""};
         this.refresh();
         this.noticeTimer = setTimeout(() => {
-            if (live.isConnected) delete live.dataset.shown;
             this.noticeShown = null;
             this.refresh();
         }, error ? NOTICE_ERROR_MS : NOTICE_MS);
