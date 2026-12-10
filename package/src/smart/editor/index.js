@@ -1317,7 +1317,7 @@ class SfEditor extends EditorElement {
         // Beside the block, centred on its first line of text, so + and the
         // grip stand level with what they act on (owner B1, 1.9.0 round 2).
         const line = this.firstLine(target);
-        const level = line && line.top < rect.top + height ? Math.max(rect.top, line.top + line.height / 2 - height / 2) : rect.top;
+        const level = line && line.top < rect.top + height ? line.top + line.height / 2 - height / 2 : rect.top;
         // Never into a block standing beside this one (the next column): its
         // gutter there would cover the column before it, and a pointer on its
         // way to the second column would take the first's (owner B3).
@@ -1330,6 +1330,7 @@ class SfEditor extends EditorElement {
         }
         return this.freeSpot([
             {left: atStart, top: level},
+            ...(level === rect.top ? [] : [{left: atStart, top: rect.top}]),
             {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
             {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
         ], {width, height}, box, beside);
