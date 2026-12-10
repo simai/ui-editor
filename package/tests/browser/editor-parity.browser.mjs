@@ -650,7 +650,8 @@ try {
         });
         check(`6 ${label}: the gutter by ${id} stays inside the window`, gutter && gutter.left >= 0 && gutter.right <= gutter.width, gutter);
       }
-      check(`6 ${label}: the sheet has a soft shadow on a different background`, canvas.shadow && canvas.sheetBg !== canvas.canvasBg, canvas);
+      // One white sheet (owner, S3 A2): on the desktop screen the canvas is the sheet's own surface, with no edge.
+      check(`6 ${label}: the desktop sheet is one white sheet, no edge`, !canvas.shadow && canvas.sheetBg === canvas.canvasBg, canvas);
       check(`6 ${label}: the template lock is a chip in the template's corner, not a line of its own`, canvas.mark && canvas.mark.position === 'absolute' && canvas.mark.top >= 0 && canvas.mark.top <= 12 && canvas.mark.end >= 0 && canvas.mark.end <= 12 && canvas.mark.height <= 20 && canvas.mark.text === 'Шаблон', canvas.mark);
       // The Framework's control ladder is responsive: 32 at 1440, a step less on a phone.
       check(`6 ${label}: the status bar is a 1/2 control high (32 at 1440) at 12px`, canvas.path.height === canvas.path.control && (options.viewport || canvas.path.height === 32) && canvas.path.size === '12px', canvas.path);

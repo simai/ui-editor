@@ -332,6 +332,10 @@ class SfEditor extends EditorElement {
         this.listening = null;
         this.toolbarObserver?.disconnect();
         this.toolbarObserver = null;
+        this.pageObserver?.disconnect();
+        this.pageObserver = null;
+        cancelAnimationFrame(this.pageFrame);
+        clearTimeout(this.gutterTimer);
         this.watchedToolbar = null;
         for (const key of Object.values(this.layerKeys ?? {})) if (key) closeLayer(key, {restoreFocus: false});
         this.layerKeys = null;
@@ -351,6 +355,7 @@ class SfEditor extends EditorElement {
         else this.placeOverlays();
         this.wireSearch();
         this.watchToolbar();
+        this.watchPage();
         this.watchKeys();
         this.syncLayers();
     }
@@ -621,6 +626,7 @@ class SfEditor extends EditorElement {
     /** What only editing needs on the drawn page: locks, faded hidden blocks, empty places, placeholders. */
     decorate(hidden) {
         const page = this.pageElement;
+        this.spaceFlush(page);
         for (const element of page.querySelectorAll(`[${ID}]`)) {
             const id = element.getAttribute(ID);
             const at = this.model.place(id);
@@ -1155,6 +1161,25 @@ class SfEditor extends EditorElement {
         };
         const chosen = this.model.typing ? null : this.blockElement(this.model.selected);
         place(this.querySelector(".sf-editor-chosen"), chosen, 2);
+        // The chosen block itself is watched too: its parts (a button) draw
+        // after it, and a parameter changes its size where the page keeps its
+        // own (owner B11).
+        if (this.pageObserver && chosen !== this.watchedChosen) {
+            if (this.watchedChosen) this.pageObserver.unobserve(this.watchedChosen);
+            this.watchedChosen = chosen;
+            if (chosen) this.pageObserver.observe(chosen);
+        }
+        // Measured while its parts were still drawing (no height yet): placed
+        // again in the next frames until it has one, at most twenty.
+        cancelAnimationFrame(this.emptyFrame);
+        if (chosen && !chosen.getBoundingClientRect().height && (this.emptyTries = (this.emptyTries ?? 0) + 1) <= 20) {
+            this.emptyFrame = requestAnimationFrame(() => {
+                if (!this.drag) {
+                    this.placeOverlays();
+                    if (this.canvasElement) this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, this.canvasElement.getBoundingClientRect());
+                }
+            });
+        } else if (chosen?.getBoundingClientRect().height) this.emptyTries = 0;
         const hover = this.hoverId && this.hoverId !== this.model.selected ? this.blockElement(this.hoverId) : null;
         place(this.querySelector(".sf-editor-hover"), hover, 2);
         const gutter = this.querySelector(".sf-editor-gutter");
@@ -1162,11 +1187,17 @@ class SfEditor extends EditorElement {
         // the block under the pointer, else to the chosen one -- never stays
         // hidden until the pointer crosses into another block (1.9.0).
         if (!this.drag && this.gutterId && !this.blockElement(this.gutterId)) {
-            const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
-            const under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
-            if (under) this.hoverId = under;
-            const next = (under && this.gutterFor(under)) || this.model.selected || "";
-            this.gutterId = next && this.blockElement(next) && !this.model.placeLock(this.model.place(next)?.parent?.id ?? "") ? next : "";
+            this.gutterAtPointer(box);
+            // The page settles after a delete (its parts draw, the blocks
+            // below move up): asked again a moment later, so the gutter ends
+            // at the block that is under the pointer then.
+            clearTimeout(this.gutterTimer);
+            this.gutterTimer = setTimeout(() => {
+                if (this.drag || !this.canvasElement) return;
+                const before = this.gutterId;
+                this.gutterAtPointer(this.canvasElement.getBoundingClientRect());
+                if (this.gutterId !== before) this.placeOverlays();
+            }, 160);
         }
         // The grip stays where it was pressed while it is held.
         const gutterTarget = this.blockElement(this.gutterId);
@@ -1179,16 +1210,9 @@ class SfEditor extends EditorElement {
                 // block's start as before; where the canvas has no room there
                 // (a narrow window, a phone) above or below the block, in the
                 // gap between blocks -- never over the page's text (1.9.0).
-                const gap = Number.parseFloat(getComputedStyle(gutter).marginInlineEnd) || 0;
                 const width = gutter.offsetWidth;
                 const height = gutter.offsetHeight;
-                const startX = this.isRtl ? rect.right : rect.left - width;
-                const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap;
-                const spot = this.freeSpot([
-                    {left: atStart, top: rect.top},
-                    {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
-                    {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
-                ], {width, height}, box, []);
+                const spot = this.gutterSpot(gutterTarget, box);
                 gutter.hidden = !spot;
                 // Where it ends up: the gutter glides there, so its box now is
                 // still the old one; the floating bar keeps off this one.
@@ -1279,9 +1303,15 @@ class SfEditor extends EditorElement {
         // placed again when its width changed or it now covers text, at most
         // twice, so a place with no free side never loops.
         const used = bar.offsetWidth;
+        const usedHeight = bar.offsetHeight;
         const check = () => {
             if (!bar.isConnected || bar.style.visibility !== "visible" || retry >= 2) return;
-            if (bar.offsetWidth !== used || (spot.side !== "inside" && this.textRects(bar.getBoundingClientRect()).length)) {
+            // The margin column grows when its buttons draw: placed again when it
+            // now ends under the canvas edge (desk return R3, 1.9.0 round 2).
+            const now = bar.getBoundingClientRect();
+            const edge = canvas.getBoundingClientRect();
+            const out = now.bottom > edge.bottom + 0.5 || now.top < edge.top - 0.5;
+            if (bar.offsetWidth !== used || bar.offsetHeight !== usedHeight || out || (spot.side !== "inside" && this.textRects(now).length)) {
                 this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect(), retry + 1);
             }
         };
@@ -1289,6 +1319,123 @@ class SfEditor extends EditorElement {
         clearTimeout(this.toolbarTimer);
         this.toolbarFrame = requestAnimationFrame(check);
         this.toolbarTimer = setTimeout(check, 100);
+    }
+
+    /**
+     * The gutter after its block left the page: the block under the pointer;
+     * over the gap the block left (the pointer is then over the area that
+     * held it) the area's block nearest the pointer, never the area whose
+     * start may be out of sight or over text (desk return R1, 1.9.0 round
+     * 2); else the chosen one -- each only where its gutter has room.
+     */
+    gutterAtPointer(box) {
+        const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
+        let under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
+        if (under) under = this.nearestInside(under, this.pointerAt) || under;
+        if (under) this.hoverId = under;
+        const usable = (id) => id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "")
+            && this.gutterSpot(this.blockElement(id), box);
+        this.gutterId = [under && this.gutterFor(under), this.model.selected].find(usable) || "";
+    }
+
+    /** Where a block's gutter can stand: beside its start, else above or below it, never over text; null when nowhere. */
+    gutterSpot(target, box) {
+        const gutter = this.querySelector(".sf-editor-gutter");
+        if (!gutter || !target) return null;
+        const rect = target.getBoundingClientRect();
+        const gap = Number.parseFloat(getComputedStyle(gutter).marginInlineEnd) || 0;
+        const width = gutter.offsetWidth;
+        const height = gutter.offsetHeight;
+        const startX = this.isRtl ? rect.right : rect.left - width;
+        const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap;
+        // Beside the block, centred on its first line of text, so + and the
+        // grip stand level with what they act on (owner B1, 1.9.0 round 2).
+        const line = this.firstLine(target);
+        const level = line && line.top < rect.top + height ? line.top + line.height / 2 - height / 2 : rect.top;
+        // Never into a block standing beside this one (the next column): its
+        // gutter there would cover the column before it, and a pointer on its
+        // way to the second column would take the first's (owner B3).
+        const beside = [];
+        for (const other of this.pageElement?.querySelectorAll(`[${ID}]`) ?? []) {
+            if (other === target || other.contains(target) || target.contains(other)) continue;
+            const r = other.getBoundingClientRect();
+            if (!r.width || r.bottom <= rect.top || r.top >= rect.bottom) continue;
+            if (r.right <= rect.left + 0.5 || r.left >= rect.right - 0.5) beside.push(r);
+        }
+        return this.freeSpot([
+            {left: atStart, top: level},
+            ...(level === rect.top ? [] : [{left: atStart, top: rect.top}]),
+            {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
+            {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
+        ], {width, height}, box, beside);
+    }
+
+    /** The box of a block's first line of text, or null when it shows none. */
+    firstLine(target) {
+        const walker = this.ownerDocument.createTreeWalker(target, NodeFilter.SHOW_TEXT, {
+            acceptNode: (node) => (/\S/u.test(node.data) && node.parentElement?.closest("[hidden]") == null ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+        });
+        const text = walker.nextNode();
+        if (!text) return null;
+        const range = this.ownerDocument.createRange();
+        const at = text.data.search(/\S/u);
+        range.setStart(text, at);
+        range.setEnd(text, at + 1);
+        const box = range.getClientRects()[0];
+        return box && box.height ? box : null;
+    }
+
+    /**
+     * Inside a block holding others, the innermost choosable block nearest a
+     * point (by its rows first, then across); "" when it holds none.
+     */
+    nearestInside(id, point) {
+        const element = this.blockElement(id);
+        if (!element || !point) return "";
+        let best = "";
+        let score = Infinity;
+        for (const inner of element.querySelectorAll(`[${ID}]`)) {
+            const innerId = inner.getAttribute(ID);
+            const at = this.model.place(innerId);
+            if (!at || !this.model.choosable(at.node) || innerId === id) continue;
+            const holds = [...inner.querySelectorAll(`[${ID}]`)].some((e) => {
+                const deeper = this.model.place(e.getAttribute(ID));
+                return deeper && deeper.node.id !== innerId && this.model.choosable(deeper.node);
+            });
+            if (holds) continue;
+            const r = inner.getBoundingClientRect();
+            if (!r.width && !r.height) continue;
+            const dy = point.y < r.top ? r.top - point.y : point.y > r.bottom ? point.y - r.bottom : 0;
+            const dx = point.x < r.left ? r.left - point.x : point.x > r.right ? point.x - r.right : 0;
+            const value = dy * 1000 + dx;
+            if (value < score) {
+                score = value;
+                best = innerId;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Two blocks one under the other in a text flow with no space between (a
+     * button and its copy in a note): the editor parts them by a space token,
+     * so a copy never reads as laid over the block it came from and each one's
+     * frame stays its own (owner B13, 1.9.0 round 2). The page's own flow
+     * spacing for such blocks is the Framework's.
+     */
+    spaceFlush(page) {
+        for (const element of page.querySelectorAll("[data-sf-editor-flush]")) delete element.dataset.sfEditorFlush;
+        for (const element of page.querySelectorAll(`[${ID}]`)) {
+            const before = element.previousElementSibling;
+            if (!before?.hasAttribute(ID) || element.parentElement === page) continue;
+            const flow = getComputedStyle(element.parentElement).display;
+            if (flow !== "block" && flow !== "flow-root") continue;
+            const a = getComputedStyle(before);
+            const b = getComputedStyle(element);
+            if (![a.display, b.display].every((d) => d === "block" || d === "flex" || d === "grid" || d === "flow-root") || a.position === "absolute" || b.position === "absolute") continue;
+            if (Number.parseFloat(a.marginBlockEnd) || Number.parseFloat(b.marginBlockStart)) continue;
+            element.dataset.sfEditorFlush = "";
+        }
     }
 
     /** A length of a Framework token, in pixels, read once per name. */
@@ -1351,6 +1498,35 @@ class SfEditor extends EditorElement {
 
     spotRect({left, top}, {width, height}) {
         return {left, top, right: left + width, bottom: top + height};
+    }
+
+    /**
+     * The chosen block's frame, the bar and the gutter follow the page: a
+     * part that draws after the page (a button, a copy), a parameter that
+     * changes a block's size, a device switch or any other change of the
+     * canvas's width places them again in the next frame (owner B11, B13,
+     * C16, 1.9.0 round 2).
+     */
+    watchPage() {
+        const canvas = this.canvasElement;
+        const page = this.pageElement;
+        if (!canvas || !page || typeof ResizeObserver !== "function") return;
+        if (this.watchedCanvas === canvas && this.watchedPage === page) return;
+        this.pageObserver?.disconnect();
+        this.watchedChosen = null;
+        this.watchedCanvas = canvas;
+        this.watchedPage = page;
+        this.pageObserver = new ResizeObserver(() => {
+            cancelAnimationFrame(this.pageFrame);
+            this.pageFrame = requestAnimationFrame(() => {
+                if (this.drag || !this.canvasElement) return;
+                this.placeOverlays();
+                const box = this.canvasElement.getBoundingClientRect();
+                this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, box);
+            });
+        });
+        this.pageObserver.observe(canvas);
+        this.pageObserver.observe(page);
     }
 
     /** The floating bar's parts draw their buttons after it: it is placed again when its size changes. */
@@ -2147,18 +2323,27 @@ class SfEditor extends EditorElement {
         if (!live) return;
         live.textContent = text;
         // Drop variant 2 (owner 2026-12-04): the line is seen, not only heard. It
-        // stands under the bar a moment (the phone prototype's 2.4 s), a refusal
-        // or a reason the page cannot be saved longer; the text stays for a reader.
+        // stands in the status line a moment (the phone prototype's 2.4 s), a
+        // refusal or a reason the page cannot be saved longer; the text stays
+        // in the live region for a reader.
         const error = tone === "error" || Boolean(reason && text);
         live.dataset.tone = error ? "error" : "";
         clearTimeout(this.noticeTimer);
         if (!text) {
-            delete live.dataset.shown;
+            if (this.noticeShown) {
+                this.noticeShown = null;
+                this.refresh();
+            }
             return;
         }
-        live.dataset.shown = "";
+        // Seen in the status line under the canvas, never as a box over the
+        // page's text (desk return R2, 1.9.0 round 2); the live region above
+        // stays for a screen reader only.
+        this.noticeShown = {text, tone: error ? "error" : ""};
+        this.refresh();
         this.noticeTimer = setTimeout(() => {
-            if (live.isConnected) delete live.dataset.shown;
+            this.noticeShown = null;
+            this.refresh();
         }, error ? NOTICE_ERROR_MS : NOTICE_MS);
     }
 
@@ -2328,22 +2513,6 @@ class SfEditor extends EditorElement {
     remember(item) {
         this.recent = pushRecent(this.recent, itemKey(item));
         this.writePreferences();
-    }
-
-    // The library star's look (C393, DEV msg-975e95fe): the Framework's toggle
-    // where sf-button-icon declares it (1.14.0), read from its own interface
-    // as sf-header-page does; until it is defined, the former ghost star
-    // filled when on, drawn again once it is.
-    starLook() {
-        const Button = globalThis.customElements?.get?.("sf-button-icon");
-        if (!Button) {
-            if (!this._starLookWait && globalThis.customElements?.whenDefined) {
-                this._starLookWait = globalThis.customElements.whenDefined("sf-button-icon").then(() => this.refresh());
-            }
-            return null;
-        }
-        const values = Button.sfInterface?.settings?.appearance?.values;
-        return Array.isArray(values) && values.includes("toggle") ? "toggle" : null;
     }
 
     favourite(item) {

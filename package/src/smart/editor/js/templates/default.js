@@ -352,7 +352,7 @@ function left(component, view, w) {
         return html`
             <aside class="sf-editor-left" aria-label=${w("left-label")}>
                 <h2 class="sf-editor-heading sf-editor-left-title">${w("left-structure")}</h2>
-                <div class="sf-editor-left-body">${structure(component, view, w)}</div>
+                <div class="sf-editor-left-body"><div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">${structure(component, view, w)}</div></div>
             </aside>
         `;
     }
@@ -367,7 +367,7 @@ function left(component, view, w) {
                          component.refresh();
                      }}></sf-tabs>
             <div class="sf-editor-left-body">
-                ${component.leftTab === "structure" ? structure(component, view, w) : library(component, view, w)}
+                ${component.leftTab === "structure" ? html`<div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">${structure(component, view, w)}</div>` : library(component, view, w)}
             </div>
         </aside>
     `;
@@ -393,6 +393,7 @@ function library(component, view, w) {
                       component.libraryQuery = String(event.currentTarget.value ?? "");
                       component.refresh();
                   }}></sf-input>
+        <div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">
         ${searching ? html`
             <div class="sf-editor-found" role="region" aria-label=${w("search-results")}>
                 ${lib.found.length ? lib.found.map((section) => html`
@@ -432,6 +433,7 @@ function library(component, view, w) {
             </section>
         `}
         <p class="sf-editor-hint sf-editor-library-hint">${w("item-drag-hint")}</p>
+        </div>
     `;
 }
 
@@ -479,18 +481,15 @@ function rows(component, list, w, {note = (item) => (item.variant ? item.typeLab
                                }}></sf-button>
                     ${said ? html`<span class="sf-editor-item-note">${said}</span>` : nothing}
                 </span>
-                ${favourite ? (component.starLook?.()
-                    // The toggle look (C393): on is the soft primary plate with a
-                    // 1 px primary ring inside, the glyph kept outline; pressed
-                    // writes aria-pressed, one name says the action.
-                    ? html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="toggle" icon="star"
-                                pressed=${starred ? "true" : "false"} data-on=${starred ? "true" : "false"}
+                ${favourite
+                    // The Framework's plain toggle as it is (owner, B5 variant A):
+                    // no plate, the star filled in --sf-primary while on; one
+                    // stable name, the state said by aria-pressed.
+                    ? html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="plain" scheme="on-surface-variant" icon="star"
+                                pressed=${starred ? "" : "false"}
                                 aria-label=${w("favourite", {name: item.label})}
                                 @click=${() => component.favourite(item)}></sf-button-icon>`
-                    : html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="star"
-                                ?filled=${starred} data-on=${starred ? "true" : "false"} aria-pressed=${starred ? "true" : "false"}
-                                aria-label=${w(starred ? "unfavourite" : "favourite", {name: item.label})}
-                                @click=${() => component.favourite(item)}></sf-button-icon>`) : nothing}
+                    : nothing}
                 ${toggle ? html`<sf-button-icon class="sf-editor-variants-toggle" size="1/3" appearance="ghost" scheme="on-surface-variant" icon=${toggle.open ? "expand_less" : "expand_more"}
                                 aria-expanded=${toggle.open ? "true" : "false"} aria-label=${w("variants-label", {name: item.label})}
                                 @click=${() => toggle.onToggle()}></sf-button-icon>` : nothing}
@@ -532,7 +531,7 @@ function structure(component, view, w) {
     if (!view.tree.length) return html`<p class="sf-editor-quiet">${w("structure-empty")}</p>`;
     // The Framework tree (C102): one Tab stop, the arrows, Space chooses.
     // A press chooses the block; a branch keeps whether it was closed.
-    return html`<sf-tree class="sf-editor-tree" selection="one" aria-label=${w("left-structure")}
+    return html`<sf-tree class="sf-editor-tree" size="1/2" selection="one" aria-label=${w("left-structure")}
                          .items=${component.treeItems(view)} .selected=${view.model.selected ?? ""}
                          @sf-tree-select=${(event) => component.onTreeSelect(event)}
                          @sf-tree-toggle=${(event) => component.onTreeToggle(event)}></sf-tree>
@@ -615,7 +614,9 @@ function pathBar(component, view, w) {
             ${view.invalid ? html`<span class="sf-editor-save" data-state="invalid">${view.invalid}</span>` : nothing}
             ${view.save ? html`<span class="sf-editor-save" data-state=${view.save.state}>${view.save.text}</span>
                 ${view.save.retry ? html`<sf-button size="1/3" appearance="ghost" scheme="primary" text=${w("save-retry")} @click=${() => component.retrySave()}></sf-button>` : nothing}` : nothing}
-            <span class="sf-editor-keys" data-tip=${component.gutterTip ? "gutter" : nothing}>${component.gutterTip ? w("gutter-hint") : w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>
+            ${component.noticeShown
+                ? html`<span class="sf-editor-notice" data-tone=${component.noticeShown.tone || nothing} aria-hidden="true">${component.noticeShown.text}</span>`
+                : html`<span class="sf-editor-keys" data-tip=${component.gutterTip ? "gutter" : nothing}>${component.gutterTip ? w("gutter-hint") : w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>`}
         </nav>
     `;
 }

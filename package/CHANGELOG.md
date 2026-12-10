@@ -73,6 +73,35 @@ of the long page the gutter, the bar and the hint cover text 0 times; on 4
 adds, 4 deletes and 4 drags per reload the bar, the gutter, the catalogue
 and the hint meet 0 times.
 
+Round 2 (desk return R1–R3, owner remarks B1, B3, B8, B9, B11, B13, B14,
+C16):
+
+- After a delete the gutter goes to the block now under the pointer;
+  over the gap the deleted block left it goes to the block of that area
+  nearest the pointer, else to the chosen one, never to the area itself
+  (R1).
+- What happened («Блок удалён», «Блок перемещён», a refusal) is shown in
+  the status line under the canvas, in place of the keys, never as a box
+  over the page; the live region stays for a screen reader (R2).
+- The margin column is placed again when its buttons draw and it would
+  end under the canvas's edge (R3).
+- The gutter stands level with the block's first line of text (B1), and
+  never in a block beside its own: the second column's gutter no longer
+  covers the first column (B3).
+- The chosen block's frame, the bar and the gutter follow the page: they
+  are placed again when the canvas's width changes (a device switch, C16),
+  when the chosen block changes its size (a parameter, B11) and when it was
+  measured before its parts drew.
+- Two blocks touching in a text flow (a button and its copy in a note) are
+  parted by a space token in the editor, so a copy never reads as laid over
+  its original (B13). The page's own flow spacing for such blocks is a
+  Framework matter.
+- The left panel: its tabs and the search stay put and only the list
+  scrolls, with the Framework's one scrollbar in its thin, flush and square
+  modes (B9); the structure is the compact tree, size 1/2 (B8); a
+  catalogue row is one item — the whole row takes the hover and the focus
+  ring, the name draws no plate of its own (B14).
+
 ## Unreleased — 1.8.2
 
 The catalogue filter, agreed by the owner (option A: the name
