@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-4a6ec166c121",
-    "version": "1.8.1",
+    "release": "editor-c14d901fe63b",
+    "version": "1.8.2",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "4a6ec166c121cbb52de31327541f40d6017b8263"
+      "commit": "c14d901fe63bec8c569c6b251bda03e623ee305f"
     },
-    "release_lock": "contracts/releases/editor-4a6ec166c121.lock.json",
+    "release_lock": "contracts/releases/editor-c14d901fe63b.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "f5fc963ec07db7e87e8d859d3c90ad0cd6145f371ec724d330a09a1f95a90681",
+    "receipt_sha256": "5a288c8b5619612a5d5ac9caf5357e90ce796529f1d2cec13b1fd985021b848d",
     "built_over": "ui-3d3993ba74b4",
     "core_runtime": ">=1.43.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-3d3993ba74b4",
+      "npm": "5.20261210.611",
+      "package": "editor-4a6ec166c121",
+      "pinned_on": "2026-12-10",
+      "replaced_on": "2026-12-10",
+      "why": "editor 1.8.2 (editor-c14d901fe63b) over the same pair ui-3d3993ba74b4: printedTypes, the types a host's site prints (owner option A)"
+    },
     {
       "pair": "ui-3d3993ba74b4",
       "npm": "5.20261210.611",
