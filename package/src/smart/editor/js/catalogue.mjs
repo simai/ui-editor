@@ -57,7 +57,7 @@ export function itemsFor(model, place, word = (key) => key) {
         const manifest = registry.types.get(entry.type);
         if (!model.rights.layout && manifest.category === "layout") continue;
         // A type the host's site does not print is not offered (printedTypes).
-        if (!model.prints(entry.type)) continue;
+        if (!model.prints(entry.type, place)) continue;
         if (place ? !model.accepts(place.parent, place.slot, entry.type) || model.placeLock(place.parent) : !model.placeFor(entry.type)) continue;
         const base = {type: entry.type, group: entry.group, groups: [entry.group, ...(entry.also_in ?? [])], tab: entry.tab, order: entry.order, icon: entry.icon ?? groupIcon(entry.group) ?? OTHER_TYPE_ICON, keywords: entry.keywords ?? {}, site: isComposed(manifest), variants: entry.variants.length};
         const typeKey = entry.label_key ?? typeWordKey(entry.type);

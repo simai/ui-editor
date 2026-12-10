@@ -1112,3 +1112,38 @@ test("printedTypes: with none every type is offered; with a list only the listed
     site.setPrinted(null);
     assert.equal(site.printed, null);
 });
+
+test("printedTypes, desk return R2: a part (a list's item, a tab) follows its parent; entries left out are warned about", () => {
+    const t = (value) => [{type: "text", value}];
+    const doc = {schema: "simai.composition.document", schema_version: 1, id: "page", profile: "ui-layout", locale: "ru",
+        root: {id: "root", type: "layout.page", slots: {default: [
+            {id: "l1", type: "content.list", slots: {items: [{id: "i1", type: "content.list-item", data: {content: t("один")}}]}},
+            {id: "tb", type: "content.tabs", slots: {tabs: [{id: "tab1", type: "content.tab", data: {title: "Первая"}, slots: {default: []}}]}},
+        ]}}};
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (text) => warned.push(String(text));
+    try {
+        const site = new EditorModel({document: doc, now: () => 0, printedTypes: ["content.list", "content.tabs", "content.", 5]});
+        // The parts are not marked; the printed blocks are not either.
+        for (const id of ["l1", "i1", "tb", "tab1"]) assert.equal(site.unprinted(id), false, id);
+        // A part is made in its parent's slot though its own type is not listed.
+        assert.equal(site.insert({type: "content.list-item"}, {parent: "l1", slot: "items", index: 1}).ok, true);
+        assert.equal(site.duplicate("i1").ok, true);
+        // Outside its parent a part's type is still not printed.
+        assert.equal(site.prints("content.list-item"), false);
+        // A tabs block's tabs follow it too; with tabs not printed the stored tabs block is marked, its tab is not.
+        site.setPrinted(["content.list"]);
+        assert.equal(site.unprinted("tb"), true);
+        assert.equal(site.unprinted("tab1"), false);
+        // Entries left out are warned about; a list of only such entries says nothing is left.
+        assert.ok(warned.some((text) => text.includes("content.") && text.includes("5") && !text.includes("nothing is left")), warned);
+        site.setPrinted(["*", " content.table"]);
+        assert.ok(warned.some((text) => text.includes("nothing is left")), warned);
+        const before = warned.length;
+        site.setPrinted(["content.*"]);
+        assert.equal(warned.length, before);
+    } finally {
+        console.warn = warn;
+    }
+});

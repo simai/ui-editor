@@ -815,6 +815,11 @@
     pointer-events: none;
   }
 
+  /* A put-aside block the site does not print: its second chip, under the first. */
+  .sf-editor-page .sf-editor-lock-mark.sf-editor-lock-mark-second {
+    inset-block-start: calc(var(--sf-space-1\/3) * 2 + var(--sf-editor-small-height));
+  }
+
   .sf-editor--template .sf-editor-page .sf-editor-locked {
     opacity: 0.35;
   }

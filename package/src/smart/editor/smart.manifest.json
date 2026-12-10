@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.8.0",
+  "version": "1.8.2",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -610,15 +610,15 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "197897bfd38261ecf6cd9e5acae49b13264ec0c641ee9465b9cd729f89ff3d9b"
+        "sha256": "ba8c7f3e8c4d2fee32ec59b4521abd7a2e052562b79f70d96182f3e0cc4b56e1"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "928d80206082e6adc01a9b1f589f0852b98b38542955c2cb4e99ec0c8ef3f050"
+        "sha256": "f7bccd9e41011f5a8fbd195cee5c78860f2396a7b485b396b16949c1f8e5310c"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
-        "sha256": "0ead82d2ba4b477197db29f46265b33d52700d0bcb602cf236f15732e564e2da"
+        "sha256": "4f1e02476cc282fd845254fcaea4226076d7410972724df247020fd2a75187ef"
       },
       {
         "path": "src/smart/editor/js/tree.mjs",
@@ -630,7 +630,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "773534ae762de91cfeaa3bdee6e3c494757c65502752be35e181c6547499c565"
+        "sha256": "89cc8cd7f70cb6995ba3cce9f0d8509894ae2b133aa1f094eccc35ca36befc16"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -642,7 +642,7 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "d6b3a195d5095edc914c669dfffe49ee6fee43e87775862ec8555de41e99df29"
+        "sha256": "4eab2c33b4a3aad12c2f84e42608e311b6c41a51f58ae1d1ff44fc9e796afc2b"
       },
       {
         "path": "src/smart/editor/lang/en.json",

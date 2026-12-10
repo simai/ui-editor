@@ -629,7 +629,8 @@ class SfEditor extends EditorElement {
             }
             // A block put aside because it fails the check: the plate says it is not filled yet.
             const unpreviewed = this.unpreviewed?.includes(id);
-            if ((unpreviewed || this.unfinished?.includes(id)) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+            const putAside = Boolean((unpreviewed || this.unfinished?.includes(id)) && !element.querySelector(":scope > .sf-editor-lock-mark"));
+            if (putAside) {
                 element.dataset.sfEditorUnfinished = "";
                 element.title = this.sfWord(unpreviewed ? "unpreviewed-note" : "unfinished-note");
                 // The plate names the block, not the stand-in type it is drawn as.
@@ -647,11 +648,12 @@ class SfEditor extends EditorElement {
                 element.append(mark);
             }
             // A block the site does not print (printedTypes): kept and marked, the plate says why.
-            if (!lock && this.model.unprinted(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+            // A put-aside block keeps both chips, this one under the other.
+            if (!lock && this.model.unprinted(id) && (putAside || !element.querySelector(":scope > .sf-editor-lock-mark"))) {
                 element.dataset.sfEditorUnprinted = "";
-                element.title = this.sfWord("unprinted-note");
+                element.title = putAside ? `${element.title} ${this.sfWord("unprinted-note")}` : this.sfWord("unprinted-note");
                 const mark = this.ownerDocument.createElement("span");
-                mark.className = "sf-editor-lock-mark";
+                mark.className = putAside ? "sf-editor-lock-mark sf-editor-lock-mark-second" : "sf-editor-lock-mark";
                 mark.setAttribute("aria-hidden", "true");
                 const icon = this.ownerDocument.createElement("sf-icon");
                 icon.setAttribute("icon", "visibility_off");
@@ -1478,6 +1480,10 @@ class SfEditor extends EditorElement {
                 this.afterDraw(() => this.activate(made.id, 0));
                 return;
             }
+            // The shortcut's type is not printed: the line stays text, the status line says why.
+            // Said once while the line still starts with it, not on every key.
+            if (made.reason === "not-printed" && this.refusedShortcut !== id) this.say(this.sfWord("refused-not-printed"));
+            this.refusedShortcut = made.reason === "not-printed" ? id : "";
             this.watchSlash(id, element);
         }
         this.placeOverlays();

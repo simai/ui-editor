@@ -84,7 +84,7 @@ const STORED = {
   ]}},
 };
 
-async function open({rights = {save: true}, stored = STORED, ready = '#editor [data-sf-composition-id="p1"]'} = {}) {
+async function open({rights = {save: true}, stored = STORED, ready = '#editor [data-sf-composition-id="p1"]', printed = undefined} = {}) {
   const tab = await browser.newPage({viewport: {width: 1440, height: 900}, colorScheme: 'light'});
   tab.errors = [];
   tab.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) tab.errors.push(error.message); });
@@ -102,7 +102,7 @@ async function open({rights = {save: true}, stored = STORED, ready = '#editor [d
   if (existsSync(russian)) await tab.addScriptTag({path: russian});
   for (const module of modules) await tab.addScriptTag({path: module, type: 'module'}).catch(() => {});
   await tab.waitForFunction(() => Boolean(customElements.get('sf-editor')));
-  await tab.evaluate(({stored, rights}) => {
+  await tab.evaluate(({stored, rights, printed}) => {
     // A host in memory, answering as the port's kit describes.
     const store = {revision: '1', values: {ru: stored}};
     const host = window.host = {
@@ -121,6 +121,7 @@ async function open({rights = {save: true}, stored = STORED, ready = '#editor [d
     };
     const editor = document.createElement('sf-editor');
     editor.id = 'editor';
+    if (printed) editor.printedTypes = printed;
     window.uploads = [];
     editor.media = {
       async upload(file) { window.uploads.push(file.name); return {answer: 'applied', data: {ref: 'media:8', url: '/media/8.png'}}; },
@@ -128,7 +129,7 @@ async function open({rights = {save: true}, stored = STORED, ready = '#editor [d
     };
     document.getElementById('box').append(editor);
     window.connected = editor.connectPort(host);
-  }, {stored, rights});
+  }, {stored, rights, printed});
   await tab.waitForSelector(ready, {timeout: 10000});
   return tab;
 }
@@ -249,6 +250,45 @@ try {
   check('nothing is saved while the put-aside block fails', saves === 0, saves);
   check('no page errors on a page with a put-aside block', refused.errors.length === 0, refused.errors);
   await refused.close();
+
+  // 7. 1.8.2 desk return: printedTypes on a page with a put-aside formula,
+  // a list and an empty line. R1: the formula, not printed and put aside,
+  // shows both chips, apart. R2: the list's items follow the list, never
+  // marked. R3: a Markdown shortcut of a type not printed says why.
+  const printedPage = {schema: 'simai.composition.document', schema_version: 1, id: 'page', profile: 'ui-layout', locale: 'ru',
+    root: {id: 'root', type: 'layout.page', slots: {default: [
+      {id: 'h1', type: 'content.heading', data: {level: 2, content: t('Заголовок')}},
+      {id: 'm1', type: 'content.math', data: {}},
+      {id: 'l1', type: 'content.list', slots: {items: [
+        {id: 'i1', type: 'content.list-item', data: {content: t('первый')}},
+        {id: 'i2', type: 'content.list-item', data: {content: t('второй')}},
+      ]}},
+      {id: 'p1', type: 'content.paragraph', data: {content: t('Строка')}},
+    ]}}};
+  const site = await open({stored: printedPage, printed: ['content.heading', 'content.list'], ready: '#editor [data-sf-composition-id="p1"]'});
+  await site.waitForTimeout(400);
+  const marks = await site.evaluate(() => {
+    const formula = document.querySelector('#editor [data-sf-composition-id="m1"]');
+    const chips = formula ? [...formula.querySelectorAll(':scope > .sf-editor-lock-mark')] : [];
+    const [a, b] = chips.map((chip) => chip.getBoundingClientRect());
+    return {
+      unfinished: formula?.hasAttribute('data-sf-editor-unfinished'), unprinted: formula?.hasAttribute('data-sf-editor-unprinted'),
+      chips: chips.map((chip) => chip.textContent.trim()), apart: Boolean(a && b) && (a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left),
+      parts: [...document.querySelectorAll('#editor [data-sf-editor-unprinted]')].map((element) => element.getAttribute('data-sf-composition-id')),
+    };
+  });
+  check('R1: a put-aside formula the site does not print shows both chips, apart', marks.unfinished && marks.unprinted && marks.chips.length === 2 && marks.chips.some((text) => text.includes('Не заполнен')) && marks.chips.some((text) => text.includes('Не на сайте')) && marks.apart, marks);
+  check('R2: the items of a printed list follow it: only the formula is marked', JSON.stringify(marks.parts) === JSON.stringify(['m1']), marks.parts);
+  const line = await site.locator('#editor [data-sf-composition-id="p1"]').boundingBox();
+  await site.mouse.click(line.x + line.width - 2, line.y + line.height / 2);
+  await site.keyboard.press(END);
+  await site.keyboard.press('Enter');
+  await site.keyboard.type('> цитата');
+  await site.waitForTimeout(300);
+  const said = await site.evaluate(() => ({live: document.querySelector('#editor .sf-editor-live')?.textContent ?? '', quotes: document.querySelectorAll('#editor blockquote').length}));
+  check('R3: a refused Markdown shortcut says «Сайт не показывает такие блоки» and stays text', said.live.includes('Сайт не показывает такие блоки') && said.quotes === 0, said);
+  check('no page errors with printedTypes', site.errors.length === 0, site.errors);
+  await site.close();
 } finally {
   await browser.close();
 }

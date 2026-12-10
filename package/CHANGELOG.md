@@ -15,6 +15,16 @@ The catalogue filter, agreed by the owner (option A: the name
   block already on the page whose type is not listed is kept, saved as it
   is and marked «Не на сайте» / "Not on the site". Without it nothing
   changes.
+- The parts of a block (a list's items, a tabs block's tabs: the types its
+  slot names) follow their parent: never marked by themselves, and made in
+  their parent's slot though their own type is not listed.
+- A block both put aside and not printed shows both chips, one under the
+  other; a Markdown shortcut refused as not printed says «Сайт не
+  показывает такие блоки» in the status line (once per line).
+- Entries of `printedTypes` that are not a type name or a family are
+  warned about in the console; when none is left, so that only the frame
+  is offered, the warning says so.
+- File versions 1.8.2.
 
 ## Unreleased — 1.8.1
 

@@ -246,12 +246,26 @@ export function normalizePrinted(list) {
     if (!Array.isArray(list)) return null;
     const exact = new Set();
     const families = [];
+    const dropped = [];
     for (const entry of list) {
-        if (typeof entry !== "string" || !PRINTED_ENTRY.test(entry)) continue;
+        if (typeof entry !== "string" || !PRINTED_ENTRY.test(entry)) {
+            dropped.push(entry);
+            continue;
+        }
         if (entry.endsWith(".*")) families.push(entry.slice(0, -1));
         else exact.add(entry);
     }
-    return {exact, families};
+    return {exact, families, dropped};
+}
+
+/**
+ * Tells the host, in the console, which entries of its printedTypes were left
+ * out: a list of only such entries hides every type but the page's frame.
+ */
+function warnDropped(printed) {
+    if (!printed?.dropped.length || typeof console === "undefined") return;
+    const none = !printed.exact.size && !printed.families.length;
+    console.warn(`sf-editor: printedTypes entries left out (not a type name or a family like "content.*"): ${JSON.stringify(printed.dropped)}${none ? "; nothing is left, so only the page's frame is offered" : ""}`);
 }
 
 /** The rights the host gave; nothing given is the full set (a designer). */
@@ -287,6 +301,7 @@ export class EditorModel {
         this.rights = normalizeRights(options.rights);
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.printed = normalizePrinted(options.printedTypes);
+        warnDropped(this.printed);
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
         this.historyOpen = false;
@@ -364,6 +379,7 @@ export class EditorModel {
     /** The types the host's site prints; null or no array: no filter. */
     setPrinted(list) {
         this.printed = normalizePrinted(list);
+        warnDropped(this.printed);
     }
 
     /**
@@ -371,8 +387,11 @@ export class EditorModel {
      * it: with no printedTypes every type; the page's frame always; a site
      * block (made for this site) always; else a listed type or family.
      */
-    prints(type) {
+    prints(type, place = null) {
         if (!this.printed || ALWAYS_PRINTED.includes(type)) return true;
+        // A part (a list's item, a tabs block's tab) follows its parent: the
+        // parent's slot names its type, and the parent is already there.
+        if (place && this.slotNames(place.parent, place.slot, type)) return true;
         if (isComposed(this.manifestOf(type))) return true;
         return this.printed.exact.has(type) || this.printed.families.some((family) => String(type).startsWith(family));
     }
@@ -383,8 +402,19 @@ export class EditorModel {
      * marked so the author knows the site will not show it.
      */
     unprinted(id) {
-        const node = locate(this.doc.root, id)?.node;
-        return Boolean(node && this.manifestOf(node.type) && !this.prints(node.type));
+        const at = locate(this.doc.root, id);
+        const node = at?.node;
+        if (!node || !this.manifestOf(node.type)) return false;
+        // A part is never marked by itself: it follows its parent.
+        if (at.parent && this.slotNames(at.parent.id, at.slot, node.type)) return false;
+        return !this.prints(node.type);
+    }
+
+    /** Whether a block's slot names a type among the few it takes: the parts of that block (list items, tabs). */
+    slotNames(parentId, slot, type) {
+        const parent = locate(this.doc.root, parentId)?.node;
+        const types = parent ? this.manifestOf(parent.type)?.slots?.[slot]?.types : null;
+        return Array.isArray(types) && types.includes(type);
     }
 
     setTheme(theme) {
@@ -1177,7 +1207,7 @@ export class EditorModel {
     }
 
     insert(choice, place = null) {
-        if (!this.prints(choice?.type)) return refused("not-printed");
+        if (!this.prints(choice?.type, place)) return refused("not-printed");
         const where = place ?? this.placeFor(choice?.type);
         if (!where) return refused("place");
         const node = this.make(choice);
@@ -1232,7 +1262,7 @@ export class EditorModel {
         const lock = this.placeLock(at.parent.id);
         if (lock) return refused(lock);
         if (!this.accepts(at.parent.id, at.slot, at.node.type)) return refused("place");
-        if (!this.prints(at.node.type)) return refused("not-printed");
+        if (!this.prints(at.node.type, {parent: at.parent.id, slot: at.slot})) return refused("not-printed");
         const copy = freshCopy(at.node, this.next);
         this.remember();
         insertAt(at.parent, at.slot, at.index + 1, copy);
