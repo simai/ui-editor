@@ -512,13 +512,14 @@
     outline: none;
   }
 
-  /* One ring (desk R2, round 2): the Framework button's own focus ring is
-     drawn by a heavier selector, so it is answered by one as heavy; the row
-     draws the ring. */
-  .sf-editor-left .sf-editor-item .sf-editor-item-name > .sf-button.sf-button:not(:disabled):not(.disabled):is(:focus-visible, .focus-visible),
-  .sf-editor-left .sf-editor-section-row .sf-editor-section-name > .sf-button.sf-button:not(:disabled):not(.disabled):is(:focus-visible, .focus-visible) {
-    box-shadow: none;
-    outline: none;
+  /* One ring (desk R2, round 2): the Framework button draws its own focus
+     ring from the focus tokens, outside this layer, so a heavier selector
+     here does not win; the name's button is given no ring by its tokens, and
+     the row draws the one ring. */
+  .sf-editor-item .sf-editor-item-name > button,
+  .sf-editor-section-row .sf-editor-section-name > button {
+    --sf-focus--width: 0px;
+    --sf-focus--style: none;
   }
 
   .sf-editor-item:has(.sf-editor-item-name > button:focus-visible),
