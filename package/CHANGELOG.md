@@ -3,10 +3,14 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.7.3
+## 1.7.3 — 2026-12-10
 
-`sf-editor` 1.7.3, a repair on 1.7.2 for Larena 1.7.69. No new behaviour,
-hence a patch version; the version numbers are raised by the release.
+`sf-editor` 1.7.3, a repair on 1.7.2 for Larena 1.7.69 (head 150c042,
+accepted by the acceptance desk), released on the maintenance branch
+`release/1.7` over the same SIMAI Framework pair `ui-8c775096829b` (group
+build 27; ui-source `ff9e7e1b5`; npm `@simai-studio/ui@5.20261208.1129`).
+No new behaviour, hence a patch version. Not in 1.8.0. Evidence: ui-control
+`control/evidence/2026-12-10-editor-1.7.3`.
 
 - The empty page's untouched starter line is not saved once the page holds
   anything else. An author who opened an empty page and added a heading, a
