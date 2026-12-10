@@ -1171,6 +1171,9 @@ class SfEditor extends EditorElement {
                     {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
                 ], {width, height}, box, []);
                 gutter.hidden = !spot;
+                // Where it ends up: the gutter glides there, so its box now is
+                // still the old one; the floating bar keeps off this one.
+                this.gutterBox = spot ? this.spotRect(spot, {width, height}) : null;
                 if (spot) Object.assign(gutter.style, {
                     insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
                     insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
@@ -1189,7 +1192,8 @@ class SfEditor extends EditorElement {
     placeToolbar(chosen, canvas, box, retry = 0) {
         const bar = this.querySelector(".sf-editor-toolbar");
         if (!bar || !canvas || !box) return;
-        if (!chosen || this.drag || this.model.typing || bar.hidden) {
+        // While the catalogue is open it is the task at hand: the bar steps aside.
+        if (!chosen || this.drag || this.model.typing || bar.hidden || this.pop) {
             bar.style.visibility = "hidden";
             return;
         }
@@ -1208,7 +1212,7 @@ class SfEditor extends EditorElement {
         const start = this.isRtl ? rect.right - width : rect.left;
         const visibleTop = Math.max(rect.top, box.top + gap);
         const gutter = this.querySelector(".sf-editor-gutter");
-        const avoid = gutter && !gutter.hidden ? [gutter.getBoundingClientRect()] : [];
+        const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
         const candidates = [
             {left: end, top: rect.top - height - gap, side: "above"},
             {left: end, top: rect.bottom + gap, side: "below"},
