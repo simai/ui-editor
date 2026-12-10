@@ -184,6 +184,16 @@
     min-height: 0;
     min-block-size: 0;
   }
+  /* A side panel the person closed (1.8.1): its column goes, the page widens. */
+  .sf-editor--wide.sf-editor--left-closed .sf-editor-body {
+    grid-template-columns: minmax(0, 1fr) var(--sf-editor-right);
+  }
+  .sf-editor--wide.sf-editor--right-closed .sf-editor-body {
+    grid-template-columns: var(--sf-editor-left) minmax(0, 1fr);
+  }
+  .sf-editor--wide.sf-editor--left-closed.sf-editor--right-closed .sf-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* Below 75rem the page takes the whole width (owner decision 2026-12-04,
      phone variant 3): Blocks and Parameters slide in as sf-drawer (C157). */
   .sf-editor--tablet .sf-editor-body,
@@ -845,6 +855,12 @@
     min-block-size: calc(var(--sf-editor-small-height) * 2);
     cursor: default;
   }
+  /* A block put aside because it fails the check (1.8.1), and one the site
+     does not print (printedTypes): the chip stands on it. */
+  .sf-editor-page [data-sf-editor-unfinished],
+  .sf-editor-page [data-sf-editor-unprinted] {
+    position: relative;
+  }
   .sf-editor-page .sf-editor-lock-mark:where(:dir(ltr)){
     right: var(--sf-space-1\/3);
   }
@@ -870,6 +886,11 @@
     line-height: var(--sf-editor-small-height);
     font-weight: var(--sf-font-weight-medium);
     pointer-events: none;
+  }
+  /* A put-aside block the site does not print: its second chip, under the first. */
+  .sf-editor-page .sf-editor-lock-mark.sf-editor-lock-mark-second {
+    top: calc(var(--sf-space-1\/3) * 2 + var(--sf-editor-small-height));
+    inset-block-start: calc(var(--sf-space-1\/3) * 2 + var(--sf-editor-small-height));
   }
   .sf-editor--template .sf-editor-page .sf-editor-locked {
     opacity: 0.35;

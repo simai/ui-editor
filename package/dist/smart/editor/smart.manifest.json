@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.8.0",
+  "version": "1.8.2",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -125,6 +125,11 @@
         "type": "array",
         "default": [],
         "description": "The site's own blocks made in the block builder; the newest version of each is offered in the catalogue."
+      },
+      "printed-types": {
+        "type": "array",
+        "default": null,
+        "description": "The types the host's site prints: type names (content.table) and families (content.*). The catalogue, the slash menu, Markdown shortcuts, copies and columns offer and make only these; the page's frame (page, regions, section, area, paragraph) and the site's own blocks always stand. A block already on the page whose type is not listed is kept, saved as it is and marked as not shown on the site. Not set (null): every type, as before."
       },
       "words": {
         "type": "object",
@@ -605,15 +610,15 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "39342dced634e2897aebc4f537939b26419f93cd5cdb6738ea581071662bad8b"
+        "sha256": "ba8c7f3e8c4d2fee32ec59b4521abd7a2e052562b79f70d96182f3e0cc4b56e1"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "df9be498fa4a1b223243f87edcc318e918503583a52a697d98b886e6a6b369aa"
+        "sha256": "f7bccd9e41011f5a8fbd195cee5c78860f2396a7b485b396b16949c1f8e5310c"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
-        "sha256": "8057322fd1c3b69ee577a6c67e886b4cf9591d42a812fc5effce625ec872b8d8"
+        "sha256": "4f1e02476cc282fd845254fcaea4226076d7410972724df247020fd2a75187ef"
       },
       {
         "path": "src/smart/editor/js/tree.mjs",
@@ -621,11 +626,11 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "1a0e6357e072e968872ab0c01aaf3cca739cefaeb1b172d50a1c37152f461aa9"
+        "sha256": "6b2da2a298fdff9f7d3bc9721d5f93f9c87619b612505ebd41e634b6c3e40c6f"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "9612396230b2e02002daa76f90f942a5ec2c1da8b306850498c0abff85fb700d"
+        "sha256": "89cc8cd7f70cb6995ba3cce9f0d8509894ae2b133aa1f094eccc35ca36befc16"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -633,19 +638,19 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "a59f55c450be6c1746e9dd08c885721cb00a308877be5d463b041a1784017958"
+        "sha256": "64a79caa475b210ee1faa7ea73483021a0fea9e846bca83fc6aef3dc28e5e14e"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "4380c71f2fb5c3ff07b266ba662619435c1f71244d077c595ecdfa6dfa2a6ed2"
+        "sha256": "e25a28804197c1bd9a8e30249539ad7a5fd65fd7634a1fdc53605702e5e3175c"
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "a57233a91a10988a379183fa09172e4e89914f93d911faffc4d3b298d9e91bd2"
+        "sha256": "0e26f057337113db5f2c1e3a40ab0287fb923a34de538d72cc47cde3be25d58d"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "299b9468309f5832adab73e6be68db18082aaabe2d68f1cfdee2881f7b191a22"
+        "sha256": "cb7c44308a8dc7d88ae0f9dd7b0ada26438a4a34c32ea10a1a2884e1fff143aa"
       }
     ],
     "generated_runtime": []

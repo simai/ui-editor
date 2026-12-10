@@ -642,7 +642,7 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "9e7846ac9ae9db90aebc7b956825a4c7fb21f964823f2b0e7c49430767388f45"
+        "sha256": "2c4cbabe8e8d4017952e54d2aa31d709d067bc10dda90019789d89290b97b462"
       },
       {
         "path": "src/smart/editor/lang/en.json",

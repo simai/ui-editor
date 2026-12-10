@@ -69,7 +69,19 @@ C16):
   catalogue row is one item — the whole row takes the hover and the focus
   ring, the name draws no plate of its own (B14).
 
-## Unreleased — 1.8.2
+## 1.8.2 — 2026-12-10
+
+`sf-editor` 1.8.2 (head e2d2cd9, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0 and 1.8.1. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.2`.
+
+For hosts: a host may pass `printedTypes` (owner option A, 2026-12-10).
+The editor then offers only the listed types; a stored block the site no
+longer prints is kept, marked «Не на сайте» and stays editable; the parts
+of a block follow their parent. The guide is `guide/connection.md` (site
+`site/content/ru/guide/connection.md`). With no `printedTypes` nothing
+changes.
 
 The catalogue filter, agreed by the owner (option A: the name
 `printedTypes`, families with `.*`, the page's frame always stands).
@@ -92,10 +104,20 @@ The catalogue filter, agreed by the owner (option A: the name
   is offered, the warning says so.
 - File versions 1.8.2.
 
-## Unreleased — 1.8.1
+## 1.8.1 — 2026-12-10
+
+`sf-editor` 1.8.1 (head be64089, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.1`.
 
 Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
 (Larena 1.7.69).
+
+For Larena: a page saved earlier with an empty code, formula, diagram or
+HTML block now refuses to save until the block is filled or removed. The
+page opens and stays editable; the block stands as a plate marked
+«Не заполнен» and the save line names the block and the field.
 
 - A block that fails the Framework's check no longer stops the page (owner
   test: a Formula inserted from the catalogue made the page read-only,
