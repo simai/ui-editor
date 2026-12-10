@@ -1214,8 +1214,8 @@ class SfEditor extends EditorElement {
                 const height = gutter.offsetHeight;
                 const spot = this.gutterSpot(gutterTarget, box);
                 gutter.hidden = !spot;
-                // Where it ends up: the gutter glides there, so its box now is
-                // still the old one; the floating bar keeps off this one.
+                // Where it stands: placed at once, no glide (desk R3); the
+                // floating bar keeps off this box.
                 this.gutterBox = spot ? this.spotRect(spot, {width, height}) : null;
                 if (spot) Object.assign(gutter.style, {
                     insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
