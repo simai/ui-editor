@@ -75,6 +75,14 @@ const foreign = () => pageOf('foreign', [
   {id: 'p3', type: 'content.paragraph', data: {content: text('Чужие блоки можно двигать и удалять; при сохранении они остаются как были.')}},
 ]);
 
+/** The blocks of a saved page, depth first: «s1 a1 p1» is the empty page's starter. */
+function blocksOf(page) {
+  const out = [];
+  const visit = (node) => { if (!node) return; if (node.type !== 'layout.page') out.push(`${node.id}:${node.type.replace(/^(layout|content)\./, '')}`); for (const list of Object.values(node.slots ?? {})) list.forEach(visit); };
+  visit(page?.root);
+  return out.join(' ') || 'ничего';
+}
+
 /** The stand's host of simai.document-port: one page in localStorage. */
 const KEY = `sf-editor-stand:${scenario}`;
 function host(first, {rights = {save: true}, refuse = '', capabilities = []} = {}) {
@@ -133,6 +141,7 @@ function host(first, {rights = {save: true}, refuse = '', capabilities = []} = {
       if (payload.expected_revision !== memory.revision) { say('хост ← document.save · ответ conflict stale-revision'); return {answer: 'conflict', reason: 'stale-revision', current_revision: memory.revision, current: current()}; }
       newDraft({...memory.values, ...copy(payload.values)});
       say(`хост ← document.save · ответ applied, версия ${memory.revision}`);
+      if (scenario === 'starter') say(`сохранено: ${blocksOf(payload.values?.ru)}`);
       return {answer: 'applied', data: {revision: memory.revision}};
     },
   };
@@ -185,6 +194,8 @@ const run = {
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
   long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
   save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),
+  // Larena 1.7.69: a new page (the language has no value) gets blocks above its empty line.
+  starter: () => editorFor({heading: 'Новая страница в хранилище', caption: 'язык без значения: редактор начинает с пустой страницы', setup: (editor) => editor.connectPort(host(undefined))}),
   refuse: () => editorFor({heading: 'Хост отказывает', caption: `ответ хоста: ${option || 'обычное сохранение'}`, setup: (editor) => editor.connectPort(host(short('refused'), {refuse: option}))}),
   rights: () => (option === 'port-reader'
     ? editorFor({heading: 'Читатель', caption: 'хранилище не даёт права save', setup: (editor) => editor.connectPort(host(long(), {rights: {save: false}}))})
