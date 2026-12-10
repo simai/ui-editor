@@ -1779,7 +1779,7 @@ class SfEditor extends EditorElement {
     }
 
     /** The table bar above the table whose cell has the caret: never over the page's text (S2's rule). */
-    placeTableBar(canvas, box) {
+    placeTableBar(canvas, box, retry = 0) {
         const bar = this.querySelector(".sf-editor-tablebar");
         if (!bar) return;
         const focus = this.fieldFocus;
@@ -1787,6 +1787,12 @@ class SfEditor extends EditorElement {
         const table = cell?.closest(`[${TABLE_MARK}]`);
         if (!table || !canvas || !box) {
             bar.style.visibility = "hidden";
+            return;
+        }
+        if (!bar.offsetWidth) {
+            // Drawn this frame: measured in the next.
+            bar.style.visibility = "hidden";
+            if (retry < 3) requestAnimationFrame(() => this.placeTableBar(this.canvasElement, this.canvasElement?.getBoundingClientRect(), retry + 1));
             return;
         }
         const rect = table.getBoundingClientRect();
@@ -3289,7 +3295,7 @@ class SfEditor extends EditorElement {
         this.addEventListener("input", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
             if (element && this.pageElement?.contains(element)) this.onFieldInput(element);
-        }, signal);
+        }, {...signal, capture: true});
         this.addEventListener("focusin", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
             if (element && this.pageElement?.contains(element)) this.onFieldFocus(element);
