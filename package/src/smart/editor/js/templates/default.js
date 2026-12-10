@@ -485,7 +485,7 @@ function rows(component, list, w, {note = (item) => (item.variant ? item.typeLab
                     // no plate, the star filled in --sf-primary while on; one
                     // stable name, the state said by aria-pressed.
                     ? html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="plain" scheme="on-surface-variant" icon="star"
-                                pressed=${starred ? "" : "false"} data-on=${starred ? "true" : "false"}
+                                pressed=${starred ? "" : "false"}
                                 aria-label=${w("favourite", {name: item.label})}
                                 @click=${() => component.favourite(item)}></sf-button-icon>`
                     : nothing}

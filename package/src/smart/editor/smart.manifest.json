@@ -626,11 +626,11 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "9446f8f1ba6f662ed40141678f6edf2cfa20ed4022bdcbdf90a17704ad5c8d48"
+        "sha256": "97c0f2e1dfaac89efdb8288b59f9020f23f081979fcd0a9284348f9d6b52cc74"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "ee45fc0fc0cd30be51690c36ee2635d428182072567c240e5a9862a7c16e07c3"
+        "sha256": "1a255b59f36a3f0cc2dd8e88d681e6eab8662807850788c39e99433bc9faf68c"
       },
       {
         "path": "src/smart/editor/rule.js",

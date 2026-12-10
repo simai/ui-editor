@@ -565,7 +565,7 @@
 
   .sf-editor-item:hover .sf-editor-star > button,
   .sf-editor-star > button:focus-visible,
-  .sf-editor-star[data-on="true"] > button {
+  .sf-editor-star > button:is([aria-pressed="true"], .sf-icon-button--pressed) {
     opacity: 1;
   }
 
