@@ -1152,6 +1152,17 @@ class SfEditor extends EditorElement {
             this.watchedChosen = chosen;
             if (chosen) this.pageObserver.observe(chosen);
         }
+        // Measured while its parts were still drawing (no height yet): placed
+        // again in the next frames until it has one, at most twenty.
+        cancelAnimationFrame(this.emptyFrame);
+        if (chosen && !chosen.getBoundingClientRect().height && (this.emptyTries = (this.emptyTries ?? 0) + 1) <= 20) {
+            this.emptyFrame = requestAnimationFrame(() => {
+                if (!this.drag) {
+                    this.placeOverlays();
+                    if (this.canvasElement) this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, this.canvasElement.getBoundingClientRect());
+                }
+            });
+        } else if (chosen?.getBoundingClientRect().height) this.emptyTries = 0;
         const hover = this.hoverId && this.hoverId !== this.model.selected ? this.blockElement(this.hoverId) : null;
         place(this.querySelector(".sf-editor-hover"), hover, 2);
         const gutter = this.querySelector(".sf-editor-gutter");
