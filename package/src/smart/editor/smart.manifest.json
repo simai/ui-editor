@@ -610,7 +610,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "a88b87f5a3c97ec066bd764b6158d056592be1be88d714ea892988a58219e19b"
+        "sha256": "54bf9d40d92f239e9817fb730b2ab244297c6908f92a48ed51993fe752a632df"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
@@ -626,11 +626,11 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "cc7ec25032ae5e07473086fe65c8f10716458e78d5b827e6b398475d53ca1064"
+        "sha256": "9446f8f1ba6f662ed40141678f6edf2cfa20ed4022bdcbdf90a17704ad5c8d48"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "63812662961dc772248a770342c46a99a8e21d8973aa0e05bd4a24325908a73c"
+        "sha256": "ee45fc0fc0cd30be51690c36ee2635d428182072567c240e5a9862a7c16e07c3"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -646,11 +646,11 @@
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "0e26f057337113db5f2c1e3a40ab0287fb923a34de538d72cc47cde3be25d58d"
+        "sha256": "ac2a5a1fe7cc306725e15857976b300cc12bfa87d623f6e82412db1cc0497fc1"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "cb7c44308a8dc7d88ae0f9dd7b0ada26438a4a34c32ea10a1a2884e1fff143aa"
+        "sha256": "19e5ea22ee698994904a3751b5d7463c29bef3a5a2f4dcc9a62c9f3eacf7511f"
       }
     ],
     "generated_runtime": []

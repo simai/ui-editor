@@ -519,14 +519,6 @@
     outline-offset: calc(var(--sf-focus--offset) * -1);
   }
 
-  .sf-editor-item:hover .sf-editor-star > button,
-  .sf-editor-item .sf-editor-star > button:hover {
-    background-color: transparent;
-  }
-
-  .sf-editor-item .sf-editor-star > button:hover {
-    color: var(--sf-primary);
-  }
 
   .sf-editor-item-name > button *,
   .sf-editor-section-name > button * {
@@ -759,8 +751,16 @@
     overflow: auto;
     padding-block: var(--sf-space-3) var(--sf-space-8);
     padding-inline: max(var(--sf-space-3), var(--sf-editor-gutter-room)) var(--sf-space-2);
-    background: var(--sf-surface-area);
+    /* One white sheet (owner, S3 A2): the canvas is the page's own surface,
+       so + and the grip stand in the sheet's margin, not outside a card. */
+    background: var(--sf-surface-page);
     outline: 0;
+  }
+
+  /* The tablet and phone previews keep the sheet's edge: there its width is
+     the point (owner, S3 A2). */
+  .sf-editor-canvas:has(> .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"])) {
+    background: var(--sf-surface-area);
   }
 
   .sf-editor-canvas:focus-visible {
@@ -773,8 +773,11 @@
     margin-inline: auto;
     border-radius: var(--sf-radius-1\/2);
     background: var(--sf-surface-page);
-    box-shadow: var(--sf-shadow-raised);
     transition: inline-size var(--sf-editor-motion) var(--sf-ease-move);
+  }
+
+  .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"]) {
+    box-shadow: var(--sf-shadow-raised);
   }
 
   .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, var(--sf-h2)); }
