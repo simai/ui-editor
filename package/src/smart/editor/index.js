@@ -1235,6 +1235,15 @@ class SfEditor extends EditorElement {
             insetInlineStart: `${(this.isRtl ? box.right - spot.left - size.width : spot.left - box.left) + canvas.scrollLeft}px`,
         });
         bar.dataset.side = spot.side;
+        // The bar's buttons draw after it: between two chosen blocks its width
+        // can dip and come back within one frame, which the size watcher never
+        // reports. Placed again in the next frame when the width it used is
+        // not the one it has.
+        const used = bar.offsetWidth;
+        cancelAnimationFrame(this.toolbarFrame);
+        this.toolbarFrame = requestAnimationFrame(() => {
+            if (bar.isConnected && bar.offsetWidth !== used) this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect());
+        });
     }
 
     /** A length of a Framework token, in pixels, read once per name. */
