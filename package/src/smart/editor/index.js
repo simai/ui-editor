@@ -1635,7 +1635,7 @@ class SfEditor extends EditorElement {
     fieldLabel(id, field) {
         const node = this.model.node(id);
         const type = node ? this.typeLabel(node.type) : "";
-        const own = field.label_key ? globalThis.SF?.language?.t?.(field.label_key) : "";
+        const own = field.label_key ? this.word(field.label_key) : "";
         const word = own && own !== field.label_key ? own : field.key;
         return type ? `${type}: ${word}` : word;
     }
