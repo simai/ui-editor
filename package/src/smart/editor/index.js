@@ -519,6 +519,19 @@ class SfEditor extends EditorElement {
                 }
                 result = again;
             }
+            // Drawn, but a block the render could not draw (a diagram with no
+            // renderer on this site) left out: it stands as a plate too, so it
+            // can still be chosen, moved and removed.
+            const missing = result.html ? (result.diagnostics ?? []).filter((entry) => entry.code === "renderer_unavailable" && entry.node && !result.html.includes(`data-sf-composition-id="${entry.node}"`)) : [];
+            const aside = missing.length ? isolateInvalid(current, missing.map((entry) => ({...entry, path: `node:${entry.node}`}))) : null;
+            this.unpreviewed = [];
+            if (aside) {
+                const again = await draw(aside.document);
+                if (again.html) {
+                    result = again;
+                    this.unpreviewed = aside.ids;
+                }
+            }
         } catch (error) {
             result = {html: "", diagnostics: [{code: "render_failed", message: String(error?.message ?? error)}]};
         }
@@ -608,9 +621,10 @@ class SfEditor extends EditorElement {
                 element.append(mark);
             }
             // A block put aside because it fails the check: the plate says it is not filled yet.
-            if (this.unfinished?.includes(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+            const unpreviewed = this.unpreviewed?.includes(id);
+            if ((unpreviewed || this.unfinished?.includes(id)) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
                 element.dataset.sfEditorUnfinished = "";
-                element.title = this.sfWord("unfinished-note");
+                element.title = this.sfWord(unpreviewed ? "unpreviewed-note" : "unfinished-note");
                 // The plate names the block, not the stand-in type it is drawn as.
                 const real = locate(this.model.doc.root, id)?.node;
                 if (real) element.textContent = this.typeLabel(real.type);
@@ -618,10 +632,10 @@ class SfEditor extends EditorElement {
                 mark.className = "sf-editor-lock-mark";
                 mark.setAttribute("aria-hidden", "true");
                 const icon = this.ownerDocument.createElement("sf-icon");
-                icon.setAttribute("icon", "edit");
+                icon.setAttribute("icon", unpreviewed ? "visibility_off" : "edit");
                 icon.setAttribute("size", "1/3");
                 const words = this.ownerDocument.createElement("span");
-                words.textContent = this.sfWord("mark-unfinished");
+                words.textContent = this.sfWord(unpreviewed ? "mark-unpreviewed" : "mark-unfinished");
                 mark.append(icon, words);
                 element.append(mark);
             }

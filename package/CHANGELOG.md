@@ -8,6 +8,25 @@ versions in brackets.
 Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
 (Larena 1.7.69).
 
+- A block that fails the Framework's check no longer stops the page (owner
+  test: a Formula inserted from the catalogue made the page read-only,
+  `schema_required` at `data.source`). A required text value the type gives
+  no default for (a Formula's or a diagram's source, raw HTML's markup)
+  starts empty, and the parameter panel has a field for it. A stored block
+  that still fails is put aside on the canvas as a plate with the same id
+  and place, marked «Не заполнен»: it can be chosen, filled, moved or
+  removed, the rest of the page is drawn and editable, and the page is not
+  saved until it is filled (the save line names the block and the field).
+  A problem of the page itself is refused as before. Tests cover every type
+  the catalogue inserts.
+- A block the site draws with its own renderer (a diagram, a formula with
+  no renderer registered here) was left out of the canvas silently: it now
+  stands as a plate marked «Нет предпросмотра», so it can be chosen.
+- The left and right panels can be hidden on a wide screen: buttons at the
+  ends of the bar, and mod+\\ for both. The choice is kept for this browser
+  (`SF.Preferences` key `sf-editor/panels`). Tablet and phone keep their
+  drawers.
+
 - The empty page's untouched starter line is not saved once the page holds
   anything else. An author who opened an empty page and added a heading, a
   paragraph and a picture above its line published the empty paragraph

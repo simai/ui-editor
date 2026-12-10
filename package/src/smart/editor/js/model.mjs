@@ -109,6 +109,12 @@ export function withoutValueProblems(document, diagnostics) {
  * itself is refused, as before).
  */
 export const UNFINISHED_TYPE = "sf-editor.unfinished";
+/** The required string values of a type's data, but the text typed on the canvas. */
+const CANVAS_TEXT = new Set(["content", "summary", "title", "caption"]);
+export function requiredTextKeys(manifest) {
+    const schema = manifest?.data_schema;
+    return (Array.isArray(schema?.required) ? schema.required : []).filter((key) => schema.properties?.[key]?.type === "string" && !CANVAS_TEXT.has(key) && !(schema.properties[key].minLength > 0));
+}
 export function isolateInvalid(document, diagnostics) {
     if (!document?.root || !diagnostics?.length) return null;
     const copy = JSON.parse(JSON.stringify(document));
@@ -1072,6 +1078,10 @@ export class EditorModel {
         default: {
             const manifest = this.manifestOf(type);
             const node = {id, type};
+            // A required text value the type gives no default for starts empty
+            // (1.8.1: a Formula came without its source and failed the check);
+            // the panel has a field for it (requiredTextFields).
+            for (const key of requiredTextKeys(manifest)) node.data = {...(node.data ?? {}), [key]: ""};
             for (const [slot, rule] of Object.entries(manifest?.slots ?? {})) {
                 if (!Number.isInteger(rule?.min) || rule.min < 1) continue;
                 const fits = ["content.paragraph", "layout.area"].find((candidate) => Composition.slotAccepts(this.registry, manifest, slot, candidate));
@@ -1500,7 +1510,22 @@ export class EditorModel {
         const properties = manifest.props_schema?.properties ?? {};
         return projected.filter((field) => field.visibility !== "hidden" && (field.plane === "props" || field.plane === "data"))
             .filter((field) => !(field.plane === "data" && ["content", "summary", "title", "caption"].includes(field.target)))
-            .map((field) => this.describeField(node, manifest, field, properties[field.target], screen));
+            .map((field) => this.describeField(node, manifest, field, properties[field.target], screen))
+            .concat(this.requiredTextFields(node, manifest, projected, screen));
+    }
+
+    /**
+     * A required text value of the block's data that its editor manifest
+     * gives no field for (a Formula's source, a diagram's source, raw HTML's
+     * markup): a plain text field, so a block that needs it can always be
+     * filled in the panel (1.8.1). Text typed on the canvas (content,
+     * summary, title, caption) is not one of them.
+     */
+    requiredTextFields(node, manifest, projected, screen) {
+        const covered = new Set(projected.filter((field) => field.plane === "data").map((field) => field.target));
+        const schema = manifest.data_schema?.properties ?? {};
+        return requiredTextKeys(manifest).filter((key) => !covered.has(key))
+            .map((key) => this.describeField(node, manifest, {key, target: key, plane: "data", property: {type: "string", version: 1}, label_key: `field-${key}`, group: "basic", visibility: "visible"}, schema[key], screen));
     }
 
     describeField(node, manifest, field, schema, screen) {

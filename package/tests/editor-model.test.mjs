@@ -1000,12 +1000,44 @@ test("1.8.1: every block the catalogue inserts, left unfilled, is drawn on its o
             doc = set.document;
             result = await draw(model, doc);
         }
+        // A block with no renderer here (a diagram) is left out with renderer_unavailable: the editor puts it aside as a plate.
+        const missing = (result.diagnostics ?? []).filter((entry) => entry.code === "renderer_unavailable" && entry.node === made.id);
+        if (missing.length) {
+            const set = isolateInvalid(doc, missing.map((entry) => ({...entry, path: `node:${entry.node}`})));
+            assert.deepEqual(set.ids, [made.id], type);
+            result = await draw(model, set.document);
+        }
         assert.ok(result.html, `${type}: the page is drawn`);
         assert.ok(result.html.includes('data-sf-composition-id="p1"'), `${type}: the rest of the page is drawn`);
         assert.ok(result.html.includes(`data-sf-composition-id="${made.id}"`), `${type}: the new block keeps its place to be chosen`);
     }
-    // The Formula of the owner's test (data.source required) is one of those put aside.
-    assert.ok(isolated.includes("content.math"), JSON.stringify(isolated));
+    // Nothing the catalogue inserts needs putting aside any more: required text starts empty.
+    assert.deepEqual(isolated, []);
+
+    // The Formula of the owner's test: it comes with an empty source, has a field for it, and is filled there.
+    const model = new EditorModel({document: emptyDocument("page"), now: () => 0});
+    model.select("p1");
+    const math = model.insert({type: "content.math"}).id;
+    assert.equal(model.node(math).data.source, "");
+    assert.ok(model.fields(math).some((field) => field.key === "source" && field.plane === "data"));
+    assert.equal(model.setParam(math, "source", "E = mc^2").ok, true);
+    assert.equal(model.node(math).data.source, "E = mc^2");
+    // Filled, it passes the check; a site without a formula renderer leaves it to the plate (renderer_unavailable), the page drawn.
+    const filled = await draw(model, model.toJSON());
+    assert.ok(filled.html.includes('data-sf-composition-id="p1"'));
+    assert.ok(filled.html.includes(`data-sf-composition-id="${math}"`) || filled.diagnostics.some((entry) => entry.code === "renderer_unavailable" && entry.node === math));
+    assert.equal(filled.diagnostics.some((entry) => entry.code === "schema_required"), false);
+
+    // A page stored with a Formula that has no source at all (an older editor): the block is put aside, the page drawn.
+    const stored = emptyDocument("page");
+    stored.root.slots.default[0].slots.default[0].slots.default.push({id: "m1", type: "content.math"});
+    const loaded = new EditorModel({document: stored, now: () => 0});
+    const refused = await draw(loaded, stored);
+    assert.equal(refused.html, "");
+    const set = isolateInvalid(stored, refused.diagnostics);
+    assert.deepEqual(set.ids, ["m1"]);
+    const drawn = await draw(loaded, set.document);
+    assert.ok(drawn.html.includes('data-sf-composition-id="m1"') && drawn.html.includes('data-sf-composition-id="p1"'));
 });
 
 test("1.8.1: isolateInvalid reads every spelling of a path and refuses a page-level problem", () => {
