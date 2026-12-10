@@ -2,51 +2,59 @@
   "schema": "simai.ui-editor.framework-lock",
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
-  "pair": "ui-8c775096829b",
+  "pair": "ui-3d3993ba74b4",
   "pinned_on": "2026-12-10",
   "ui": {
     "repository": "simai/ui",
-    "commit": "8c775096829b5f26cde68f860f2c50c937c1b8b8",
+    "commit": "3d3993ba74b48c049129ddb3ad67d694e56cfb84",
     "npm": {
       "package": "@simai-studio/ui",
-      "version": "5.20261208.1129",
-      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261208.1129.tgz",
-      "integrity": "sha512-lmrnSMoYKcxB70IXQlilsYX6yOvfV2t3vQwDASqkJtix1XgHYg6SoNIXLcUpTipSME+W/pqkbPLINKvSXJUsdw==",
-      "shasum": "f5a24ce4ab80df2074f792597ccf9a716f064b79",
-      "tarball_sha256": "4b166b632504e2dd6e4aad0a3117c8e282d29b2832f685f068fc73752934436d",
-      "file_count": 8388,
+      "version": "5.20261210.611",
+      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261210.611.tgz",
+      "integrity": "sha512-c9Z73WjGB/oNSF3F6zUeTj1Ancfnko+M9gOsZ1D+CaE5WQqi6Cmx1dg5c8XREV++EQqbpedAv6pP8Y0dw3z3AQ==",
+      "shasum": "fc4c745a63bc030ee904d2c46f939929cfae61d3",
+      "tarball_sha256": "0bdfb19d1fd0ce777d5242930b10cfa53e214f62e90ea7115963e1386b7bc3c7",
+      "file_count": 8390,
       "license": "Apache-2.0"
     },
     "package_manifest": {
       "path": "package-manifest.json",
-      "sha256": "629051e1b6712a8935a3db4683e033ea3ab51dd70551249456e72b012e955e1c",
-      "files": 8382
+      "sha256": "e57be7360d13a9206fce819ec88c389e14ef1b80a704b75ede9d5ee4acb3e3eb",
+      "files": 8384
     }
   },
   "ui_source": {
     "repository": "simai/ui-source",
-    "commit": "ff9e7e1b5afcfe1bf3cc31b53980eeef817d7a39"
+    "commit": "17d034ea843ead3d3c39ad6d956d5da860911aea"
   },
   "package": {
     "name": "editor",
-    "release": "editor-8a482ebafe02",
-    "version": "1.7.2",
+    "release": "editor-04c5ff58ceb2",
+    "version": "1.8.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "8a482ebafe0251a3c5d811998ab546a675398d84"
+      "commit": "04c5ff58ceb2d50f078a75e4d3c8cedd3ecb9ebc"
     },
-    "release_lock": "contracts/releases/editor-8a482ebafe02.lock.json",
+    "release_lock": "contracts/releases/editor-04c5ff58ceb2.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "0925c61bc3d5c6c5ae5d43bff7c8e99223b2f5d082a885d68be664c0ffef9344",
-    "built_over": "ui-8c775096829b",
+    "receipt_sha256": "f2127361ed3b703d9d556fdd0affdebe6ca1953ad47fc01e8a6c2781f955d43a",
+    "built_over": "ui-3d3993ba74b4",
     "core_runtime": ">=1.43.0",
     "base": "pkg/editor/smart",
     "one_editor": "sf-editor",
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-8c775096829b",
+      "npm": "5.20261208.1129",
+      "package": "editor-8a482ebafe02",
+      "pinned_on": "2026-12-10",
+      "replaced_on": "2026-12-10",
+      "why": "editor 1.8.0 (editor-04c5ff58ceb2) over pair ui-3d3993ba74b4 (group build 29): foreign and unknown blocks as locked plates, a refused save points at its block, publish and history through the document port"
+    },
     {
       "pair": "ui-8c775096829b",
       "npm": "5.20261208.1129",
