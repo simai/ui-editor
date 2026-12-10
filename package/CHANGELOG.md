@@ -3,7 +3,19 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.8.2
+## 1.8.2 — 2026-12-10
+
+`sf-editor` 1.8.2 (head e2d2cd9, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0 and 1.8.1. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.2`.
+
+For hosts: a host may pass `printedTypes` (owner option A, 2026-12-10).
+The editor then offers only the listed types; a stored block the site no
+longer prints is kept, marked «Не на сайте» and stays editable; the parts
+of a block follow their parent. The guide is `guide/connection.md` (site
+`site/content/ru/guide/connection.md`). With no `printedTypes` nothing
+changes.
 
 The catalogue filter, agreed by the owner (option A: the name
 `printedTypes`, families with `.*`, the page's frame always stands).

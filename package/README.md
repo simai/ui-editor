@@ -30,7 +30,7 @@ Paid sets publish on the public npm registry (owner, 2026-11-05); nothing here
 is published by this repository's own hand. One line connects it:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261210.611/distr/core/js/core.min.js" data-sf-sets="editor@1.8.1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261210.611/distr/core/js/core.min.js" data-sf-sets="editor@1.8.2"></script>
 ```
 
 The page links the Core stylesheet itself, in its head; the Loader brings the
