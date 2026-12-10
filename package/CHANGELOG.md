@@ -3,7 +3,13 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.9.0
+## 1.9.0 — 2026-12-11
+
+`sf-editor` 1.9.0 (head dd86f86, accepted by the acceptance desk after a
+narrow check of round 2's returns), released over the SIMAI Framework pair
+`ui-3d3993ba74b4` (group build 29; ui-source `17d034ea8`; npm
+`@simai-studio/ui@5.20261210.611`), the pair of 1.8.x. Evidence: ui-control
+`control/evidence/2026-12-11-editor-1.9.0`.
 
 Study S2, option A (owner 2026-12-10: the current behaviour, put in order)
 and E7 of the block standard plan.
@@ -68,6 +74,22 @@ C16):
   modes (B9); the structure is the compact tree, size 1/2 (B8); a
   catalogue row is one item — the whole row takes the hover and the focus
   ring, the name draws no plate of its own (B14).
+- The desktop screen is one white sheet; the frame is drawn only in the
+  tablet and phone previews (owner, S3 A2). The library's favourite star
+  is the Framework's plain toggle with one stable name, and a favourite's
+  star stays seen in its row.
+
+Narrow check (desk return 2):
+
+- At every width below the wide layout the notice («Блок удалён», «Блок
+  перемещён», a refusal) takes the status line under the canvas; the path's
+  crumbs give way to it while it stands (2.4 s), and it is at least
+  2 × `--sf-space-7` wide.
+- A catalogue row draws one focus ring: the name's button inside it takes
+  none by its focus tokens.
+- + and the grip stand at once beside the block, with no glide (all widths,
+  reduced motion too), so a quick click on a block's first line reaches the
+  text and puts the caret there instead of opening the catalogue.
 
 ## 1.8.2 — 2026-12-10
 
