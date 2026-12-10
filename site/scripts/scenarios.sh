@@ -20,7 +20,11 @@ mkdir -p "$out/fw" "$out/pkg/editor"
 # FW_DISTR: a built Framework candidate not released yet (a distr folder with
 # core/, component/, smart/, utility/), for a stand of a set built against it.
 if [ -n "${FW_DISTR:-}" ]; then
-  cp -R "$FW_DISTR"/core "$FW_DISTR"/component "$FW_DISTR"/smart "$FW_DISTR"/utility "$out/fw/"
+  # The builder's output keeps each wave in its own folder (core/core, core/rule,
+  # smart/smart...); a released distr has them side by side.
+  for wave in core component smart utility; do
+    if [ -d "$FW_DISTR/$wave/$wave" ]; then cp -R "$FW_DISTR/$wave"/* "$out/fw/"; else cp -R "$FW_DISTR/$wave" "$out/fw/"; fi
+  done
   commit="candidate $(basename "$FW_DISTR")"
 else
   git -C "$ui" archive --format=tar "$commit" distr | tar -x -C "$out/fw" --strip-components=1

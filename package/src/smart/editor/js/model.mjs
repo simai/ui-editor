@@ -1631,14 +1631,15 @@ export class EditorModel {
      * nothing, as before.
      */
     drawnFallbacks() {
-        const renderers = {...(this.canvasRegistry.renderers ?? {})};
+        const own = this.canvasRegistry.renderers;
+        const renderers = own instanceof Map ? new Map(own) : new Map(Object.entries(own ?? {}));
         let added = false;
         for (const [type, manifest] of this.canvasRegistry.types) {
             const name = manifest?.renderer?.kind === "registered" ? manifest.renderer.name : null;
-            if (!name || typeof renderers[name] === "function") continue;
+            if (!name || renderers.has(name)) continue;
             const drawn = [...inPlaceFields(this.editorManifest(type)).values()].find((field) => field.constraints?.view === "drawn" && field.constraints?.inline === "plain");
             if (!drawn) continue;
-            renderers[name] = ({node}) => `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre></div>`;
+            renderers.set(name, ({node}) => `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre></div>`);
             added = true;
         }
         if (added) this.canvasRegistry = {...this.canvasRegistry, renderers};
