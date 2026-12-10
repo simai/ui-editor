@@ -1218,11 +1218,17 @@ class SfEditor extends EditorElement {
             // The column in the margin: at the start under the gutter, or at the end.
             bar.dataset.side = "margin";
             size = {width: bar.offsetWidth, height: bar.offsetHeight};
+            // Under the gutter, or ending above it near the window's bottom
+            // edge, kept inside what shows of the canvas.
+            const fit = (top) => Math.max(box.top + gap, Math.min(top, box.bottom - size.height - gap));
+            const atStart = this.isRtl ? frame.right + gap : frame.left - size.width - gap;
+            const atEnd = this.isRtl ? frame.left - size.width - gap : frame.right + gap;
             const under = avoid.length ? Math.max(rect.top, avoid[0].bottom + gap) : rect.top;
-            const top = Math.max(under, box.top + gap);
+            const over = avoid.length ? avoid[0].top - gap - size.height : rect.bottom - size.height;
             spot = this.freeSpot([
-                {left: this.isRtl ? frame.right + gap : frame.left - size.width - gap, top, side: "margin"},
-                {left: this.isRtl ? frame.left - size.width - gap : frame.right + gap, top: Math.max(rect.top, box.top + gap), side: "margin"},
+                {left: atStart, top: fit(under), side: "margin"},
+                {left: atStart, top: fit(over), side: "margin"},
+                {left: atEnd, top: fit(rect.top), side: "margin"},
             ], size, box, avoid);
             if (!spot) {
                 size = {width, height};
