@@ -1146,7 +1146,10 @@ class SfEditor extends EditorElement {
         // the block under the pointer, else to the chosen one -- never stays
         // hidden until the pointer crosses into another block (1.9.0).
         if (!this.drag && this.gutterId && !this.blockElement(this.gutterId)) {
-            const next = this.gutterFor(this.hoverId) || this.model.selected || "";
+            const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
+            const under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
+            if (under) this.hoverId = under;
+            const next = (under && this.gutterFor(under)) || this.model.selected || "";
             this.gutterId = next && this.blockElement(next) && !this.model.placeLock(this.model.place(next)?.parent?.id ?? "") ? next : "";
         }
         // The grip stays where it was pressed while it is held.
@@ -1390,6 +1393,7 @@ class SfEditor extends EditorElement {
 
     onPointerMove(event) {
         if (this.drag) return;
+        this.pointerAt = {x: event.clientX, y: event.clientY};
         if (!this.pageElement?.contains(event.target) && !event.target.closest?.(".sf-editor-gutter")) return;
         if (event.target.closest?.(".sf-editor-gutter")) return;
         const block = this.blockAt(event.target);

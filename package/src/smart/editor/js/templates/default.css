@@ -936,10 +936,6 @@
     touch-action: none;
   }
 
-  /* The first-use hint stands in the status line, in place of the keys. */
-  .sf-editor-keys[data-tip] {
-    color: var(--sf-on-surface);
-  }
 
   /* The chosen block's floating bar: where it stands, the grip, up, down,
      duplicate, more. */
