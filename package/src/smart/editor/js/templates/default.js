@@ -584,7 +584,9 @@ function pathBar(component, view, w) {
             ${view.invalid ? html`<span class="sf-editor-save" data-state="invalid">${view.invalid}</span>` : nothing}
             ${view.save ? html`<span class="sf-editor-save" data-state=${view.save.state}>${view.save.text}</span>
                 ${view.save.retry ? html`<sf-button size="1/3" appearance="ghost" scheme="primary" text=${w("save-retry")} @click=${() => component.retrySave()}></sf-button>` : nothing}` : nothing}
-            <span class="sf-editor-keys" data-tip=${component.gutterTip ? "gutter" : nothing}>${component.gutterTip ? w("gutter-hint") : w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>
+            ${component.noticeShown
+                ? html`<span class="sf-editor-notice" data-tone=${component.noticeShown.tone || nothing} aria-hidden="true">${component.noticeShown.text}</span>`
+                : html`<span class="sf-editor-keys" data-tip=${component.gutterTip ? "gutter" : nothing}>${component.gutterTip ? w("gutter-hint") : w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>`}
         </nav>
     `;
 }

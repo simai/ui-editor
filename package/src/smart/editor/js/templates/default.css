@@ -1531,31 +1531,25 @@
      reader the whole time. */
   .sf-editor-live {
     position: absolute;
-    z-index: var(--sf-layer--sticky);
-    inset-block-start: calc(100% + var(--sf-space-1\/3));
-    left: 50%;
-    max-inline-size: min(calc(100% - var(--sf-space-1)), calc(var(--sf-space-7) * 10));
-    inline-size: max-content;
-    padding: var(--sf-space-1\/4) var(--sf-space-1\/2);
-    border-radius: var(--sf-radius-1);
-    background: var(--sf-surface-inverse);
-    color: var(--sf-on-surface-inverse);
-    box-shadow: var(--sf-shadow-overlay);
-    font-size: var(--sf-text--size-1\/2);
-    line-height: var(--sf-text--height-1\/2);
-    text-align: center;
-    transform: translateX(-50%);
-    pointer-events: none;
   }
 
-  .sf-editor-live[data-tone="error"] {
-    background: var(--sf-error-container);
-    color: var(--sf-on-error-container);
+  /* What happened, in the status line: at the keys' place, in their small
+     text, never over the page (desk return R2, 1.9.0 round 2). */
+  .sf-editor-notice {
+    overflow: hidden;
+    color: var(--sf-on-surface);
+    font-size: var(--sf-editor-small);
+    font-weight: var(--sf-font-weight-medium);
+    line-height: var(--sf-editor-small-height);
+    text-overflow: ellipsis;
   }
 
-  /* Out of sight between notices, and empty: still read by a screen reader. */
-  .sf-editor-live:not([data-shown]),
-  .sf-editor-live:empty {
+  .sf-editor-notice[data-tone="error"] {
+    color: var(--sf-error);
+  }
+
+  /* Out of sight always: read by a screen reader; seen in the status line. */
+  .sf-editor-live {
     inline-size: var(--sf-px);
     block-size: var(--sf-px);
     margin: calc(-1 * var(--sf-px));
@@ -1647,6 +1641,11 @@
 
     .sf-editor--phone .sf-editor-toolbar,
     .sf-editor--phone .sf-editor-keys {
+      display: none;
+    }
+
+    /* A phone: a notice takes the status line while it stands. */
+    .sf-editor--phone .sf-editor-path:has(> .sf-editor-notice) > :not(.sf-editor-notice, .sf-editor-save, .sf-editor-spacer) {
       display: none;
     }
   }
