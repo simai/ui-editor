@@ -37,9 +37,15 @@ Desk return, round 1:
   in place and leaves the caret where it was; it no longer chooses the
   block and ends the typing.
 
-## Unreleased — 1.7.2
+## 1.7.2 — 2026-12-10
 
-A repair on 1.7.1, no new behaviour.
+`sf-editor` 1.7.2, a repair on 1.7.1 (head 07670d4, accepted by the
+acceptance desk), released over the same SIMAI Framework pair
+`ui-8c775096829b` (group build 27; ui-source `ff9e7e1b5`; npm
+`@simai-studio/ui@5.20261208.1129`). No new behaviour, hence a patch
+version. Evidence: ui-control
+`control/evidence/2026-12-10-editor-172-accept`, release evidence
+`control/evidence/2026-12-10-editor-1.7.2`.
 
 - A document port whose element has no value in the language being edited
   (a new page) opens it as the editor's empty page, editable. The draft was

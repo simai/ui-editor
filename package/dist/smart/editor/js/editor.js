@@ -3282,19 +3282,9 @@ class SfEditor extends EditorElement {
     session
   }) {
     if (type === "loaded" || type === "taken") {
-      if (type === "loaded") this.documentLanguage = this.pickLanguage(session.languages);
-      const value = session.valueOf(this.documentLanguage) ?? {
-        schema: "simai.composition.document",
-        schema_version: 1,
-        locale: this.documentLanguage,
-        root: {
-          id: "root",
-          type: "layout.page",
-          slots: {
-            default: []
-          }
-        }
-      };
+      if (type === "loaded") this.documentLanguage = this.pickLanguage(session.languages); // A language without a value starts from the empty page, a valid one.
+
+      const value = session.valueOf(this.documentLanguage) ?? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_8__.emptyPortDocument)(session.element?.target?.ref, this.documentLanguage);
       this.finishSession(false);
       this.main.setDocument(value);
       this.builder = null;
@@ -19951,6 +19941,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   coerce: () => (/* binding */ coerce),
 /* harmony export */   compareVersions: () => (/* binding */ compareVersions),
 /* harmony export */   emptyDocument: () => (/* binding */ emptyDocument),
+/* harmony export */   emptyPortDocument: () => (/* binding */ emptyPortDocument),
 /* harmony export */   fieldSection: () => (/* binding */ fieldSection),
 /* harmony export */   inlineToMarkdown: () => (/* binding */ inlineToMarkdown),
 /* harmony export */   isValueProblem: () => (/* binding */ isValueProblem),
@@ -20069,6 +20060,24 @@ function emptyDocument(id = "page") {
             ]}},
         ]}},
     };
+}
+
+/**
+ * The page a document port's element starts from when it has no value in the
+ * language being edited: the empty page, its id made from the element's
+ * target ref (the Framework's document id rule: a letter or digit first,
+ * then letters, digits and . _ : -, 120 at most), "page" when nothing is
+ * left, and the language as its locale. A draft without id or profile is
+ * refused as document_id_invalid and the editor would open read-only
+ * (Larena 1.7.68: a new page could not be made).
+ */
+function emptyPortDocument(ref, locale) {
+    const id = String(ref ?? "")
+        .replace(/[^a-zA-Z0-9._:-]+/gu, "-")
+        .replace(/^[^a-zA-Z0-9]+/u, "")
+        .slice(0, 120)
+        .replace(/[-.:_]+$/u, "");
+    return {...emptyDocument(id || "page"), ...(locale ? {locale} : {})};
 }
 
 /** The rights the host gave; nothing given is the full set (a designer). */
@@ -22124,7 +22133,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"runtime":{"heading":"This block coul
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.1","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.2","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 
