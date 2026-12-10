@@ -1144,6 +1144,14 @@ class SfEditor extends EditorElement {
         };
         const chosen = this.model.typing ? null : this.blockElement(this.model.selected);
         place(this.querySelector(".sf-editor-chosen"), chosen, 2);
+        // The chosen block itself is watched too: its parts (a button) draw
+        // after it, and a parameter changes its size where the page keeps its
+        // own (owner B11).
+        if (this.pageObserver && chosen !== this.watchedChosen) {
+            if (this.watchedChosen) this.pageObserver.unobserve(this.watchedChosen);
+            this.watchedChosen = chosen;
+            if (chosen) this.pageObserver.observe(chosen);
+        }
         const hover = this.hoverId && this.hoverId !== this.model.selected ? this.blockElement(this.hoverId) : null;
         place(this.querySelector(".sf-editor-hover"), hover, 2);
         const gutter = this.querySelector(".sf-editor-gutter");
@@ -1459,6 +1467,7 @@ class SfEditor extends EditorElement {
         if (!canvas || !page || typeof ResizeObserver !== "function") return;
         if (this.watchedCanvas === canvas && this.watchedPage === page) return;
         this.pageObserver?.disconnect();
+        this.watchedChosen = null;
         this.watchedCanvas = canvas;
         this.watchedPage = page;
         this.pageObserver = new ResizeObserver(() => {
