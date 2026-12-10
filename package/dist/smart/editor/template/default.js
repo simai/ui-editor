@@ -668,10 +668,13 @@ function right(component, view, w) {
         {id: "html", label: w("tab-html")},
     ];
     const tab = tabs.some((entry) => entry.id === component.rightTab) ? component.rightTab : "parameters";
+    // A block the site does not print: said above its fields (printedTypes).
+    const unprinted = component.model.unprinted(view.selected.id) ? html`<p class="sf-editor-note">${w("unprinted-note")}</p>` : nothing;
     const sub = [view.sectionLabel, view.typeManifest?.composed ? w("site-block") : "", view.lock ? w("locked") : ""].filter(Boolean).join(" · ");
     return html`
         <aside class="sf-editor-right" aria-label=${w("right-label")}>
             ${panelHead(view.typeIcon, component.typeLabel(view.selected.type), sub)}
+            ${unprinted}
             <sf-tabs class="sf-editor-right-tabs" type="underline" size="1/2" .items=${tabs} active-index=${Math.max(0, tabs.findIndex((entry) => entry.id === tab))}
                      @sf-tabs-change=${(event) => {
                          event.stopPropagation();

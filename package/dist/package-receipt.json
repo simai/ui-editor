@@ -9,9 +9,9 @@
   },
   "package_source": {
     "repository": "simai/ui-editor",
-    "revision": "4a6ec166c121cbb52de31327541f40d6017b8263",
+    "revision": "c14d901fe63bec8c569c6b251bda03e623ee305f",
     "path": "package",
-    "tree": "8c2c2b5f0286b885b34ac3c2e85b0d5c1baf3d1a"
+    "tree": "00434c5db4868b1118119cb5db14407d93539228"
   },
   "licence": {
     "ref": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
@@ -67,9 +67,9 @@
   "output": {
     "runtime_path": "smart",
     "files_count": 37,
-    "manifest_sha256": "17401378121b3f91ad6096eef1f51c45d43877ced5f401fff90567566d2144df",
+    "manifest_sha256": "c37cadeaa393f155a2e84f4ad4ad8ba9c0874ebd9b342a0e1fc3dd533f1499c5",
     "archive": "package-editor.tar",
-    "archive_sha256": "42fbc12aea42d7dd9233dec1b855a9c56e6c91f189aac8c21fc066a75e28d69d",
+    "archive_sha256": "f95b5c79176283d5d6242bf3367939e5a88f86e21ce8e07886fd373fed6689b4",
     "archive_format": "ustar; entries sorted; owner 0:0; mtime 0; modes 0755/0644"
   },
   "required_files": [
@@ -80,13 +80,13 @@
     },
     {
       "path": "smart/editor/js/editor.js",
-      "sha256": "3d31647ef32d547a9a3de24254bd1a040c982534e92102fedfd6a7ac934bc451",
-      "size": 1193004
+      "sha256": "280e6b5e9a55a2e4769f22d1ddaa9edbb5d38e315a3afa9e15b55fec515316b9",
+      "size": 1200571
     },
     {
       "path": "smart/editor/css/editor.css",
-      "sha256": "b2523e73b2ded456d0b7e557c870fef0789c2e4db44f5325256b6075e87abaab",
-      "size": 58524
+      "sha256": "379ea9b6690f0597dafa3f8eba1bd87f991e4b0a9c1a7409d3cded49951f9596",
+      "size": 58940
     }
   ],
   "inventory": {
@@ -150,33 +150,33 @@
     },
     {
       "path": "smart/editor/component.json",
-      "sha256": "dc9cdd3ef4aa130987bda5d3f981aa83efbb688af49898e7900fc5c36e6be1b0",
-      "size": 41465
+      "sha256": "e25a28804197c1bd9a8e30249539ad7a5fd65fd7634a1fdc53605702e5e3175c",
+      "size": 42940
     },
     {
       "path": "smart/editor/component.json.gz",
-      "sha256": "e31ec8d224466b4de10af604614582c6c3a60c8372ac60abe96f63e9e6c7acde",
-      "size": 13335
+      "sha256": "7c55f5310af79405ce040a405b1afc2613ce29d9337443fd9041f037f27c85d6",
+      "size": 13804
     },
     {
       "path": "smart/editor/css/editor.css",
-      "sha256": "b2523e73b2ded456d0b7e557c870fef0789c2e4db44f5325256b6075e87abaab",
-      "size": 58524
+      "sha256": "379ea9b6690f0597dafa3f8eba1bd87f991e4b0a9c1a7409d3cded49951f9596",
+      "size": 58940
     },
     {
       "path": "smart/editor/css/editor.css.gz",
-      "sha256": "6b811334c4d6b7229b3b7d4a0efe442cfa74424688f9a61e8c47f3819277088e",
-      "size": 9816
+      "sha256": "5303bdd84288bd1ab65b613c6c36ef9ee6bf7a65c2d4004de0e79c0039133424",
+      "size": 9902
     },
     {
       "path": "smart/editor/css/editor.min.css",
-      "sha256": "1e5ca8725bd5dea9b0b8eaa6bde20c178cfac3e8ec405daedd848385f3e087bc",
-      "size": 40086
+      "sha256": "1985656b144151f722ea42289288037cd72fbc7d43a87af9d0e02beba1918847",
+      "size": 40337
     },
     {
       "path": "smart/editor/css/editor.min.css.gz",
-      "sha256": "50c8c83d0ffec3b9bb6c193a7403c4fbe656628c96ab9366c164454c0de96b16",
-      "size": 5492
+      "sha256": "b6e2730915f9f1258eb118c85bad4ecb5351cbcc5da7ada42745b077a8c7f58a",
+      "size": 5529
     },
     {
       "path": "smart/editor/examples.json",
@@ -190,53 +190,53 @@
     },
     {
       "path": "smart/editor/js/editor.js",
-      "sha256": "3d31647ef32d547a9a3de24254bd1a040c982534e92102fedfd6a7ac934bc451",
-      "size": 1193004
+      "sha256": "280e6b5e9a55a2e4769f22d1ddaa9edbb5d38e315a3afa9e15b55fec515316b9",
+      "size": 1200571
     },
     {
       "path": "smart/editor/js/editor.js.gz",
-      "sha256": "0ad42e782b73603cdf0baecba92ca7834d941f13f82cbbb5b7ce7b3cf31d6635",
-      "size": 285230
+      "sha256": "b53934dbbc82de4a62d912cdf8250055415ce6f320f5351ade4104a785ff2a36",
+      "size": 287165
     },
     {
       "path": "smart/editor/js/editor.min.js",
-      "sha256": "254b8c0ec7c8d27c365120f8d410ff192bd25cf8b496b7eafad3b291fad9bd8c",
-      "size": 530150
+      "sha256": "c11776c16029b72b2703c530d1f64a0d5047f6eafb05e321e51a54c45df337ba",
+      "size": 533746
     },
     {
       "path": "smart/editor/js/editor.min.js.gz",
-      "sha256": "0a8d7ca2df809a398428a3266401e4731979527d138c398ecfc94c40950c9304",
-      "size": 147371
+      "sha256": "650acef192880262e2a0a100ae4cd025912741c3cd4608a1084adc5e46a14c14",
+      "size": 148301
     },
     {
       "path": "smart/editor/lang/en.json",
-      "sha256": "3a28908c6c0146561dd1939abcbf173b15a40a4502145c937e420f5d2b37c406",
-      "size": 16648
+      "sha256": "0e26f057337113db5f2c1e3a40ab0287fb923a34de538d72cc47cde3be25d58d",
+      "size": 16928
     },
     {
       "path": "smart/editor/lang/en.json.gz",
-      "sha256": "3909dae9e93aa831c3f26a8253378a34f86af39382078c1bffb3bad67f05e56c",
-      "size": 4981
+      "sha256": "fe0263795e239c06ba784834aed34dc1ca2ffb2fb97bcda421d9cc84e6f4ab2c",
+      "size": 5064
     },
     {
       "path": "smart/editor/lang/ru.json",
-      "sha256": "b8135195c9581391afe736beeaf200efb60b5ec8966d9fade46a37e19b3ae3bd",
-      "size": 23225
+      "sha256": "cb7c44308a8dc7d88ae0f9dd7b0ada26438a4a34c32ea10a1a2884e1fff143aa",
+      "size": 23632
     },
     {
       "path": "smart/editor/lang/ru.json.gz",
-      "sha256": "002006e1031ee8171895c185ce30d2eec1cdb48fb0702f6536306952cdf304db",
-      "size": 6340
+      "sha256": "8b617abdaaa3fc12f1654f0d9dd6ba9a109544145e819bb0fe84d3276050d4e0",
+      "size": 6429
     },
     {
       "path": "smart/editor/smart.manifest.json",
-      "sha256": "919931e4e32ccc28f9d03a78d0383489cb640ef40afda70e1160b3446d75c359",
-      "size": 21231
+      "sha256": "39a95c9b32be8d024c1970a452bf4a73b2d4298fe3a10477ce736f153bc38a79",
+      "size": 21776
     },
     {
       "path": "smart/editor/smart.manifest.json.gz",
-      "sha256": "b8d184769dd01923ade07dc068975a81286816fa69f271164aca565fbd9d3608",
-      "size": 5791
+      "sha256": "f9179b08fce51efb576cb3a1f23a69491325a59d15e265bc7b52aad6fabdea4f",
+      "size": 5980
     },
     {
       "path": "smart/editor/static/default/author.html",
@@ -300,23 +300,23 @@
     },
     {
       "path": "smart/editor/template/default.css",
-      "sha256": "473c0370b29df0ad69a587aba8e21b15bce70596d1a45d4454433e0d1b409bcc",
-      "size": 47391
+      "sha256": "e244ad1b4a35863eaa11986e7a8374e8f68bcc3b80c0964b2d44e897ec829b90",
+      "size": 47735
     },
     {
       "path": "smart/editor/template/default.css.gz",
-      "sha256": "5f77d2290a4e7a13bbdfc6cc7a26a38aaec15c5a29df5e836fe2dec58a9eb009",
-      "size": 8756
+      "sha256": "2ae24f848233a2adc8d687869012fa6655e91cbc35af4e133ad41fe837a65791",
+      "size": 8846
     },
     {
       "path": "smart/editor/template/default.js",
-      "sha256": "381ce59643a23f3eea11329f4f9d66e5faf31b606a157e1da5ada968716524db",
-      "size": 79735
+      "sha256": "6b2da2a298fdff9f7d3bc9721d5f93f9c87619b612505ebd41e634b6c3e40c6f",
+      "size": 79976
     },
     {
       "path": "smart/editor/template/default.js.gz",
-      "sha256": "be558864187991d67c6ed287d3826c542d6a8633db0bc102bb25ae289ad0134d",
-      "size": 18084
+      "sha256": "bcf7b3fc7f9c88511c5ac5497182ab195d0b33627a0a5cc0ab5b5c5039277a53",
+      "size": 18165
     },
     {
       "path": "smart/rule.js",
