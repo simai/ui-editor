@@ -30,6 +30,11 @@ on:
         required: true
         type: boolean
         default: true
+      dist_tag:
+        description: npm dist-tag for the version (latest for the current line; another tag for a maintenance release)
+        required: false
+        type: string
+        default: latest
 
 permissions:
   contents: read
@@ -51,6 +56,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       SHA256: ${{ inputs.sha256 }}
       DRY_RUN: ${{ inputs.dry_run }}
+      DIST_TAG: ${{ inputs.dist_tag || 'latest' }}
     steps:
       - name: Validate inputs
         run: |
@@ -58,9 +64,10 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::bad release_tag"; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::bad version"; exit 1; }
           [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad sha256 (64 lowercase hex)"; exit 1; }
+          [[ "$DIST_TAG" =~ ^[a-z0-9.-]+$ ]] || { echo "::error::bad dist_tag"; exit 1; }
           asset="npm-$(printf '%s' "$PACKAGE" | sed 's/^@//; s#/#-#')-$VERSION.tgz"
           echo "ASSET=$asset" >> "$GITHUB_ENV"
-          echo "package $PACKAGE@$VERSION from $GITHUB_REPOSITORY release $RELEASE_TAG asset $asset (dry_run=$DRY_RUN)"
+          echo "package $PACKAGE@$VERSION from $GITHUB_REPOSITORY release $RELEASE_TAG asset $asset (dry_run=$DRY_RUN, dist-tag $DIST_TAG)"
 
       - name: Set up Node 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -120,7 +127,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$DRY_RUN" = "true" ]; then
-            npm publish "$TGZ" --access public "$PROVENANCE" --dry-run
+            npm publish "$TGZ" --access public "$PROVENANCE" --tag "$DIST_TAG" --dry-run
           else
-            npm publish "$TGZ" --access public "$PROVENANCE"
+            npm publish "$TGZ" --access public "$PROVENANCE" --tag "$DIST_TAG"
           fi
