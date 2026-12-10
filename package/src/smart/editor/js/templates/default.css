@@ -972,6 +972,18 @@
     display: none;
   }
 
+  /* No free side above, below or beside the block (a short line between
+     close neighbours): the bar stands in the canvas's margin as a column of
+     its buttons, without the crumbs (S2 option A, 1.9.0). The status line
+     still names the block. */
+  .sf-editor-toolbar[data-side="margin"] .sf-editor-toolbar-row {
+    flex-direction: column;
+  }
+
+  .sf-editor-toolbar[data-side="margin"] .sf-editor-crumbs {
+    display: none;
+  }
+
   .sf-editor-crumbs {
     display: inline-flex;
     align-items: center;

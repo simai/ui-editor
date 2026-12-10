@@ -1191,6 +1191,8 @@ class SfEditor extends EditorElement {
         // first free side -- below, then above or below at the start, then
         // beside the page in the canvas's margin. The gap is a space token.
         const rect = chosen.getBoundingClientRect();
+        // Measured in its full form: the margin column is tried only when no side is free.
+        if (bar.dataset.side === "margin") delete bar.dataset.side;
         const height = bar.offsetHeight;
         const width = bar.offsetWidth;
         const gap = this.space("--sf-space-1\\/2");
@@ -1210,11 +1212,27 @@ class SfEditor extends EditorElement {
         ];
         // A block taller than the canvas: the bar at the top of what shows of it, at its end.
         if (rect.top < box.top) candidates.splice(2, 0, {left: end, top: box.top + gap, side: "inside"});
-        const spot = this.freeSpot(candidates, {width, height}, box, avoid) ?? this.leastCovered(candidates, {width, height}, box, avoid);
+        let spot = this.freeSpot(candidates, {width, height}, box, avoid);
+        let size = {width, height};
+        if (!spot) {
+            // The column in the margin: at the start under the gutter, or at the end.
+            bar.dataset.side = "margin";
+            size = {width: bar.offsetWidth, height: bar.offsetHeight};
+            const under = avoid.length ? Math.max(rect.top, avoid[0].bottom + gap) : rect.top;
+            const top = Math.max(under, box.top + gap);
+            spot = this.freeSpot([
+                {left: this.isRtl ? frame.right + gap : frame.left - size.width - gap, top, side: "margin"},
+                {left: this.isRtl ? frame.left - size.width - gap : frame.right + gap, top: Math.max(rect.top, box.top + gap), side: "margin"},
+            ], size, box, avoid);
+            if (!spot) {
+                size = {width, height};
+                spot = this.leastCovered(candidates, size, box, avoid);
+            }
+        }
         Object.assign(bar.style, {
             visibility: "visible",
             insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
-            insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - spot.left - size.width : spot.left - box.left) + canvas.scrollLeft}px`,
         });
         bar.dataset.side = spot.side;
     }
