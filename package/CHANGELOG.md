@@ -3,10 +3,20 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.8.1
+## 1.8.1 — 2026-12-10
+
+`sf-editor` 1.8.1 (head be64089, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.1`.
 
 Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
 (Larena 1.7.69).
+
+For Larena: a page saved earlier with an empty code, formula, diagram or
+HTML block now refuses to save until the block is filled or removed. The
+page opens and stays editable; the block stands as a plate marked
+«Не заполнен» and the save line names the block and the field.
 
 - A block that fails the Framework's check no longer stops the page (owner
   test: a Formula inserted from the catalogue made the page read-only,
