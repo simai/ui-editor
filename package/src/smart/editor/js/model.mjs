@@ -126,6 +126,54 @@ export function emptyPortDocument(ref, locale) {
     return {...emptyDocument(id || "page"), ...(locale ? {locale} : {})};
 }
 
+/**
+ * The Document as it is saved: without the empty page's starter line once the
+ * page holds anything else (Larena 1.7.69: an empty page's paragraph stayed
+ * under what the author added and was published). The starter is untouched
+ * while it is still exactly what emptyDocument made: paragraph p1 with no
+ * inline content and nothing else, in area a1 with no parameters, in section
+ * s1 whose only parameter is width "normal". The paragraph goes; then the
+ * area if nothing else is in it, then the section if nothing else is in it.
+ * A block the author changed stays, and so does every empty paragraph the
+ * author made. The Document is not changed: a copy is answered, or the
+ * Document itself when there is nothing to leave out.
+ */
+export function withoutStarter(document) {
+    const root = document?.root;
+    if (!isPlainObject(root)) return document;
+    const at = locate(root, "p1");
+    const area = at?.parent;
+    const above = area ? locate(root, area.id)?.parent : null;
+    const only = (node, keys) => Object.keys(node).every((key) => keys.includes(key));
+    const untouchedLine = at && at.node.type === "content.paragraph" && only(at.node, ["id", "type", "data"])
+        && isPlainObject(at.node.data) && Object.keys(at.node.data).length === 1 && Array.isArray(at.node.data.content) && at.node.data.content.length === 0;
+    if (!untouchedLine || area?.id !== "a1" || area.type !== "layout.area" || at.slot !== "default") return document;
+    // Something else on the page: any block that is not one of the starter's three.
+    let other = false;
+    walk(root, (node) => {
+        if (node !== root && !["s1", "a1", "p1"].includes(node.id)) other = true;
+        return !other;
+    });
+    if (!other) return document;
+    const doc = clone(document);
+    const line = locate(doc.root, "p1");
+    removeAt(line.parent, line.slot, line.index);
+    const starterArea = only(area, ["id", "type", "slots"]);
+    const starterSection = above?.id === "s1" && above.type === "layout.section" && only(above, ["id", "type", "props", "slots"])
+        && isPlainObject(above.props) && Object.keys(above.props).length === 1 && above.props.width === "normal";
+    const emptied = (id) => {
+        const found = locate(doc.root, id);
+        return found?.parent && Object.values(found.node.slots ?? {}).every((list) => !list?.length) ? found : null;
+    };
+    const lastArea = starterArea ? emptied("a1") : null;
+    if (lastArea) {
+        removeAt(lastArea.parent, lastArea.slot, lastArea.index);
+        const lastSection = starterSection ? emptied("s1") : null;
+        if (lastSection) removeAt(lastSection.parent, lastSection.slot, lastSection.index);
+    }
+    return doc;
+}
+
 /** The rights the host gave; nothing given is the full set (a designer). */
 export function normalizeRights(rights) {
     const given = isPlainObject(rights) ? rights : {};
