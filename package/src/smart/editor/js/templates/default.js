@@ -109,7 +109,6 @@ export function renderEditorTemplate(component) {
                                             @pointerdown=${(event) => component.onGripDown(event)}
                                             @keydown=${(event) => component.onGripKey(event)}></sf-button-icon>
                         </div>
-                        <div class="sf-editor-gutter-hint" aria-hidden="true" hidden>${w("gutter-hint")}</div>
                         ${toolbar(component, view, w)}
                     </div>
                     ${pathBar(component, view, w)}
@@ -201,15 +200,15 @@ function bar(component, view, w) {
     `;
 }
 
-// ------------------------------------------------------------ below 75rem (phone variant 3, owner 2026-12-04)
+// ------------------------------------------------------------ below 72rem (phone variant 3, owner 2026-12-04)
 
 /** The types a phone adds below the chosen block: the short list of the study's variant 3. */
 export const PHONE_TYPES = Object.freeze(["content.paragraph", "content.heading", "content.figure", "content.list", "element.button"]);
 
 /**
- * Below 75rem the library with the structure and the parameter panel are
+ * Below 72rem the library with the structure and the parameter panel are
  * sf-drawer panels (C157): Blocks from the start edge, Parameters from the
- * end; on a phone (below 48rem) Parameters is the sheet at the bottom, and
+ * end; on a phone (below 44rem) Parameters is the sheet at the bottom, and
  * «+» opens the short list of blocks a phone adds (C157 (5)). Each drawer
  * holds one element the editor draws into, so the drawer can carry it to
  * the end of the page and the editor keeps drawing it there.
@@ -585,7 +584,7 @@ function pathBar(component, view, w) {
             ${view.invalid ? html`<span class="sf-editor-save" data-state="invalid">${view.invalid}</span>` : nothing}
             ${view.save ? html`<span class="sf-editor-save" data-state=${view.save.state}>${view.save.text}</span>
                 ${view.save.retry ? html`<sf-button size="1/3" appearance="ghost" scheme="primary" text=${w("save-retry")} @click=${() => component.retrySave()}></sf-button>` : nothing}` : nothing}
-            <span class="sf-editor-keys">${w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>
+            <span class="sf-editor-keys" data-tip=${component.gutterTip ? "gutter" : nothing}>${component.gutterTip ? w("gutter-hint") : w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>
         </nav>
     `;
 }

@@ -330,10 +330,10 @@ try {
     await tab.mouse.move(block.x + block.width / 2, block.y + 6, {steps: 3});
     await settle(tab, 200);
     const hint = await tab.evaluate(() => {
-      const element = document.querySelector('#editor .sf-editor-gutter-hint');
-      return {shown: Boolean(element && !element.hidden), text: element?.textContent.trim(), size: element ? getComputedStyle(element).fontSize : ''};
+      const element = document.querySelector('#editor .sf-editor-keys[data-tip]');
+      return {shown: Boolean(element), text: element?.textContent.trim(), floating: Boolean(document.querySelector('#editor .sf-editor-gutter-hint'))};
     });
-    check('5: the first-use hint stands by the gutter, 12px', hint.shown && /⠿/u.test(hint.text) && hint.size === '12px', hint);
+    check('5: the first-use hint stands in the status line (1.9.0), no box over the page', hint.shown && /⠿/u.test(hint.text) && !hint.floating, hint);
     const gutter = await tab.evaluate(() => {
       // The 1/3 control height of the ladder, read from the token (never a number here).
       const ruler = document.createElement('div');
@@ -385,7 +385,7 @@ try {
     await tab.keyboard.press('Escape');
     await tab.mouse.move(block.x + block.width / 2, block.y + 30, {steps: 3});
     await settle(tab, 200);
-    check('5: after the grip is used the hint is gone', await tab.evaluate(() => document.querySelector('#editor .sf-editor-gutter-hint')?.hidden !== false), null);
+    check('5: after the grip is used the hint is gone', await tab.evaluate(() => !document.querySelector('#editor .sf-editor-keys[data-tip]')), null);
     // Typing hides the floating bar.
     const text = await box(tab, '#editor [data-sf-composition-id="p2"]');
     await tab.mouse.click(text.x + text.width - 4, text.y + text.height / 2);
@@ -568,12 +568,13 @@ try {
             return {top: r.top, bottom: r.bottom, left: r.left, right: r.right};
           };
           const meets = (a, b) => Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-          const hint = rect('#editor .sf-editor-gutter-hint');
+          const hint = rect('#editor .sf-editor-keys[data-tip]');
           const bar = rect('#editor .sf-editor-toolbar');
           const gutter = rect('#editor .sf-editor-gutter');
-          return {hint, bar, gutter, barHit: meets(hint, bar), gutterHit: meets(hint, gutter)};
+          const page = rect('#editor .sf-editor-canvas');
+          return {hint, bar, gutter, barHit: meets(hint, bar), gutterHit: meets(hint, gutter), pageHit: meets(hint, page)};
         });
-        check(`8 ${label}: the first-use hint and the floating bar are both shown and do not overlap; the hint stays off the gutter`, Boolean(overlap.hint && overlap.bar) && !overlap.barHit && !overlap.gutterHit, overlap);
+        check(`8 ${label}: the first-use hint (status line) and the floating bar are both shown and the hint stands off the canvas, the bar and the gutter`, Boolean(overlap.hint && overlap.bar) && !overlap.barHit && !overlap.gutterHit && !overlap.pageHit, overlap);
       }
       check(`8 ${label}: no page error`, tab.errors.length === 0, tab.errors);
       await tab.close();

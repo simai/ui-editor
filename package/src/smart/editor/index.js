@@ -26,6 +26,8 @@ import {roving} from "../../core/js/roving.js";
 import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
+import {breakpointQuery} from "../../core/js/breakpoints.js";
+import {closeLayer, openLayer} from "../../core/js/layer-stack.js";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
 import {DocumentSession, isDocumentPort} from "./js/document-port.mjs";
 import manifest from "./component.json";
@@ -162,7 +164,7 @@ class SfEditor extends EditorElement {
         this.documentSession = null;
         this.documentLanguage = "";
         this.uploading = "";
-        // The panel that slides in below 75rem (owner decision 2026-12-04, phone variant 3):
+        // The panel that slides in below 72rem (owner decision 2026-12-04, phone variant 3):
         // "" closed, "left" (Blocks, or on a phone the short «add below» list or the structure), "right" (Parameters), "move" (Move to…).
         this.panel = "";
         this.panelMode = "";
@@ -184,7 +186,7 @@ class SfEditor extends EditorElement {
     /**
      * The editor's layout by the window (owner decision 2026-12-04, variant 3
      * of control/studies/2026-12-04-editor-on-tablet-and-phone): «wide» from
-     * 75rem keeps the three columns; «tablet» from 48rem draws the page the
+     * 72rem keeps the three columns; «tablet» from 44rem draws the page the
      * whole width and slides Blocks and Parameters in as sf-drawer (C157);
      * «phone» below it edits the content only (text, pictures, order,
      * hiding, simple blocks), and columns, the template and the block
@@ -192,7 +194,9 @@ class SfEditor extends EditorElement {
      */
     get layout() {
         const media = globalThis.matchMedia;
-        if (!this.layoutQueries && typeof media === "function") this.layoutQueries = {wide: media("(min-width: 75rem)"), tablet: media("(min-width: 48rem)")};
+        // The Framework's ladder (core/js/breakpoints.js): wide from xl (72rem,
+        // owner 2026-12-10, was 75rem), tablet from md (44rem, was 48rem).
+        if (!this.layoutQueries && typeof media === "function") this.layoutQueries = {wide: media(breakpointQuery("xl")), tablet: media(breakpointQuery("md"))};
         const queries = this.layoutQueries;
         if (!queries) return "wide";
         if (queries.wide.matches) return "wide";
@@ -328,6 +332,8 @@ class SfEditor extends EditorElement {
         this.toolbarObserver?.disconnect();
         this.toolbarObserver = null;
         this.watchedToolbar = null;
+        for (const key of Object.values(this.layerKeys ?? {})) if (key) closeLayer(key, {restoreFocus: false});
+        this.layerKeys = null;
         super.onDisconnected?.();
     }
 
@@ -345,6 +351,32 @@ class SfEditor extends EditorElement {
         this.wireSearch();
         this.watchToolbar();
         this.watchKeys();
+        this.syncLayers();
+    }
+
+    /**
+     * The editor's own surfaces above the page -- the catalogue at a place,
+     * help, the drop hint and the lock note -- stand in the Framework's one
+     * layer stack (core/js/layer-stack.js, standard smart-component §19) as
+     * surfaces while they are open (1.9.0, optimizer audit item 4): their
+     * height comes from the stack, in opening order with every other
+     * window, menu or drawer of the page, not from numbers of their own.
+     * Escape and presses outside stay the editor's: the stack only orders.
+     */
+    syncLayers() {
+        for (const selector of [".sf-editor-pop", ".sf-editor-help-pop", ".sf-editor-lock-note"]) {
+            const surface = this.querySelector(selector);
+            const key = this.layerKeys?.[selector];
+            if (surface && key?.surface === surface) continue;
+            if (key) closeLayer(key, {restoreFocus: false});
+            this.layerKeys = {...this.layerKeys, [selector]: null};
+            if (!surface) continue;
+            const owner = {surface};
+            this.layerKeys[selector] = owner;
+            openLayer(owner, {kind: "surface", root: () => surface, place: ({zIndex}) => {
+                surface.style.zIndex = String(zIndex);
+            }});
+        }
     }
 
     /**
@@ -1117,12 +1149,24 @@ class SfEditor extends EditorElement {
             else {
                 const rect = gutterTarget.getBoundingClientRect();
                 gutter.hidden = false;
-                const side = this.isRtl ? box.right - rect.right : rect.left - box.left;
-                // The gap is the gutter's end margin (a space token); never left of the canvas.
+                // The gap is the gutter's end margin (a space token). Beside the
+                // block's start as before; where the canvas has no room there
+                // (a narrow window, a phone) above or below the block, in the
+                // gap between blocks -- never over the page's text (1.9.0).
                 const gap = Number.parseFloat(getComputedStyle(gutter).marginInlineEnd) || 0;
-                Object.assign(gutter.style, {
-                    insetBlockStart: `${rect.top - box.top + canvas.scrollTop}px`,
-                    insetInlineStart: `${Math.max(0, side + canvas.scrollLeft - gutter.offsetWidth - gap)}px`,
+                const width = gutter.offsetWidth;
+                const height = gutter.offsetHeight;
+                const startX = this.isRtl ? rect.right : rect.left - width;
+                const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap;
+                const spot = this.freeSpot([
+                    {left: atStart, top: rect.top},
+                    {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
+                    {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
+                ], {width, height}, box, []);
+                gutter.hidden = !spot;
+                if (spot) Object.assign(gutter.style, {
+                    insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+                    insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
                 });
             }
         }
@@ -1142,21 +1186,99 @@ class SfEditor extends EditorElement {
             bar.style.visibility = "hidden";
             return;
         }
+        // S2 option A (owner 2026-12-10): the bar stays above the block, at
+        // its end, as before; where that would cover text it moves to the
+        // first free side -- below, then above or below at the start, then
+        // beside the page in the canvas's margin. The gap is a space token.
         const rect = chosen.getBoundingClientRect();
         const height = bar.offsetHeight;
         const width = bar.offsetWidth;
-        const gap = 8;
-        const top = rect.top - box.top + canvas.scrollTop;
-        const room = rect.top - box.top;
-        const above = room >= height + gap;
-        const end = this.isRtl ? box.right - rect.left : rect.right - box.left;
-        const start = Math.max(4, Math.min(end + canvas.scrollLeft - width, canvas.clientWidth + canvas.scrollLeft - width - 4));
+        const gap = this.space("--sf-space-1\\/2");
+        const frame = this.querySelector(".sf-editor-frame")?.getBoundingClientRect() ?? box;
+        const end = this.isRtl ? rect.left : rect.right - width;
+        const start = this.isRtl ? rect.right - width : rect.left;
+        const visibleTop = Math.max(rect.top, box.top + gap);
+        const gutter = this.querySelector(".sf-editor-gutter");
+        const avoid = gutter && !gutter.hidden ? [gutter.getBoundingClientRect()] : [];
+        const candidates = [
+            {left: end, top: rect.top - height - gap, side: "above"},
+            {left: end, top: rect.bottom + gap, side: "below"},
+            {left: start, top: rect.top - height - gap, side: "above"},
+            {left: start, top: rect.bottom + gap, side: "below"},
+            {left: this.isRtl ? frame.left - width - gap : frame.right + gap, top: visibleTop, side: "beside"},
+            {left: this.isRtl ? frame.right + gap : frame.left - width - gap, top: visibleTop, side: "beside"},
+        ];
+        // A block taller than the canvas: the bar at the top of what shows of it, at its end.
+        if (rect.top < box.top) candidates.splice(2, 0, {left: end, top: box.top + gap, side: "inside"});
+        const spot = this.freeSpot(candidates, {width, height}, box, avoid) ?? this.leastCovered(candidates, {width, height}, box, avoid);
         Object.assign(bar.style, {
             visibility: "visible",
-            insetBlockStart: `${above ? top - height - gap : top + Math.min(rect.height, canvas.clientHeight) + gap}px`,
-            insetInlineStart: `${start}px`,
+            insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
         });
-        bar.dataset.side = above ? "above" : "below";
+        bar.dataset.side = spot.side;
+    }
+
+    /** A length of a Framework token, in pixels, read once per name. */
+    space(name) {
+        this.spaces ??= new Map();
+        if (!this.spaces.has(name)) {
+            const probe = this.ownerDocument.createElement("div");
+            probe.style.cssText = `position:absolute;visibility:hidden;inline-size:var(${name})`;
+            this.append(probe);
+            this.spaces.set(name, probe.getBoundingClientRect().width || 0);
+            probe.remove();
+        }
+        return this.spaces.get(name);
+    }
+
+    /**
+     * The boxes of the drawn page's text lines meeting a band of the window,
+     * in window coordinates: what a control over the page must not cover.
+     */
+    textRects(band) {
+        const page = this.pageElement;
+        if (!page) return [];
+        const out = [];
+        const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const walker = this.ownerDocument.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+        const range = this.ownerDocument.createRange();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent.trim() || !node.parentElement || node.parentElement.closest(".sf-editor-lock-mark")) continue;
+            if (!meets(node.parentElement.getBoundingClientRect(), band)) continue;
+            range.selectNodeContents(node);
+            for (const rect of range.getClientRects()) if (rect.width > 0 && meets(rect, band)) out.push(rect);
+        }
+        return out;
+    }
+
+    /** The first candidate box inside the canvas that covers no text and none of the boxes to avoid, or null. */
+    freeSpot(candidates, size, box, avoid) {
+        for (const candidate of candidates) {
+            const rect = this.spotRect(candidate, size);
+            if (rect.left < box.left || rect.right > box.right || rect.top < box.top || rect.bottom > box.bottom) continue;
+            if (avoid.some((other) => rect.left < other.right && other.left < rect.right && rect.top < other.bottom && other.top < rect.bottom)) continue;
+            if (this.textRects(rect).length) continue;
+            return candidate;
+        }
+        return null;
+    }
+
+    /** No free side: the candidate inside the canvas that covers the least text (the first one when none fits). */
+    leastCovered(candidates, size, box, avoid) {
+        let best = null;
+        for (const candidate of candidates) {
+            const rect = this.spotRect(candidate, size);
+            if (rect.left < box.left || rect.right > box.right) continue;
+            const covered = this.textRects(rect).reduce((sum, text) => sum + (Math.min(text.right, rect.right) - Math.max(text.left, rect.left)) * (Math.min(text.bottom, rect.bottom) - Math.max(text.top, rect.top)), 0)
+                + (avoid.some((other) => rect.left < other.right && other.left < rect.right && rect.top < other.bottom && other.top < rect.bottom) ? 1e6 : 0);
+            if (!best || covered < best.covered) best = {candidate, covered};
+        }
+        return best?.candidate ?? candidates[0];
+    }
+
+    spotRect({left, top}, {width, height}) {
+        return {left, top, right: left + width, bottom: top + height};
     }
 
     /** The floating bar's parts draw their buttons after it: it is placed again when its size changes. */
@@ -1175,33 +1297,16 @@ class SfEditor extends EditorElement {
         this.toolbarObserver.observe(bar);
     }
 
-    /** The first-use hint beside the gutter: until the person first uses the grip or +. */
-    placeHint(gutter, target, canvas, box) {
-        const hint = this.querySelector(".sf-editor-gutter-hint");
-        if (!hint) return;
-        const show = !this.hintSeen && gutter && !gutter.hidden && target && !this.drag;
-        hint.hidden = !show;
-        if (!show) return;
-        // Above the gutter, as the prototype has it; never over the gutter or
-        // the chosen block's floating bar: above the bar, below the gutter or
-        // below the bar, the first place that is free.
-        const rect = gutter.getBoundingClientRect();
-        const bar = this.querySelector(".sf-editor-toolbar");
-        const barRect = bar && !bar.hidden && bar.style.visibility === "visible" ? bar.getBoundingClientRect() : null;
-        const height = hint.offsetHeight;
-        const width = hint.offsetWidth;
-        const gap = 4;
-        const tops = [rect.top - height - gap, ...(barRect ? [barRect.top - height - gap] : []), rect.bottom + gap, ...(barRect ? [barRect.bottom + gap] : [])];
-        const left = this.isRtl ? rect.right - width : rect.left;
-        const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        const free = (top) => top >= box.top
-            && !meets({top, bottom: top + height, left, right: left + width}, rect)
-            && !(barRect && meets({top, bottom: top + height, left, right: left + width}, barRect));
-        const top = tops.find(free) ?? tops[0];
-        Object.assign(hint.style, {
-            insetBlockStart: `${Math.max(0, top - box.top + canvas.scrollTop)}px`,
-            insetInlineStart: `${Math.max(0, (this.isRtl ? box.right - rect.right : rect.left - box.left) + canvas.scrollLeft)}px`,
-        });
+    /**
+     * The first-use hint, until the person first uses the grip or +: in the
+     * status line under the canvas, in place of the keys (S2 option A,
+     * owner 2026-12-10), never a box over the page that could cover its text.
+     */
+    placeHint(gutter, target) {
+        const show = Boolean(!this.hintSeen && gutter && !gutter.hidden && target && !this.drag);
+        if (show === Boolean(this.gutterTip)) return;
+        this.gutterTip = show;
+        this.refresh();
     }
 
     /** The grip or + was used: the first-use hint is not shown again. */
@@ -1209,8 +1314,10 @@ class SfEditor extends EditorElement {
         if (this.hintSeen) return;
         this.hintSeen = true;
         this.writePreferences();
-        const hint = this.querySelector(".sf-editor-gutter-hint");
-        if (hint) hint.hidden = true;
+        if (this.gutterTip) {
+            this.gutterTip = false;
+            this.refresh();
+        }
     }
 
     get isRtl() {
@@ -2302,7 +2409,7 @@ class SfEditor extends EditorElement {
         this.say(this.sfWord("moved-into", {vars: {place: place.name}}));
     }
 
-    // ------------------------------------------------------------ panels below 75rem (phone variant 3)
+    // ------------------------------------------------------------ panels below 72rem (phone variant 3)
 
     /** The drawer of a panel: left (Blocks; on a phone the add list or the structure), right (Parameters), move. */
     drawerOf(name) {
@@ -2408,7 +2515,7 @@ class SfEditor extends EditorElement {
     }
 
     /**
-     * «More» in the bar below 75rem (one row, phone variant 3): help, the
+     * «More» in the bar below 72rem (one row, phone variant 3): help, the
      * output and the theme, which stand in the bar as buttons of their own on
      * a wider one, and the template; on a phone also redo and the structure.
      */
@@ -2417,7 +2524,7 @@ class SfEditor extends EditorElement {
         if (!menu) return;
         const theme = this.main.theme;
         const themeName = theme?.label ?? theme?.name ?? "";
-        // Below 75rem (variant 3) the template is here; on a phone also redo and
+        // Below 72rem (variant 3) the template is here; on a phone also redo and
         // the structure, and the template and the block builder are seen, off,
         // and say they are a tablet's or a computer's.
         const phone = this.layout === "phone";
