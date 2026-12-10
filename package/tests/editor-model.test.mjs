@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, emptyDocument, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, emptyDocument, isolateInvalid, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
@@ -974,4 +974,49 @@ test("1.7.3: the empty page's untouched starter line is not saved once the page 
     const made = own.insert({type: "content.paragraph"}).id;
     const ownKept = withoutStarter(own.doc);
     assert.ok(ids(ownKept).includes(made) && !ids(ownKept).includes("p1"));
+});
+
+test("1.8.1: every block the catalogue inserts, left unfilled, is drawn on its own and never stops the page", async () => {
+    const draw = (model, doc) => Composition.render(doc, {registry: model.canvasRegistry, preview: true, options: {embedded: true, unknown: "placeholder"}});
+    const probe = new EditorModel({document: emptyDocument("page"), now: () => 0});
+    const types = [...new Set(catalogueAt(probe, null).items.map((item) => item.type))];
+    assert.ok(types.includes("content.math") && types.includes("content.code"));
+    const isolated = [];
+    for (const type of types) {
+        const model = new EditorModel({document: emptyDocument("page"), now: () => 0});
+        model.setText("p1", "content", [{type: "text", value: "Kept"}]);
+        model.select("p1");
+        const made = model.insert({type});
+        assert.equal(made.ok, true, `${type} is inserted`);
+        let doc = model.toJSON();
+        let result = await draw(model, doc);
+        for (let round = 0; !result.html && round < 5; round += 1) {
+            const aside = withoutValueProblems(doc, result.diagnostics) ?? doc;
+            const again = aside === doc ? null : await draw(model, aside);
+            if (again?.html) { result = again; break; }
+            const set = isolateInvalid(aside, (again ?? result).diagnostics);
+            assert.ok(set, `${type}: the check names a block, not the page (${JSON.stringify(result.diagnostics)})`);
+            isolated.push(type);
+            doc = set.document;
+            result = await draw(model, doc);
+        }
+        assert.ok(result.html, `${type}: the page is drawn`);
+        assert.ok(result.html.includes('data-sf-composition-id="p1"'), `${type}: the rest of the page is drawn`);
+        assert.ok(result.html.includes(`data-sf-composition-id="${made.id}"`), `${type}: the new block keeps its place to be chosen`);
+    }
+    // The Formula of the owner's test (data.source required) is one of those put aside.
+    assert.ok(isolated.includes("content.math"), JSON.stringify(isolated));
+});
+
+test("1.8.1: isolateInvalid reads every spelling of a path and refuses a page-level problem", () => {
+    const doc = emptyDocument("page");
+    doc.root.slots.default[0].slots.default[0].slots.default.push({id: "m1", type: "content.math", data: {}});
+    for (const path of ["$.root.slots.default[0].slots.default[0].slots.default[1].data.source", "/root/slots/default/0/slots/default/0/slots/default/1/data/source", "/values/ru/root/slots/default/0/slots/default/0/slots/default/1", "node:m1"]) {
+        const set = isolateInvalid(doc, [{code: "schema_required", path}]);
+        assert.deepEqual(set.ids, ["m1"], path);
+        assert.equal(JSON.stringify(set.document).includes('"content.math"'), false);
+        assert.equal(JSON.stringify(doc).includes('"content.math"'), true, "the Document itself is not changed");
+    }
+    assert.equal(isolateInvalid(doc, [{code: "document_id_invalid", path: "$.id"}]), null);
+    assert.equal(isolateInvalid(doc, [{code: "x", path: "$.root.props.x"}]), null);
 });

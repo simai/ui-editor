@@ -23,7 +23,7 @@ import {isComposed} from "../../core/js/composition/composed.mjs";
 import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "../../core/js/composition/inline-editor.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
-import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
+import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
@@ -310,6 +310,7 @@ class SfEditor extends EditorElement {
     onConnected() {
         super.onConnected?.();
         this.readPreferences();
+        this.readPanels();
         this.listen();
     }
 
@@ -398,6 +399,27 @@ class SfEditor extends EditorElement {
         if (valid && this.documentSession && this.model === this.main && event.scope !== "template") this.documentSession.edit(this.documentLanguage, JSON.parse(this.sent));
     }
 
+    /**
+     * The side panels a person closed on a wide screen (1.8.1, owner test
+     * 2026-12-10): kept for this browser under sf-editor/panels, whatever the
+     * page, so the working area stays as wide as they left it.
+     */
+    readPanels() {
+        const stored = globalThis.SF?.Preferences?.read?.("sf-editor/panels");
+        this.closedPanels = {left: stored?.left === true, right: stored?.right === true};
+    }
+
+    /** Opens or closes a side panel (left, right, or both when side is omitted: closes both if either is open). */
+    togglePanels(side) {
+        const closed = this.closedPanels ?? {left: false, right: false};
+        const next = side ? {...closed, [side]: !closed[side]} : (closed.left && closed.right ? {left: false, right: false} : {left: true, right: true});
+        this.closedPanels = next;
+        globalThis.SF?.Preferences?.write?.("sf-editor/panels", next);
+        this.refresh();
+        this.afterDraw(() => this.placeOverlays?.());
+        this.say(this.sfWord(next.left && next.right ? "panels-closed" : !next.left && !next.right ? "panels-open" : side && next[side] ? "panel-closed" : "panel-open"));
+    }
+
     readPreferences() {
         const key = this.preferencesKey ? `sf-editor/${this.preferencesKey}` : "";
         const stored = key ? globalThis.SF?.Preferences?.read?.(key) : null;
@@ -478,6 +500,24 @@ class SfEditor extends EditorElement {
             if (lenient) {
                 const again = await draw(lenient);
                 if (again.html) result = again;
+            }
+            // Still refused: each block the check points into is put aside as an
+            // unfinished plate, the rest of the page drawn and editable (1.8.1).
+            // A few rounds, since a block put aside can let the check reach the next.
+            this.unfinished = [];
+            let current = lenient ?? document;
+            for (let round = 0; !result.html && round < 5; round += 1) {
+                const isolated = isolateInvalid(current, result.diagnostics);
+                if (!isolated) break;
+                this.unfinished.push(...isolated.ids);
+                current = isolated.document;
+                const again = await draw(current);
+                if (again.html) {
+                    // The page is drawn; the diagnostics that put blocks aside are kept for the save line.
+                    result = {...again, diagnostics: [...(again.diagnostics ?? [])]};
+                    break;
+                }
+                result = again;
             }
         } catch (error) {
             result = {html: "", diagnostics: [{code: "render_failed", message: String(error?.message ?? error)}]};
@@ -564,6 +604,21 @@ class SfEditor extends EditorElement {
                 icon.setAttribute("size", "1/3");
                 const words = this.ownerDocument.createElement("span");
                 words.textContent = this.sfWord("lock-mark-foreign");
+                mark.append(icon, words);
+                element.append(mark);
+            }
+            // A block put aside because it fails the check: the plate says it is not filled yet.
+            if (this.unfinished?.includes(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+                element.dataset.sfEditorUnfinished = "";
+                element.title = this.sfWord("unfinished-note");
+                const mark = this.ownerDocument.createElement("span");
+                mark.className = "sf-editor-lock-mark";
+                mark.setAttribute("aria-hidden", "true");
+                const icon = this.ownerDocument.createElement("sf-icon");
+                icon.setAttribute("icon", "edit");
+                icon.setAttribute("size", "1/3");
+                const words = this.ownerDocument.createElement("span");
+                words.textContent = this.sfWord("mark-unfinished");
                 mark.append(icon, words);
                 element.append(mark);
             }
@@ -1424,6 +1479,13 @@ class SfEditor extends EditorElement {
             event.preventDefault();
             event.stopPropagation();
             this.history(event.shiftKey ? "redo" : "undo");
+            return;
+        }
+        // ⌘\ or Ctrl+\: both side panels closed or opened (a wide screen; elsewhere they are drawers).
+        if (mod && (key === "\\" || event.code === "Backslash") && this.layout === "wide") {
+            event.preventDefault();
+            event.stopPropagation();
+            this.togglePanels();
             return;
         }
         if (mod && key.toLowerCase() === "y" && !inPanel) {

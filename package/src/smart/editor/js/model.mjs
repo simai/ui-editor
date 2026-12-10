@@ -94,6 +94,49 @@ export function withoutValueProblems(document, diagnostics) {
     }
     return changed ? copy : null;
 }
+/**
+ * The canvas copy of a Document the render refused, with each block a
+ * diagnostic points into put aside (1.8.1, owner test 2026-12-10: a Formula
+ * inserted without its source made the whole page read-only). The block
+ * keeps its id and place and becomes a block of a type no registry holds,
+ * which the render draws as the Framework's plate (options.unknown
+ * "placeholder"); the rest of the page is drawn and stays editable. The
+ * stored Document is not changed: the block is still there to fill, and
+ * the page is not saved while it fails. Paths are the check's spellings:
+ * $.root.slots.<slot>[<i>]..., a JSON Pointer /root/slots/<slot>/<i>/...,
+ * alone or under /values/<language>, or node:<id>. Answers {document, ids},
+ * or null when a diagnostic names no block below the page (then the page
+ * itself is refused, as before).
+ */
+export const UNFINISHED_TYPE = "sf-editor.unfinished";
+export function isolateInvalid(document, diagnostics) {
+    if (!document?.root || !diagnostics?.length) return null;
+    const copy = JSON.parse(JSON.stringify(document));
+    const ids = new Set();
+    for (const diagnostic of diagnostics) {
+        const path = String(diagnostic?.path ?? "");
+        let node = null;
+        const own = /^node:([^.\s/]+)/u.exec(path);
+        if (own) node = locate(copy.root, own[1])?.node ?? null;
+        else {
+            const steps = [...path.matchAll(/\.slots\.([\w-]+)\[(\d+)\]|\/slots\/([\w-]+)\/(\d+)/gu)];
+            let at = copy.root;
+            for (const step of steps) {
+                const next = at?.slots?.[step[1] ?? step[3]]?.[Number(step[2] ?? step[4])];
+                if (!next) break;
+                at = next;
+                node = next;
+            }
+        }
+        if (!node || node === copy.root) return null;
+        ids.add(node.id);
+    }
+    for (const id of ids) {
+        const at = locate(copy.root, id);
+        if (at?.parent) at.parent.slots[at.slot][at.index] = {id, type: UNFINISHED_TYPE};
+    }
+    return ids.size ? {document: copy, ids: [...ids]} : null;
+}
 const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnostic) ? "@value" : ""}`;
 
 const text = (value) => (value ? [{type: "text", value}] : []);

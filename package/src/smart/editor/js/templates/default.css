@@ -177,6 +177,19 @@
     min-block-size: 0;
   }
 
+  /* A side panel the person closed (1.8.1): its column goes, the page widens. */
+  .sf-editor--wide.sf-editor--left-closed .sf-editor-body {
+    grid-template-columns: minmax(0, 1fr) var(--sf-editor-right);
+  }
+
+  .sf-editor--wide.sf-editor--right-closed .sf-editor-body {
+    grid-template-columns: var(--sf-editor-left) minmax(0, 1fr);
+  }
+
+  .sf-editor--wide.sf-editor--left-closed.sf-editor--right-closed .sf-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* Below 75rem the page takes the whole width (owner decision 2026-12-04,
      phone variant 3): Blocks and Parameters slide in as sf-drawer (C157). */
   .sf-editor--tablet .sf-editor-body,
