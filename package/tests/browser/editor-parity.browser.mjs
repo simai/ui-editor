@@ -391,6 +391,24 @@ try {
     await tab.mouse.click(text.x + text.width - 4, text.y + text.height / 2);
     await settle(tab, 200);
     check('5: while typing the floating bar is hidden', await tab.evaluate(() => getComputedStyle(document.querySelector('#editor .sf-editor-toolbar')).visibility !== 'visible' || document.querySelector('#editor .sf-editor-toolbar').hidden), null);
+    // 1.9.0: the gutter of a deleted block comes back at once, at the block
+    // under the pointer or the chosen one, without crossing into another block.
+    await tab.keyboard.press('Escape');
+    await settle(tab, 200);
+    const h2 = await box(tab, '#editor [data-sf-composition-id="h2"]');
+    await tab.mouse.move(h2.x + h2.width / 2, h2.y + 6, {steps: 3});
+    await settle(tab, 200);
+    await choose(tab, 'h2');
+    await settle(tab, 200);
+    await tab.focus('#editor .sf-editor-canvas');
+    await tab.keyboard.press('Delete');
+    await settle(tab, 300);
+    const after = await tab.evaluate(() => {
+      const editor = document.getElementById('editor');
+      const gutter = editor.querySelector('.sf-editor-gutter');
+      return {gone: !editor.querySelector('[data-sf-composition-id="h2"]'), shown: Boolean(gutter && !gutter.hidden), at: editor.gutterId, live: Boolean(editor.gutterId && editor.querySelector(`[data-sf-composition-id="${editor.gutterId}"]`))};
+    });
+    check('5: after its block is deleted the gutter stands at a live block', after.gone && after.shown && after.live, after);
     await tab.close();
   });
 

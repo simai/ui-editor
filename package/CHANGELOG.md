@@ -3,6 +3,43 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.9.0
+
+Study S2, option A (owner 2026-12-10: the current behaviour, put in order)
+and E7 of the block standard plan.
+
+- The chosen block's floating bar stays above the block, at its end, but
+  never covers the page's text: where it would, it moves to the first free
+  side (below, above or below at the start, beside the page), and where
+  none is free (a short line between close neighbours) it stands in the
+  canvas's margin as a column of its buttons, without the crumbs. It is
+  checked again once its buttons are drawn and the page has settled. It
+  keeps off the place the gutter glides to and steps aside while the
+  catalogue is open.
+- The gutter (+ and grip) stays beside the block's start; with no room
+  there it goes above or below the block, never over text. After its
+  block is deleted it comes back at the block under the pointer or the
+  chosen one (it stayed hidden until the pointer crossed into another
+  block).
+- The first-use hint stands in the status line under the canvas, in place
+  of the keys, never as a box over the page.
+- Layers from the Framework: the editor's own z-index numbers become the
+  layer roles (`--sf-layer--sticky`, `--sf-layer--popover`), and the
+  catalogue, help and the lock note stand in the Framework's one layer
+  stack (`core/js/layer-stack.js`) while open.
+- Lengths from the systems (E7): the three-column layout starts at the
+  Framework's `xl` step, 72rem (owner's yes to F6, was 75rem), and the
+  tablet layout at `md`, 44rem (was 48rem), read from
+  `core/js/breakpoints.js` in script; the preview frames, flex bases,
+  outlines and the hidden-text box use the size scale, the focus tokens and
+  `--sf-px`.
+
+Measured on the stand (`scenarios-190`, real pointer moves, clicks and
+keys, 3 reloads each at 1440 light, 1440 dark and 390): over the 32 blocks
+of the long page the gutter, the bar and the hint cover text 0 times; on 4
+adds, 4 deletes and 4 drags per reload the bar, the gutter, the catalogue
+and the hint meet 0 times.
+
 ## Unreleased — 1.8.2
 
 The catalogue filter, agreed by the owner (option A: the name
