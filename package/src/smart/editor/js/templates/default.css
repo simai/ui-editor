@@ -270,8 +270,43 @@
     background: var(--sf-surface-page);
   }
 
+  /* The left panel (owner B9, 1.9.0 round 2): its tabs and the search stay
+     put; only the list under them scrolls, with the Framework's one bar in
+     its thin, flush and square modes (Docara's side menu). */
   .sf-editor-left {
+    overflow: hidden;
     border-inline-end: var(--sf-border--width) solid var(--sf-outline-variant);
+  }
+
+  .sf-editor-left > sf-tabs,
+  .sf-editor-left > sf-tabs > .sf-tabs,
+  .sf-editor-left > .sf-editor-left-title {
+    flex: none;
+  }
+
+  .sf-editor-left > .sf-editor-left-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding-block-end: 0;
+  }
+
+  .sf-editor-left-body > .sf-editor-search {
+    flex: none;
+  }
+
+  .sf-editor-left-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--sf-space-1\/2);
+    min-block-size: 0;
+    padding-block-end: var(--sf-space-1\/2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .sf-editor-sheet .sf-editor-left-list {
+    overflow: visible;
   }
 
   /* sf-tabs' host is display: contents: the inset goes on its own box, the
@@ -385,6 +420,14 @@
     color: var(--sf-primary);
   }
 
+  /* The structure in the compact rung (owner B8): rows of the 1/2 size,
+     no inset of the tree's own around them. */
+  .sf-editor-tree {
+    --sf-tree-padding-inline: 0;
+    --sf-tree--padding-top: var(--sf-space-1\/4);
+    --sf-tree--padding-bottom: var(--sf-space-1\/4);
+  }
+
   /* The library: rows of 36 (an icon, the name, a count or a star), the
      sections that open in place, a type's variants as cards. */
   .sf-editor-items,
@@ -457,6 +500,32 @@
 
   .sf-editor-section-name > button {
     flex: 1 1 auto;
+  }
+
+  /* A row is one item (owner B14, 1.9.0 round 2): the whole row takes the
+     hover and the focus ring, its icon, name, note and star inside it; the
+     name's own button draws no plate or ring of its own. */
+  .sf-editor-item .sf-editor-item-name > button,
+  .sf-editor-section-row .sf-editor-section-name > button {
+    background-color: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+
+  .sf-editor-item:has(.sf-editor-item-name > button:focus-visible),
+  .sf-editor-section-row:has(.sf-editor-section-name > button:focus-visible) {
+    background: var(--sf-surface-state-hover);
+    outline: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
+    outline-offset: calc(var(--sf-focus--offset) * -1);
+  }
+
+  .sf-editor-item:hover .sf-editor-star > button,
+  .sf-editor-item .sf-editor-star > button:hover {
+    background-color: transparent;
+  }
+
+  .sf-editor-item .sf-editor-star > button:hover {
+    color: var(--sf-primary);
   }
 
   .sf-editor-item-name > button *,
@@ -1000,6 +1069,11 @@
     padding-inline-end: var(--sf-space-1\/3);
     color: var(--sf-on-surface);
     font-weight: var(--sf-font-weight-medium);
+  }
+
+  /* Two blocks touching in a text flow: parted in the editor (owner B13). */
+  .sf-editor-page [data-sf-editor-flush] {
+    margin-block-start: var(--sf-space-1\/2);
   }
 
   .sf-editor-dragging,

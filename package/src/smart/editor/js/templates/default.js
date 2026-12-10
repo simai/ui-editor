@@ -351,7 +351,7 @@ function left(component, view, w) {
         return html`
             <aside class="sf-editor-left" aria-label=${w("left-label")}>
                 <h2 class="sf-editor-heading sf-editor-left-title">${w("left-structure")}</h2>
-                <div class="sf-editor-left-body">${structure(component, view, w)}</div>
+                <div class="sf-editor-left-body"><div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">${structure(component, view, w)}</div></div>
             </aside>
         `;
     }
@@ -366,7 +366,7 @@ function left(component, view, w) {
                          component.refresh();
                      }}></sf-tabs>
             <div class="sf-editor-left-body">
-                ${component.leftTab === "structure" ? structure(component, view, w) : library(component, view, w)}
+                ${component.leftTab === "structure" ? html`<div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">${structure(component, view, w)}</div>` : library(component, view, w)}
             </div>
         </aside>
     `;
@@ -392,6 +392,7 @@ function library(component, view, w) {
                       component.libraryQuery = String(event.currentTarget.value ?? "");
                       component.refresh();
                   }}></sf-input>
+        <div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">
         ${searching ? html`
             <div class="sf-editor-found" role="region" aria-label=${w("search-results")}>
                 ${lib.found.length ? lib.found.map((section) => html`
@@ -431,6 +432,7 @@ function library(component, view, w) {
             </section>
         `}
         <p class="sf-editor-hint sf-editor-library-hint">${w("item-drag-hint")}</p>
+        </div>
     `;
 }
 
@@ -531,7 +533,7 @@ function structure(component, view, w) {
     if (!view.tree.length) return html`<p class="sf-editor-quiet">${w("structure-empty")}</p>`;
     // The Framework tree (C102): one Tab stop, the arrows, Space chooses.
     // A press chooses the block; a branch keeps whether it was closed.
-    return html`<sf-tree class="sf-editor-tree" selection="one" aria-label=${w("left-structure")}
+    return html`<sf-tree class="sf-editor-tree" size="1/2" selection="one" aria-label=${w("left-structure")}
                          .items=${component.treeItems(view)} .selected=${view.model.selected ?? ""}
                          @sf-tree-select=${(event) => component.onTreeSelect(event)}
                          @sf-tree-toggle=${(event) => component.onTreeToggle(event)}></sf-tree>

@@ -613,6 +613,7 @@ class SfEditor extends EditorElement {
     /** What only editing needs on the drawn page: locks, faded hidden blocks, empty places, placeholders. */
     decorate(hidden) {
         const page = this.pageElement;
+        this.spaceFlush(page);
         for (const element of page.querySelectorAll(`[${ID}]`)) {
             const id = element.getAttribute(ID);
             const at = this.model.place(id);
@@ -1298,11 +1299,21 @@ class SfEditor extends EditorElement {
         // grip stand level with what they act on (owner B1, 1.9.0 round 2).
         const line = this.firstLine(target);
         const level = line && line.top < rect.top + height ? Math.max(rect.top, line.top + line.height / 2 - height / 2) : rect.top;
+        // Never into a block standing beside this one (the next column): its
+        // gutter there would cover the column before it, and a pointer on its
+        // way to the second column would take the first's (owner B3).
+        const beside = [];
+        for (const other of this.pageElement?.querySelectorAll(`[${ID}]`) ?? []) {
+            if (other === target || other.contains(target) || target.contains(other)) continue;
+            const r = other.getBoundingClientRect();
+            if (!r.width || r.bottom <= rect.top || r.top >= rect.bottom) continue;
+            if (r.right <= rect.left + 0.5 || r.left >= rect.right - 0.5) beside.push(r);
+        }
         return this.freeSpot([
             {left: atStart, top: level},
             {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
             {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
-        ], {width, height}, box, []);
+        ], {width, height}, box, beside);
     }
 
     /** The box of a block's first line of text, or null when it shows none. */
@@ -1349,6 +1360,28 @@ class SfEditor extends EditorElement {
             }
         }
         return best;
+    }
+
+    /**
+     * Two blocks one under the other in a text flow with no space between (a
+     * button and its copy in a note): the editor parts them by a space token,
+     * so a copy never reads as laid over the block it came from and each one's
+     * frame stays its own (owner B13, 1.9.0 round 2). The page's own flow
+     * spacing for such blocks is the Framework's.
+     */
+    spaceFlush(page) {
+        for (const element of page.querySelectorAll("[data-sf-editor-flush]")) delete element.dataset.sfEditorFlush;
+        for (const element of page.querySelectorAll(`[${ID}]`)) {
+            const before = element.previousElementSibling;
+            if (!before?.hasAttribute(ID) || element.parentElement === page) continue;
+            const flow = getComputedStyle(element.parentElement).display;
+            if (flow !== "block" && flow !== "flow-root") continue;
+            const a = getComputedStyle(before);
+            const b = getComputedStyle(element);
+            if (![a.display, b.display].every((d) => d === "block" || d === "flex" || d === "grid" || d === "flow-root") || a.position === "absolute" || b.position === "absolute") continue;
+            if (Number.parseFloat(a.marginBlockEnd) || Number.parseFloat(b.marginBlockStart)) continue;
+            element.dataset.sfEditorFlush = "";
+        }
     }
 
     /** A length of a Framework token, in pixels, read once per name. */
