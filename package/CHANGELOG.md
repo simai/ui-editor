@@ -3,6 +3,24 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.7.3
+
+`sf-editor` 1.7.3, a repair on 1.7.2 for Larena 1.7.69. No new behaviour,
+hence a patch version; the version numbers are raised by the release.
+
+- The empty page's untouched starter line is not saved once the page holds
+  anything else. An author who opened an empty page and added a heading, a
+  paragraph and a picture above its line published the empty paragraph
+  (and its section) under them. "Untouched" is the starter exactly as the
+  empty page made it: paragraph `p1` with no inline content, in area `a1`
+  with no parameters, in section `s1` whose only parameter is width
+  `normal`; a line typed in and cleared again is empty and goes too. The
+  area and the section go with it when nothing else is left in them and
+  the author changed none of their parameters. An empty paragraph the
+  author made stays. What leaves it out: the `change` event's Document,
+  the document port's draft and the JSON output; the canvas keeps the line
+  to type in.
+
 ## 1.7.2 — 2026-12-10
 
 `sf-editor` 1.7.2, a repair on 1.7.1 (head 07670d4, accepted by the
