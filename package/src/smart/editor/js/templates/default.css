@@ -788,6 +788,11 @@
     cursor: default;
   }
 
+  /* A block put aside because it fails the check (1.8.1): its chip stands on it. */
+  .sf-editor-page [data-sf-editor-unfinished] {
+    position: relative;
+  }
+
   .sf-editor-page .sf-editor-lock-mark {
     position: absolute;
     z-index: 1;

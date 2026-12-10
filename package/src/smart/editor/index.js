@@ -611,6 +611,9 @@ class SfEditor extends EditorElement {
             if (this.unfinished?.includes(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
                 element.dataset.sfEditorUnfinished = "";
                 element.title = this.sfWord("unfinished-note");
+                // The plate names the block, not the stand-in type it is drawn as.
+                const real = locate(this.model.doc.root, id)?.node;
+                if (real) element.textContent = this.typeLabel(real.type);
                 const mark = this.ownerDocument.createElement("span");
                 mark.className = "sf-editor-lock-mark";
                 mark.setAttribute("aria-hidden", "true");
