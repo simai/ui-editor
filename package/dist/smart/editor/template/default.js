@@ -55,6 +55,7 @@ export function keyWords() {
         move: keysText("alt+up", "↑↓"),
         moveTyping: keysText("alt+shift+up", "↑↓"),
         remove: keysText("backspace"),
+        panels: keysText("mod+\\"),
     };
 }
 
@@ -73,7 +74,9 @@ export function renderEditorTemplate(component) {
         if (event.target !== event.currentTarget) event.stopPropagation();
     };
     const layout = view.layout;
-    const classes = ["sf-editor", `sf-editor--${layout}`, component.getRootClass?.() ?? "", component.builder ? "sf-editor--builder" : "", view.model.templateEditing ? "sf-editor--template" : "", view.readOnly ? "sf-editor--readonly" : ""].filter(Boolean).join(" ");
+    const classes = ["sf-editor", `sf-editor--${layout}`, component.getRootClass?.() ?? "", component.builder ? "sf-editor--builder" : "", view.model.templateEditing ? "sf-editor--template" : "", view.readOnly ? "sf-editor--readonly" : "",
+        layout === "wide" && component.closedPanels?.left ? "sf-editor--left-closed" : "",
+        layout === "wide" && component.closedPanels?.right ? "sf-editor--right-closed" : ""].filter(Boolean).join(" ");
     const wide = layout === "wide";
     return html`
         <div class=${classes} @input=${stop} @change=${stop}>
@@ -84,7 +87,7 @@ export function renderEditorTemplate(component) {
                 <div class="sf-editor-live" role="status" aria-live="polite"></div>
             </div>
             <div class="sf-editor-body">
-                ${wide ? left(component, view, w) : nothing}
+                ${wide && !component.closedPanels?.left ? left(component, view, w) : nothing}
                 <div class="sf-editor-stage">
                     ${view.save?.conflict ? conflictBar(component, view, w) : nothing}
                     ${view.refused ? refusedBar(view, w) : nothing}
@@ -112,7 +115,7 @@ export function renderEditorTemplate(component) {
                     ${pathBar(component, view, w)}
                     ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
                 </div>
-                ${wide ? right(component, view, w) : nothing}
+                ${wide && !component.closedPanels?.right ? right(component, view, w) : nothing}
             </div>
             ${wide ? nothing : panelDrawers(component, view, w)}
             ${moveDrawer(component, view, w)}
@@ -129,6 +132,16 @@ export function renderEditorTemplate(component) {
     `;
 }
 
+/** Opens or closes a side panel on a wide screen; ⌘\ or Ctrl+\ does both (1.8.1). */
+function panelToggle(component, side, w) {
+    const closed = component.closedPanels?.[side] === true;
+    const label = w(closed ? `panel-open-${side}` : `panel-close-${side}`);
+    return html`<sf-button-icon class="sf-editor-panel-toggle" data-side=${side} size="1/2" appearance="ghost" scheme="on-surface-variant"
+                    icon=${`${side}_panel_${closed ? "open" : "close"}`} aria-label=${label} title=${`${label} (${keysText("mod+\\")})`}
+                    aria-pressed=${closed ? "false" : "true"}
+                    @click=${() => component.togglePanels(side)}></sf-button-icon>`;
+}
+
 /** A host's own controls in a slot of the bar (the page list toggle, the language switch): one row, not two. */
 function slotted(component, name) {
     return component.hasSlotContent?.(name) ? html`<div class="sf-editor-slot" data-slot=${name}>${component.getSlotContent(name)}</div>` : nothing;
@@ -143,6 +156,7 @@ function bar(component, view, w) {
         <div class="sf-editor-bar" role="toolbar" aria-label=${w("bar-label")}>
             <div class="sf-editor-bar-start">
                 ${slotted(component, "start")}
+                ${view.layout === "wide" ? panelToggle(component, "left", w) : nothing}
                 ${view.layout === "tablet" && !view.readOnly ? html`<sf-button-icon class="sf-editor-panel-open" data-panel="left" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="add_box"
                                 aria-label=${w("left-blocks")} title=${w("left-blocks")} aria-haspopup="dialog"
                                 @click=${() => component.openPanel("left")}></sf-button-icon>` : nothing}
@@ -169,6 +183,7 @@ function bar(component, view, w) {
                                 aria-label=${w("right-label")} title=${w("right-label")} aria-haspopup="dialog"
                                 @click=${() => component.openPanel("right")}></sf-button-icon>` : nothing}
                 ${slotted(component, "actions")}
+                ${view.layout === "wide" ? panelToggle(component, "right", w) : nothing}
                 <sf-button-icon class="sf-editor-help-open" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="help"
                                 aria-label=${w("help-label")} title=${w("help-label")} aria-haspopup="dialog" aria-expanded=${component.helpOpen ? "true" : "false"}
                                 @click=${(event) => component.toggleHelp(event)}></sf-button-icon>
