@@ -1179,7 +1179,7 @@ class SfEditor extends EditorElement {
      * the prototype has it; below the block when there is no room above (the
      * first block of the page). Hidden while typing or dragging.
      */
-    placeToolbar(chosen, canvas, box) {
+    placeToolbar(chosen, canvas, box, retry = 0) {
         const bar = this.querySelector(".sf-editor-toolbar");
         if (!bar || !canvas || !box) return;
         if (!chosen || this.drag || this.model.typing || bar.hidden) {
@@ -1235,15 +1235,23 @@ class SfEditor extends EditorElement {
             insetInlineStart: `${(this.isRtl ? box.right - spot.left - size.width : spot.left - box.left) + canvas.scrollLeft}px`,
         });
         bar.dataset.side = spot.side;
-        // The bar's buttons draw after it: between two chosen blocks its width
-        // can dip and come back within one frame, which the size watcher never
-        // reports. Placed again in the next frame when the width it used is
-        // not the one it has.
+        // The bar's buttons draw after it, and the page can still settle under
+        // it (a block leaving typing, a plate's chip): its width can dip and
+        // come back within one frame, which the size watcher never reports, and
+        // text can move under it. Checked in the next frame and a moment later:
+        // placed again when its width changed or it now covers text, at most
+        // twice, so a place with no free side never loops.
         const used = bar.offsetWidth;
+        const check = () => {
+            if (!bar.isConnected || bar.style.visibility !== "visible" || retry >= 2) return;
+            if (bar.offsetWidth !== used || (spot.side !== "inside" && this.textRects(bar.getBoundingClientRect()).length)) {
+                this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect(), retry + 1);
+            }
+        };
         cancelAnimationFrame(this.toolbarFrame);
-        this.toolbarFrame = requestAnimationFrame(() => {
-            if (bar.isConnected && bar.offsetWidth !== used) this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect());
-        });
+        clearTimeout(this.toolbarTimer);
+        this.toolbarFrame = requestAnimationFrame(check);
+        this.toolbarTimer = setTimeout(check, 100);
     }
 
     /** A length of a Framework token, in pixels, read once per name. */
