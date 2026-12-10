@@ -2963,8 +2963,12 @@ class SfEditor extends EditorElement {
       const draw = doc => _core_js_composition_index_mjs__WEBPACK_IMPORTED_MODULE_2__["default"].render(doc, {
         registry: this.model.canvasRegistry,
         preview: true,
+        // A block of an unknown type, or a preserved foreign one, is drawn
+        // as the Framework's plate (render options.unknown, G-32) and the
+        // rest of the page with it.
         options: {
-          embedded: true
+          embedded: true,
+          unknown: "placeholder"
         },
         // A media reference (media:<id>) is drawn from the host's
         // address for it (Composition render option media, pair
@@ -3072,7 +3076,26 @@ class SfEditor extends EditorElement {
           mark.append(icon, words);
           element.append(mark);
         }
+      } // Another editor's block: a plate with a lock and the word for why;
+      // it is chosen, moved and deleted, never edited here.
+
+
+      if (!lock && this.model.isForeign(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+        element.dataset.sfEditorForeign = "";
+        element.title = this.sfWord("foreign-note");
+        const mark = this.ownerDocument.createElement("span");
+        mark.className = "sf-editor-lock-mark";
+        mark.setAttribute("aria-hidden", "true");
+        const icon = this.ownerDocument.createElement("sf-icon");
+        icon.setAttribute("icon", "lock");
+        icon.setAttribute("size", "1/3");
+        const words = this.ownerDocument.createElement("span");
+        words.textContent = this.sfWord("lock-mark-foreign");
+        mark.append(icon, words);
+        element.append(mark);
       }
+
+      if (this.offending?.includes(id)) element.classList.add("sf-editor-offending");
 
       if (hidden.has(id)) {
         element.classList.add("sf-editor-hidden-here");
@@ -3179,6 +3202,7 @@ class SfEditor extends EditorElement {
     this.documentSession?.close();
     const session = new _js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.DocumentSession(port);
     this.documentSession = session;
+    this.portView = null;
     session.subscribe(event => {
       if (this.documentSession === session) this.onDocumentSession(event);
     });
@@ -3294,11 +3318,284 @@ class SfEditor extends EditorElement {
       this.seen.readOnly = undefined;
       this.adopt();
       this.redraw();
-      if (type === "taken") this.say(this.sfWord("save-taken"));
+      if (type === "taken" && !this.restoring) this.say(this.sfWord("save-taken"));
       return;
     }
 
+    this.markRefusal(session); // An open history follows each saved draft.
+
+    if (session.state === "ready" && this.portView?.list && !this.portView.busy && session.revision !== this.portView.listedAt) {
+      this.portView = { ...this.portView,
+        listedAt: session.revision
+      };
+      this.openPortHistory();
+    }
+
     this.requestComponentUpdate?.("state");
+  }
+  /**
+   * A refused save shows the block the storage points at (owner
+   * 2026-12-10): it is outlined, chosen and brought into view, and the
+   * save line names it. The storage's own text (message) is never shown.
+   */
+
+
+  markRefusal(session) {
+    const before = (this.offending ?? []).join(" ");
+    this.offending = [];
+
+    if (session.state === "refused") {
+      const language = String(this.documentLanguage ?? "").toLowerCase();
+
+      for (const entry of session.refusal?.data?.diagnostics ?? []) {
+        if (entry?.language && String(entry.language).toLowerCase() !== language) continue;
+        const id = this.main.blockAtPortPath(entry?.path);
+        if (id && !this.offending.includes(id)) this.offending.push(id);
+      }
+    }
+
+    if (this.offending.join(" ") === before) return; // While text is being typed the outline changes in place: no redraw,
+    // no choice, so the caret and the typing stay (desk return R2).
+
+    if (this.session) {
+      for (const id of new Set([...before.split(" ").filter(Boolean), ...this.offending])) {
+        this.blockElement(id)?.classList.toggle("sf-editor-offending", this.offending.includes(id));
+      }
+
+      return;
+    }
+
+    this.redraw();
+    const first = this.offending[0];
+    if (!first || this.model !== this.main) return;
+    this.choose(first);
+    this.afterDraw(() => this.blockElement(first)?.scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest"
+    }));
+  }
+  /** A storage reason in plain words; a code of the host's own is one general word. */
+
+
+  reasonText(reason) {
+    const key = `reason-${reason}`;
+    const word = this.sfWord(key);
+    return word && word !== key ? word : this.sfWord("reason-other");
+  }
+  /**
+   * Publish and History (owner 2026-12-10): pressed in the page panel. A
+   * port that announces publish or history gets its own intents from the
+   * editor and the answer is shown in the panel; otherwise the host hears
+   * page-action as before (a host never gets both).
+   */
+
+
+  pageAction(name) {
+    const session = this.documentSession;
+    if (name === "publish" && session?.canPublish) return this.publishThroughPort();
+
+    if (name === "history" && session?.hasHistory) {
+      this.setPortState({
+        note: "",
+        tone: ""
+      });
+      return this.openPortHistory();
+    }
+
+    this.sfEmit("page-action", {
+      action: name
+    });
+    return null;
+  }
+  /** Where the panel's publish and history stand: {busy, note, tone, list}. */
+
+
+  get portState() {
+    return this.portView ?? {
+      busy: "",
+      note: "",
+      tone: "",
+      list: null
+    };
+  }
+
+  setPortState(next) {
+    this.portView = { ...this.portState,
+      ...next
+    };
+    this.requestComponentUpdate?.("state");
+  }
+  /** The answer of a port action in plain words, or "" when it was applied. */
+
+
+  portAnswerText(answer, deniedKey) {
+    if (answer?.answer === "applied") return "";
+    const reason = answer?.reason ?? "";
+    if (reason === "access-denied") return this.sfWord("port-failed", {
+      vars: {
+        reason: this.sfWord(deniedKey)
+      }
+    });
+    return this.sfWord("port-failed", {
+      vars: {
+        reason: this.reasonText(reason || "storage-unavailable")
+      }
+    });
+  }
+
+  async publishThroughPort() {
+    const session = this.documentSession;
+    if (!session || this.portState.busy) return null;
+    this.setPortState({
+      busy: "publish",
+      note: "",
+      tone: ""
+    }); // What is typed is saved first: only a stored revision is published.
+
+    if (session.pending && !session.flight) await session.save();
+
+    if (!session.settled) {
+      this.setPortState({
+        busy: "",
+        note: this.sfWord("port-unsaved"),
+        tone: "error"
+      });
+      return null;
+    }
+
+    const answer = await session.publish();
+    const failed = this.portAnswerText(answer, "reason-publish-denied");
+    this.setPortState({
+      busy: "",
+      note: failed || this.sfWord("port-published"),
+      tone: failed ? "error" : ""
+    });
+    this.say(failed || this.sfWord("port-published"), {
+      tone: failed ? "error" : ""
+    });
+    if (!failed && this.portState.list) await this.openPortHistory();
+    return answer;
+  }
+
+  async openPortHistory({
+    more = false
+  } = {}) {
+    const session = this.documentSession;
+    if (!session) return null;
+    const list = this.portState.list; // The word of the action before (published, restored) stays in sight.
+
+    this.setPortState({
+      busy: "history"
+    });
+    const before = more && list?.drafts?.length ? list.drafts[list.drafts.length - 1].revision : undefined;
+    const beforePublication = more && list?.publications?.length ? list.publications[list.publications.length - 1].id : undefined;
+    const answer = await session.history({
+      before,
+      beforePublication
+    });
+    const failed = this.portAnswerText(answer, "reason-access-denied");
+
+    if (failed) {
+      this.setPortState({
+        busy: "",
+        note: failed,
+        tone: "error"
+      });
+      return answer;
+    }
+
+    const data = answer.data ?? {};
+    const drafts = Array.isArray(data.drafts) ? data.drafts : [];
+    const publications = Array.isArray(data.publications) ? data.publications : [];
+    this.setPortState({
+      busy: "",
+      listedAt: session.revision,
+      list: {
+        drafts: more && list ? [...list.drafts, ...drafts] : drafts,
+        publications: more && list ? [...list.publications, ...publications] : publications,
+        more: {
+          drafts: Boolean(data.more?.drafts),
+          publications: Boolean(data.more?.publications)
+        }
+      }
+    });
+    return answer;
+  }
+
+  closePortHistory() {
+    this.setPortState({
+      list: null,
+      note: "",
+      tone: ""
+    });
+  }
+
+  async restoreThroughPort(revision) {
+    const session = this.documentSession;
+    if (!session || this.portState.busy) return null;
+    this.setPortState({
+      busy: `restore:${revision}`,
+      note: "",
+      tone: ""
+    });
+    if (session.pending && !session.flight) await session.save();
+    this.restoring = true;
+    const answer = await session.restore(revision);
+    this.restoring = false;
+    const failed = session.settled || answer.answer !== "refused" ? this.portAnswerText(answer, "reason-access-denied") : this.sfWord("port-unsaved");
+    const done = this.sfWord("port-restored", {
+      vars: {
+        at: this.portTime(this.portState.list?.drafts?.find(entry => entry.revision === revision)?.at)
+      }
+    });
+    this.setPortState({
+      busy: "",
+      note: failed || done,
+      tone: failed ? "error" : ""
+    });
+    this.say(failed || done, {
+      tone: failed ? "error" : ""
+    });
+    if (!failed) await this.openPortHistory();
+    return answer;
+  }
+
+  async rollbackThroughPort(publication) {
+    const session = this.documentSession;
+    if (!session || this.portState.busy) return null;
+    this.setPortState({
+      busy: `rollback:${publication}`,
+      note: "",
+      tone: ""
+    });
+    const answer = await session.rollback(publication);
+    const failed = this.portAnswerText(answer, "reason-publish-denied");
+    this.setPortState({
+      busy: "",
+      note: failed || this.sfWord("port-republished"),
+      tone: failed ? "error" : ""
+    });
+    this.say(failed || this.sfWord("port-republished"), {
+      tone: failed ? "error" : ""
+    });
+    if (!failed) await this.openPortHistory();
+    return answer;
+  }
+  /** A port time (ISO) in the page's language, short. */
+
+
+  portTime(at) {
+    const date = at ? new Date(at) : null;
+    if (!date || Number.isNaN(date.getTime())) return "";
+
+    try {
+      return new Intl.DateTimeFormat(this.documentLanguage || undefined, {
+        dateStyle: "medium",
+        timeStyle: "short"
+      }).format(date);
+    } catch {
+      return date.toISOString();
+    }
   }
   /** What the save line says, or null without a document port. */
 
@@ -3317,11 +3614,17 @@ class SfEditor extends EditorElement {
       unavailable: "save-unavailable",
       failed: "save-load-failed"
     }[session.state] ?? (reason === "session-expired" ? "save-expired" : "save-refused");
-    const reasonWord = reason ? this.sfWord(`reason-${reason}`) : "";
+    const reasonWord = reason ? this.reasonText(reason) : "";
+    const block = key === "save-refused" && this.offending?.length ? this.main.node(this.offending[0]) : null;
     return {
       state: session.state,
       reason,
-      text: this.sfWord(key, {
+      text: block ? this.sfWord("save-refused-block", {
+        vars: {
+          reason: reasonWord,
+          block: this.typeLabel(block.type)
+        }
+      }) : this.sfWord(key, {
         vars: {
           reason: reasonWord
         }
@@ -5865,6 +6168,14 @@ class SfEditor extends EditorElement {
       heading: this.getAttribute("heading") || "",
       caption: this.getAttribute("caption") || "",
       page: this.pageSettings && typeof this.pageSettings === "object" && !Array.isArray(this.pageSettings) ? this.pageSettings : null,
+      // Publish and History the storage answers (owner 2026-12-10).
+      port: this.documentSession?.element ? {
+        publish: this.documentSession.canPublish,
+        history: this.documentSession.hasHistory,
+        published: this.documentSession.published,
+        settled: this.documentSession.settled,
+        ...this.portState
+      } : null,
       landmarks: Boolean(this.pageLandmarks),
       save: this.saveStatus(),
       readOnly: this.isReadOnly,
@@ -6830,7 +7141,7 @@ function panelHead(icon, title, sub) {
 }
 
 function right(component, view, w) {
-  if (!view.selected && !component.builder && (view.page || component.hasSlotContent?.("page"))) return pagePanel(component, view, w);
+  if (!view.selected && !component.builder && (view.page || view.port?.publish || view.port?.history || component.hasSlotContent?.("page"))) return pagePanel(component, view, w);
 
   if (!view.selected) {
     const theme = component.main.theme;
@@ -6845,6 +7156,15 @@ function right(component, view, w) {
                     ${view.hasTemplate && !component.builder ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
                         <div><dt>${w("template-title")}</dt><dd class="sf-editor-hint">${w(component.main.rights.template ? "template-help" : "template-no-rights")}</dd></div>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
                 </dl>
+            </aside>`;
+  } // A foreign or unknown block has no fields here: nothing may write into it.
+
+
+  if (component.model.isForeign(view.selected.id)) {
+    return (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
+            <aside class="sf-editor-right" aria-label=${w("right-label")}>
+                ${panelHead("lock", w("lock-mark-foreign"), view.selected.type)}
+                <p class="sf-editor-note">${w("foreign-note")}</p>
             </aside>`;
   }
 
@@ -6903,13 +7223,15 @@ function pagePanel(component, view, w) {
       key,
       value: String(Array.isArray(value) ? value[0] ?? "" : value)
     });
-  };
+  }; // Publish and History go to the storage when it answers them (owner
+  // 2026-12-10); otherwise the host hears page-action as before.
 
-  const action = name => () => component.sfEmit("page-action", {
-    action: name
-  });
 
-  const history = page.history;
+  const action = name => () => component.pageAction(name);
+
+  const port = view.port ?? {};
+  const history = page.history ?? (port.history ? {} : null);
+  const publish = page.publish ?? (port.publish ? {} : null);
   return (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
         <aside class="sf-editor-right" aria-label=${w("right-label")}>
             ${panelHead("article", page.name || w("page-title"), page.status ?? "")}
@@ -6934,24 +7256,71 @@ function pagePanel(component, view, w) {
                         </div>
                         <span class="sf-editor-hint">${w("theme-read-only")}</span>
                     </div>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
-                ${page.publish || history ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
+                ${publish || history ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
                     <div class="sf-editor-page-field" data-key="publish">
                         <span class="sf-editor-page-label">${w("page-publishing")}</span>
                         <div class="sf-editor-page-row">
-                            ${page.publish ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button scheme="primary" text=${page.publish.label ?? w("page-publish")}
-                                    ?disabled=${Boolean(page.publish.disabled)} @click=${action("publish")}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                            ${publish ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button scheme="primary" text=${publish.label ?? w("page-publish")}
+                                    ?disabled=${Boolean(publish.disabled) || port.busy === "publish"} @click=${action("publish")}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
                             ${history ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button appearance="outline" scheme="on-surface" icon-start="history"
                                     text=${history.label ?? (Number.isFinite(history.count) ? w("page-history", {
     count: String(history.count)
   }) : w("page-history-plain"))}
-                                    @click=${action("history")}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                                    ?disabled=${port.busy === "history"} @click=${action("history")}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
                         </div>
-                        ${page.publish?.note ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-hint">${page.publish.note}</span>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                        ${port.publish ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-hint" data-role="published">${port.published ? w("port-live", {
+    at: component.portTime(port.published.at)
+  }) : w("port-not-published")}</span>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                        ${port.note ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-hint" data-role="port-note" data-tone=${port.tone || lit__WEBPACK_IMPORTED_MODULE_0__.nothing} role="status">${port.note}</span>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                        ${publish?.note ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-hint">${publish.note}</span>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
                     </div>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                ${port.list ? portHistory(component, port, w) : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
                 ${slotted(component, "page")}
                 <p class="sf-editor-card"><sf-icon icon="arrow_selector_tool" size="1/2" aria-hidden="true"></sf-icon><span>${w("page-hint")}</span></p>
             </div>
         </aside>`;
+}
+/**
+ * The storage's history in the page panel (owner 2026-12-10): drafts, newest
+ * first, each but the current one taken back with Restore; publications, the
+ * live one marked, an earlier one published again. Nothing is kept here: the
+ * list is the port's last answer.
+ */
+
+
+function portHistory(component, port, w) {
+  const list = port.list;
+  const current = component.documentSession?.revision;
+  const live = port.published?.id;
+
+  const who = entry => entry.author ? ` · ${entry.author}` : "";
+
+  return (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
+        <section class="sf-editor-page-field sf-editor-port-history" data-key="history" aria-labelledby="sf-editor-h-port-history">
+            <div class="sf-editor-page-row">
+                <span class="sf-editor-page-label" id="sf-editor-h-port-history">${w("port-history-title")}</span>
+                <sf-button-icon icon="close" size="1/2" appearance="ghost" label=${w("port-history-close")}
+                    @click=${() => component.closePortHistory()}></sf-button-icon>
+            </div>
+            <span class="sf-editor-hint">${w("port-history-drafts")}</span>
+            ${list.drafts.length ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<ul class="sf-editor-port-list">${list.drafts.map(entry => (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
+                <li>
+                    <span>${component.portTime(entry.at)}${who(entry)}${entry.revision === current ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)` · <strong>${w("port-current")}</strong>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}</span>
+                    ${entry.revision !== current && port.settled !== false ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("port-restore")}
+                        ?disabled=${Boolean(port.busy)} @click=${() => component.restoreThroughPort(entry.revision)}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                </li>`)}</ul>` : (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-hint">${w("port-history-empty")}</span>`}
+            ${list.more.drafts ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button size="1/2" appearance="ghost" text=${w("port-history-more")} @click=${() => component.openPortHistory({
+    more: true
+  })}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+            ${port.publish || list.publications.length ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
+                <span class="sf-editor-hint">${w("port-history-publications")}</span>
+                ${list.publications.length ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<ul class="sf-editor-port-list">${list.publications.map(entry => (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
+                    <li>
+                        <span>${component.portTime(entry.at)}${who(entry)}${entry.id === live ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)` · <strong>${w("port-on-site")}</strong>` : entry.state === "scheduled" ? ` · ${w("port-scheduled")}` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}</span>
+                        ${entry.id !== live && entry.state !== "scheduled" && port.publish ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("port-republish")}
+                            ?disabled=${Boolean(port.busy)} @click=${() => component.rollbackThroughPort(entry.id)}></sf-button>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+                    </li>`)}</ul>` : (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-hint">${w("port-not-published")}</span>`}` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+        </section>`;
 }
 /** The chosen block as the Document holds it (JSON) or as the site prints it (HTML). */
 
@@ -8365,12 +8734,19 @@ const BUILTIN_TYPE_MANIFESTS = Object.freeze([
   // sha256:<hex> of raw as UTF-8: validate checks its form, normalize
   // recomputes it, and a mismatch keeps the block and draws nothing
   // (foreign_hash_mismatch). It goes back only to its own source format.
+  // 1.1.0 (contract edition 1.2, Mirai24 remark 5): an optional text, the
+  // block's plain readable text written by its producer (paragraphs apart by
+  // one empty line, no markup). A reader that finds it prints it where raw
+  // cannot go (render, Markdown outside the block's own format) and reports
+  // form_normalized; hash stays over raw alone.
   contentManifest('content.foreign', {
+    version: '1.1.0',
     mode: 'leaf',
     data_schema: closed({
       source: { enum: [...CONTENT_FOREIGN_SOURCES] },
       raw: { type: 'string', maxLength: 200000 },
       hash: { type: 'string', pattern: '^sha256:[0-9a-f]{64}$' },
+      text: { type: 'string', minLength: 1, maxLength: 200000 },
     }, ['source', 'raw']),
   }),
   // Diagram and math draw with a runtime the SIMAI Framework does not carry
@@ -13655,109 +14031,110 @@ function richTextFromPlainText(text, {mode = 'value'} = {}) {
 __webpack_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   BINDING_STATES: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.BINDING_STATES),
-/* harmony export */   BUILTIN_CATALOGUE: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.BUILTIN_CATALOGUE),
-/* harmony export */   BUILTIN_CATALOGUE_ALSO_IN: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.BUILTIN_CATALOGUE_ALSO_IN),
-/* harmony export */   BUILTIN_CATALOGUE_ICONS: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.BUILTIN_CATALOGUE_ICONS),
+/* harmony export */   BINDING_STATES: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.BINDING_STATES),
+/* harmony export */   BUILTIN_CATALOGUE: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.BUILTIN_CATALOGUE),
+/* harmony export */   BUILTIN_CATALOGUE_ALSO_IN: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.BUILTIN_CATALOGUE_ALSO_IN),
+/* harmony export */   BUILTIN_CATALOGUE_ICONS: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.BUILTIN_CATALOGUE_ICONS),
 /* harmony export */   BUILTIN_EDITOR_MANIFESTS: () => (/* reexport safe */ _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_EDITOR_MANIFESTS),
-/* harmony export */   BUILTIN_FIELD_KINDS: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.BUILTIN_FIELD_KINDS),
+/* harmony export */   BUILTIN_FIELD_KINDS: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.BUILTIN_FIELD_KINDS),
 /* harmony export */   BUILTIN_PORT_MANIFESTS: () => (/* reexport safe */ _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_PORT_MANIFESTS),
 /* harmony export */   BUILTIN_TYPE_MANIFESTS: () => (/* reexport safe */ _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_TYPE_MANIFESTS),
-/* harmony export */   CATALOGUE_GROUPS: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_GROUPS),
-/* harmony export */   CATALOGUE_GROUP_ALIASES: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_GROUP_ALIASES),
-/* harmony export */   CATALOGUE_GROUP_TABLE: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_GROUP_TABLE),
-/* harmony export */   CATALOGUE_TABS: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_TABS),
-/* harmony export */   COMPOSED_EXTENSION: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.COMPOSED_EXTENSION),
+/* harmony export */   CATALOGUE_GROUPS: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_GROUPS),
+/* harmony export */   CATALOGUE_GROUP_ALIASES: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_GROUP_ALIASES),
+/* harmony export */   CATALOGUE_GROUP_TABLE: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_GROUP_TABLE),
+/* harmony export */   CATALOGUE_TABS: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_TABS),
+/* harmony export */   COMPOSED_EXTENSION: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.COMPOSED_EXTENSION),
 /* harmony export */   Composition: () => (/* binding */ Composition),
-/* harmony export */   DATA_EXTENSION: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.DATA_EXTENSION),
-/* harmony export */   DATA_SHAPES: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.DATA_SHAPES),
+/* harmony export */   DATA_EXTENSION: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.DATA_EXTENSION),
+/* harmony export */   DATA_SHAPES: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.DATA_SHAPES),
 /* harmony export */   EDITOR_FIELD_WORDS: () => (/* reexport safe */ _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.EDITOR_FIELD_WORDS_LIVE),
 /* harmony export */   EDITOR_WORDS_OWNER: () => (/* reexport safe */ _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.EDITOR_WORDS_OWNER),
 /* harmony export */   FIELD_BLANK: () => (/* binding */ FIELD_BLANK),
-/* harmony export */   FRAGMENT_DESCRIPTOR_SCHEMA: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.FRAGMENT_DESCRIPTOR_SCHEMA),
-/* harmony export */   INLINE_MARKS: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.INLINE_MARKS),
-/* harmony export */   MODIFIERS_EXTENSION: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.MODIFIERS_EXTENSION),
-/* harmony export */   PARAMETER_SETS: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.PARAMETER_SETS),
-/* harmony export */   PARAMETER_SET_NAMES: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.PARAMETER_SET_NAMES),
-/* harmony export */   PRINTED_ELEMENTS: () => (/* reexport safe */ _elements_mjs__WEBPACK_IMPORTED_MODULE_17__.PRINTED_ELEMENTS),
-/* harmony export */   RUNTIME_OWNER: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.RUNTIME_OWNER),
-/* harmony export */   Recipe: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.Recipe),
-/* harmony export */   SOURCE_PORT: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.SOURCE_PORT),
-/* harmony export */   UTILITY_BREAKPOINTS: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.UTILITY_BREAKPOINTS),
-/* harmony export */   VALUE_TYPES: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.VALUE_TYPES),
-/* harmony export */   applyFieldValue: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.applyFieldValue),
-/* harmony export */   bindingSettings: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.bindingSettings),
-/* harmony export */   catalogue: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.catalogue),
-/* harmony export */   catalogueEntry: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.catalogueEntry),
-/* harmony export */   checkFragmentDescriptor: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.checkFragmentDescriptor),
-/* harmony export */   checkModifiers: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.checkModifiers),
-/* harmony export */   checkPortValue: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.checkPortValue),
+/* harmony export */   FRAGMENT_DESCRIPTOR_SCHEMA: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.FRAGMENT_DESCRIPTOR_SCHEMA),
+/* harmony export */   INLINE_MARKS: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.INLINE_MARKS),
+/* harmony export */   MODIFIERS_EXTENSION: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.MODIFIERS_EXTENSION),
+/* harmony export */   PARAMETER_SETS: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.PARAMETER_SETS),
+/* harmony export */   PARAMETER_SET_NAMES: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.PARAMETER_SET_NAMES),
+/* harmony export */   PRINTED_ELEMENTS: () => (/* reexport safe */ _elements_mjs__WEBPACK_IMPORTED_MODULE_18__.PRINTED_ELEMENTS),
+/* harmony export */   RUNTIME_OWNER: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.RUNTIME_OWNER),
+/* harmony export */   Recipe: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.Recipe),
+/* harmony export */   SOURCE_PORT: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.SOURCE_PORT),
+/* harmony export */   UTILITY_BREAKPOINTS: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.UTILITY_BREAKPOINTS),
+/* harmony export */   VALUE_TYPES: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.VALUE_TYPES),
+/* harmony export */   applyFieldValue: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.applyFieldValue),
+/* harmony export */   bindingSettings: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.bindingSettings),
+/* harmony export */   catalogue: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.catalogue),
+/* harmony export */   catalogueEntry: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.catalogueEntry),
+/* harmony export */   checkFragmentDescriptor: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.checkFragmentDescriptor),
+/* harmony export */   checkModifiers: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.checkModifiers),
+/* harmony export */   checkPortValue: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.checkPortValue),
 /* harmony export */   checkPrintedElements: () => (/* binding */ checkPrintedElements),
 /* harmony export */   checkSourceAnswer: () => (/* binding */ checkSourceAnswer),
 /* harmony export */   composedEditorFields: () => (/* binding */ composedEditorFields),
-/* harmony export */   composedInstance: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedInstance),
-/* harmony export */   composedPart: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedPart),
-/* harmony export */   composedTextPaths: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedTextPaths),
+/* harmony export */   composedInstance: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedInstance),
+/* harmony export */   composedPart: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedPart),
+/* harmony export */   composedTextPaths: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedTextPaths),
 /* harmony export */   compositionTypeFromSmartManifest: () => (/* binding */ compositionTypeFromSmartManifest),
-/* harmony export */   createPortRegistry: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.createPortRegistry),
+/* harmony export */   createPortRegistry: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.createPortRegistry),
 /* harmony export */   createRegistry: () => (/* binding */ createRegistry),
-/* harmony export */   createShapeRegistry: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.createShapeRegistry),
+/* harmony export */   createShapeRegistry: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.createShapeRegistry),
 /* harmony export */   createSourcePort: () => (/* binding */ createSourcePort),
 /* harmony export */   "default": () => (__WEBPACK_DEFAULT_EXPORT__),
 /* harmony export */   defineComposedType: () => (/* binding */ defineComposedType),
-/* harmony export */   defineCompositionScope: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.defineCompositionScope),
-/* harmony export */   defineFragmentBoundary: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.defineFragmentBoundary),
-/* harmony export */   definePageHost: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.definePageHost),
-/* harmony export */   demoData: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_20__.demoData),
-/* harmony export */   describeRegions: () => (/* reexport safe */ _regions_mjs__WEBPACK_IMPORTED_MODULE_11__.describeRegions),
+/* harmony export */   defineCompositionScope: () => (/* reexport safe */ _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.defineCompositionScope),
+/* harmony export */   defineFragmentBoundary: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.defineFragmentBoundary),
+/* harmony export */   definePageHost: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.definePageHost),
+/* harmony export */   demoData: () => (/* reexport safe */ _data_mjs__WEBPACK_IMPORTED_MODULE_21__.demoData),
+/* harmony export */   describeRegions: () => (/* reexport safe */ _regions_mjs__WEBPACK_IMPORTED_MODULE_12__.describeRegions),
 /* harmony export */   editorFieldMessages: () => (/* reexport safe */ _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.editorFieldMessages),
-/* harmony export */   effectiveProps: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.effectiveProps),
-/* harmony export */   elementInputs: () => (/* reexport safe */ _elements_mjs__WEBPACK_IMPORTED_MODULE_17__.elementInputs),
-/* harmony export */   entryGroups: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.entryGroups),
-/* harmony export */   expandComposed: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.expandComposed),
-/* harmony export */   expandParameterSets: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.expandParameterSets),
+/* harmony export */   effectiveProps: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.effectiveProps),
+/* harmony export */   elementInputs: () => (/* reexport safe */ _elements_mjs__WEBPACK_IMPORTED_MODULE_18__.elementInputs),
+/* harmony export */   entryGroups: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.entryGroups),
+/* harmony export */   expandComposed: () => (/* reexport safe */ _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.expandComposed),
+/* harmony export */   expandParameterSets: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.expandParameterSets),
 /* harmony export */   extendRegistry: () => (/* binding */ extendRegistry),
-/* harmony export */   inlineText: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.inlineText),
-/* harmony export */   instantiateVariant: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.instantiateVariant),
+/* harmony export */   hooksFromHandoff: () => (/* binding */ hooksFromHandoff),
+/* harmony export */   inlineText: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.inlineText),
+/* harmony export */   instantiateVariant: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.instantiateVariant),
 /* harmony export */   isMediaReference: () => (/* binding */ isMediaReference),
 /* harmony export */   loadEditorWords: () => (/* reexport safe */ _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.loadEditorWords),
-/* harmony export */   marksIn: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.marksIn),
+/* harmony export */   marksIn: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.marksIn),
 /* harmony export */   normalize: () => (/* binding */ normalize),
-/* harmony export */   normalizeInline: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.normalizeInline),
-/* harmony export */   ownModifiers: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.ownModifiers),
-/* harmony export */   parameterSetFields: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.parameterSetFields),
-/* harmony export */   parameterSetParts: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.parameterSetParts),
-/* harmony export */   parseFieldSubmission: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.parseFieldSubmission),
-/* harmony export */   parseRecipeJson: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.parseRecipeJson),
+/* harmony export */   normalizeInline: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.normalizeInline),
+/* harmony export */   ownModifiers: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.ownModifiers),
+/* harmony export */   parameterSetFields: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.parameterSetFields),
+/* harmony export */   parameterSetParts: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.parameterSetParts),
+/* harmony export */   parseFieldSubmission: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.parseFieldSubmission),
+/* harmony export */   parseRecipeJson: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.parseRecipeJson),
 /* harmony export */   printElement: () => (/* binding */ printElement),
-/* harmony export */   projectDocumentEditorFields: () => (/* reexport safe */ _editor_mjs__WEBPACK_IMPORTED_MODULE_8__.projectDocumentEditorFields),
-/* harmony export */   projectEditorFields: () => (/* reexport safe */ _editor_mjs__WEBPACK_IMPORTED_MODULE_8__.projectEditorFields),
-/* harmony export */   publishEffects: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.publishEffects),
-/* harmony export */   recipeDigest: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.recipeDigest),
-/* harmony export */   recipeNodeId: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.recipeNodeId),
+/* harmony export */   projectDocumentEditorFields: () => (/* reexport safe */ _editor_mjs__WEBPACK_IMPORTED_MODULE_9__.projectDocumentEditorFields),
+/* harmony export */   projectEditorFields: () => (/* reexport safe */ _editor_mjs__WEBPACK_IMPORTED_MODULE_9__.projectEditorFields),
+/* harmony export */   publishEffects: () => (/* reexport safe */ _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.publishEffects),
+/* harmony export */   recipeDigest: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.recipeDigest),
+/* harmony export */   recipeNodeId: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.recipeNodeId),
 /* harmony export */   render: () => (/* binding */ render),
-/* harmony export */   renderFieldFallback: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.renderFieldFallback),
-/* harmony export */   replaceRange: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.replaceRange),
-/* harmony export */   resolveFieldKind: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.resolveFieldKind),
-/* harmony export */   resolveRecipe: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.resolveRecipe),
-/* harmony export */   setLink: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.setLink),
-/* harmony export */   slotAccepts: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.slotAccepts),
-/* harmony export */   slotPlaces: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.slotPlaces),
+/* harmony export */   renderFieldFallback: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.renderFieldFallback),
+/* harmony export */   replaceRange: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.replaceRange),
+/* harmony export */   resolveFieldKind: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.resolveFieldKind),
+/* harmony export */   resolveRecipe: () => (/* reexport safe */ _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.resolveRecipe),
+/* harmony export */   setLink: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.setLink),
+/* harmony export */   slotAccepts: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.slotAccepts),
+/* harmony export */   slotPlaces: () => (/* reexport safe */ _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.slotPlaces),
 /* harmony export */   stableStringify: () => (/* reexport safe */ _canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.stableStringify),
 /* harmony export */   startInlineEdit: () => (/* binding */ startInlineEdit),
-/* harmony export */   toggleMark: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.toggleMark),
+/* harmony export */   toggleMark: () => (/* reexport safe */ _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.toggleMark),
 /* harmony export */   upgradeComposed: () => (/* binding */ upgradeComposed),
-/* harmony export */   utilityClassSpace: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityClassSpace),
-/* harmony export */   utilityClasses: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityClasses),
-/* harmony export */   utilityPartClasses: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityPartClasses),
+/* harmony export */   utilityClassSpace: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityClassSpace),
+/* harmony export */   utilityClasses: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityClasses),
+/* harmony export */   utilityPartClasses: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityPartClasses),
 /* harmony export */   validate: () => (/* binding */ validate),
-/* harmony export */   validateEditorManifest: () => (/* reexport safe */ _editor_mjs__WEBPACK_IMPORTED_MODULE_8__.validateEditorManifest),
-/* harmony export */   validateFieldKinds: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.validateFieldKinds),
-/* harmony export */   validateFieldValue: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.validateFieldValue),
-/* harmony export */   validateParameterSets: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.validateParameterSets),
+/* harmony export */   validateEditorManifest: () => (/* reexport safe */ _editor_mjs__WEBPACK_IMPORTED_MODULE_9__.validateEditorManifest),
+/* harmony export */   validateFieldKinds: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.validateFieldKinds),
+/* harmony export */   validateFieldValue: () => (/* reexport safe */ _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.validateFieldValue),
+/* harmony export */   validateParameterSets: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.validateParameterSets),
 /* harmony export */   validateTypeManifest: () => (/* binding */ validateTypeManifest),
-/* harmony export */   valuesByBreakpoint: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.valuesByBreakpoint),
-/* harmony export */   withParameterSetFields: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.withParameterSetFields)
+/* harmony export */   valuesByBreakpoint: () => (/* reexport safe */ _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.valuesByBreakpoint),
+/* harmony export */   withParameterSetFields: () => (/* reexport safe */ _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.withParameterSetFields)
 /* harmony export */ });
 /* harmony import */ var _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("08e5033c490a");
 /* harmony import */ var _lang_composition_index_mjs__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__("f7e83b012604");
@@ -13766,22 +14143,23 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _html_subset_mjs__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__("e19611ff78cb");
 /* harmony import */ var _file_size_mjs__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__("fb0bdf7719f0");
 /* harmony import */ var _canonical_mjs__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__("6f489cc65b77");
-/* harmony import */ var _schema_name_mjs__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__("ac24888e7d3e");
-/* harmony import */ var _editor_mjs__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__("3765e2c966fd");
-/* harmony import */ var _fields_mjs__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__("4e6fc63bed81");
-/* harmony import */ var _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__("6770fb69bd04");
-/* harmony import */ var _regions_mjs__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__("68efac8c1b57");
-/* harmony import */ var _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__("e66d878fb4f8");
-/* harmony import */ var _routing_mjs__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__("4aea5d6d49c7");
-/* harmony import */ var _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__("c2e3ed8498dc");
-/* harmony import */ var _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__("b88de35f4919");
-/* harmony import */ var _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__("76235de72516");
-/* harmony import */ var _elements_mjs__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__("3ad83f3699c7");
-/* harmony import */ var _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__("18b9c76994c9");
-/* harmony import */ var _composed_mjs__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__("e2cb52b018e5");
-/* harmony import */ var _data_mjs__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__("c6b53a101be9");
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_page_language_js__WEBPACK_IMPORTED_MODULE_2__, _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__, _file_size_mjs__WEBPACK_IMPORTED_MODULE_5__, _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__]);
-([_page_language_js__WEBPACK_IMPORTED_MODULE_2__, _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__, _file_size_mjs__WEBPACK_IMPORTED_MODULE_5__, _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _tree_mjs__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__("70cafff85685");
+/* harmony import */ var _schema_name_mjs__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__("ac24888e7d3e");
+/* harmony import */ var _editor_mjs__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__("3765e2c966fd");
+/* harmony import */ var _fields_mjs__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__("4e6fc63bed81");
+/* harmony import */ var _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__("6770fb69bd04");
+/* harmony import */ var _regions_mjs__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__("68efac8c1b57");
+/* harmony import */ var _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__("e66d878fb4f8");
+/* harmony import */ var _routing_mjs__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__("4aea5d6d49c7");
+/* harmony import */ var _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__("c2e3ed8498dc");
+/* harmony import */ var _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__("b88de35f4919");
+/* harmony import */ var _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__("76235de72516");
+/* harmony import */ var _elements_mjs__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__("3ad83f3699c7");
+/* harmony import */ var _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__("18b9c76994c9");
+/* harmony import */ var _composed_mjs__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__("e2cb52b018e5");
+/* harmony import */ var _data_mjs__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__("c6b53a101be9");
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_page_language_js__WEBPACK_IMPORTED_MODULE_2__, _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__, _file_size_mjs__WEBPACK_IMPORTED_MODULE_5__, _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__]);
+([_page_language_js__WEBPACK_IMPORTED_MODULE_2__, _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__, _file_size_mjs__WEBPACK_IMPORTED_MODULE_5__, _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 
 
 
@@ -13789,6 +14167,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_pag
 // runtime reads the installed words, SF.Composition.loadEditorWords() fetches
 // them. EDITOR_FIELD_WORDS here reads the installed words and starts loading
 // them on first read; the words module itself is editor-words.mjs.
+
 
 
 
@@ -13889,6 +14268,21 @@ function validateExtensions(value, path, diagnostics, supported = new Set()) {
     if ((0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(value[key]) && value[key].required === true && !supported.has(key)) {
       diagnostics.push(diagnostic('extension_required_unknown', `${path}.${key}`, `Required extension ${key} is not supported`));
     }
+  }
+}
+
+// Superseded extensions (contract edition 1.2, extension
+// superseded_extensions of the standard): still valid and kept, never a
+// refusal; validate gives the notice extension_superseded, so a producer
+// moves to what replaces it before the sunset.
+const SUPERSEDED_EXTENSIONS = Object.freeze({
+  'mirai:fields': Object.freeze({ by: 'the inline form field (inline model 1.4.0)', sunset: '2027-03-31' }),
+});
+function supersededExtensions(extensions, path, notices) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(extensions)) return;
+  for (const key of Object.keys(extensions)) {
+    const entry = Object.hasOwn(SUPERSEDED_EXTENSIONS, key) ? SUPERSEDED_EXTENSIONS[key] : null;
+    if (entry) notices.push(diagnostic('extension_superseded', `${path}.${key}`, `${key} is superseded by ${entry.by}; producers stop writing it by ${entry.sunset}`, { by: entry.by, sunset: entry.sunset }));
   }
 }
 
@@ -14092,9 +14486,9 @@ let defaultPorts = null;
 
 function normalizePorts(ports) {
   if (ports?.elements instanceof Map) return ports;
-  if (Array.isArray(ports)) return (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.createPortRegistry)(ports);
-  if (ports && Array.isArray(ports.manifests)) return (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.createPortRegistry)(ports.manifests, { bindings: ports.bindings });
-  defaultPorts = defaultPorts || (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.createPortRegistry)(_builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_PORT_MANIFESTS);
+  if (Array.isArray(ports)) return (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.createPortRegistry)(ports);
+  if (ports && Array.isArray(ports.manifests)) return (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.createPortRegistry)(ports.manifests, { bindings: ports.bindings });
+  defaultPorts = defaultPorts || (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.createPortRegistry)(_builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_PORT_MANIFESTS);
   return defaultPorts;
 }
 
@@ -14107,10 +14501,10 @@ function createRegistry(manifests = _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.B
   const types = new Map();
   for (const manifest of manifests) {
     // Either form of the format name (schema-name.mjs).
-    if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(manifest) || !(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_7__.isSchema)(manifest, 'simai.composition.type-manifest', 1)) throw new TypeError('composition_manifest_invalid');
+    if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(manifest) || !(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_8__.isSchema)(manifest, 'simai.composition.type-manifest', 1)) throw new TypeError('composition_manifest_invalid');
     if (types.has(manifest.type)) throw new TypeError(`composition_manifest_duplicate:${manifest.type}`);
     // A type's parameter sets join its props (parameter-sets.mjs).
-    types.set(manifest.type, (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.canonical)((0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.expandParameterSets)(manifest)));
+    types.set(manifest.type, (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.canonical)((0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.expandParameterSets)(manifest)));
   }
   return { types, renderers: new Map(Object.entries(renderers)) };
 }
@@ -14152,7 +14546,7 @@ function compositionTypeFromSmartManifest(manifest) {
     }
     : undefined;
   return {
-    ...(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_7__.schemaFields)('simai.composition.type-manifest', 1),
+    ...(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_8__.schemaFields)('simai.composition.type-manifest', 1),
     type: declaration.type,
     version: manifest.version,
     category: 'smart',
@@ -14194,12 +14588,32 @@ function renderEmbedded(options) {
 // text, its id kept for the editor's selection, nothing of its data or slots.
 const unknownPlaceholder = (node) => `<div class="sf-composition-unknown" role="note" data-sf-composition-type="${escapeHtml(node.type)}" data-sf-composition-id="${escapeHtml(node.id)}">${escapeHtml(node.type)}</div>`;
 
+/**
+ * Validates a Document: {valid, diagnostics, notices?}. Each diagnostic and
+ * notice carries {code, pointer, node?, path, message}: pointer a JSON
+ * Pointer (RFC 6901) into the Document, node the nearest node's id, path the
+ * 1.1 form (deprecated, kept until edition 2.0.0).
+ */
 function validate(document, registry = undefined, options = {}) {
+  return located(checkDocument(document, registry, options), document);
+}
+
+// A report with pointers (edition 1.2): diagnostics and notices.
+function located(result, document) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(result)) return result;
+  return {
+    ...result,
+    ...(Array.isArray(result.diagnostics) ? { diagnostics: (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.withPointers)(result.diagnostics, document) } : {}),
+    ...(Array.isArray(result.notices) ? { notices: (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.withPointers)(result.notices, document) } : {}),
+  };
+}
+
+function checkDocument(document, registry = undefined, options = {}) {
   const diagnostics = [];
   const notices = [];
   const resolvedRegistry = normalizeRegistry(registry);
   const limits = { ...DEFAULT_LIMITS, ...(options.limits || {}) };
-  const supportedExtensions = new Set([_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.ENDPOINT_EXTENSION, ...(options.supportedExtensions || [])]);
+  const supportedExtensions = new Set([_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.ENDPOINT_EXTENSION, ...(options.supportedExtensions || [])]);
   let serialized;
   try {
     serialized = JSON.stringify(document);
@@ -14209,12 +14623,13 @@ function validate(document, registry = undefined, options = {}) {
   if (new globalThis.TextEncoder().encode(serialized).byteLength > limits.maxDocumentBytes) diagnostics.push(diagnostic('document_too_large', '$', 'Document exceeds the byte limit'));
   if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(document)) return { valid: false, diagnostics: [diagnostic('document_invalid', '$', 'Document must be an object')] };
   pushUnknownFields(document, DOCUMENT_FIELDS, '$', diagnostics);
-  if (!(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_7__.isSchema)(document, 'simai.composition.document', 1)) diagnostics.push(diagnostic('schema_unknown', '$.schema', `Expected ${DOCUMENT_SCHEMA}, or simai.composition.document with schema_version 1`));
+  if (!(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_8__.isSchema)(document, 'simai.composition.document', 1)) diagnostics.push(diagnostic('schema_unknown', '$.schema', `Expected ${DOCUMENT_SCHEMA}, or simai.composition.document with schema_version 1`));
   if (typeof document.id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/u.test(document.id)) diagnostics.push(diagnostic('document_id_invalid', '$.id', 'Document id is invalid'));
   const knownProfile = PROFILES.has(document.profile);
   if (!knownProfile) diagnostics.push(diagnostic('profile_unknown', '$.profile', 'Profile is not supported'));
   if (document.locale !== undefined && (typeof document.locale !== 'string' || !/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$/u.test(document.locale))) diagnostics.push(diagnostic('locale_invalid', '$.locale', 'Locale is invalid'));
   if (document.extensions !== undefined) validateExtensions(document.extensions, '$.extensions', diagnostics, supportedExtensions);
+  supersededExtensions(document.extensions, '$.extensions', notices);
   scanForbiddenKeys(document, '$', diagnostics);
 
   const ids = new Set();
@@ -14248,20 +14663,20 @@ function validate(document, registry = undefined, options = {}) {
     validateJsonSchema(node.data || {}, manifest.data_schema, `${path}.data`, diagnostics);
     // A layout parameter may hold a value per breakpoint (utilities.mjs): each
     // value is checked on its own, the rest of the props as before.
-    const responsive = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.checkResponsiveProps)(node.props || {}, manifest.props_schema, `${path}.props`, validateJsonSchema);
+    const responsive = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.checkResponsiveProps)(node.props || {}, manifest.props_schema, `${path}.props`, validateJsonSchema);
     diagnostics.push(...responsive.diagnostics);
     validateJsonSchema(responsive.props, responsive.schema || manifest.props_schema, `${path}.props`, diagnostics);
     // A block's own modifiers never refuse a Document: a class no utility rule
     // knows is left out of the HTML and reported.
-    notices.push(...(0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.modifierNotices)(node, { rules: options.utilityRules }).notices);
-    if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.isComposed)(manifest)) {
-      const instance = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.validateComposedInstance)(node, manifest, resolvedRegistry, path, checkInline);
+    notices.push(...(0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.modifierNotices)(node, { rules: options.utilityRules }).notices);
+    if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.isComposed)(manifest)) {
+      const instance = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.validateComposedInstance)(node, manifest, resolvedRegistry, path, checkInline);
       diagnostics.push(...instance.diagnostics);
       notices.push(...instance.notices);
       const depth = (options.composedDepth || 0) + 1;
-      if (depth > _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.MAX_COMPOSED_DEPTH) diagnostics.push(diagnostic('composed_depth_limit', path, 'Site blocks are nested too deeply'));
+      if (depth > _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.MAX_COMPOSED_DEPTH) diagnostics.push(diagnostic('composed_depth_limit', path, 'Site blocks are nested too deeply'));
       else {
-        const expanded = validate({ ...document, root: (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.expandComposed)(node, manifest) }, resolvedRegistry, { ...options, composedDepth: depth });
+        const expanded = checkDocument({ ...document, root: (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.expandComposed)(node, manifest) }, resolvedRegistry, { ...options, composedDepth: depth });
         // The Document's own profile diagnostic is already reported once.
         diagnostics.push(...expanded.diagnostics.filter(({ code }) => code !== 'profile_unknown').map((entry) => ({ ...entry, path: `${path}.composed${entry.path.replace(/^\$\.root/u, '').replace(/^\$/u, '')}` })));
         notices.push(...(expanded.notices || []));
@@ -14281,6 +14696,7 @@ function validate(document, registry = undefined, options = {}) {
       }
     }
     if (node.extensions !== undefined) validateExtensions(node.extensions, `${path}.extensions`, diagnostics, supportedExtensions);
+    supersededExtensions(node.extensions, `${path}.extensions`, notices);
     if (node.bindings !== undefined) {
       if (!Array.isArray(node.bindings)) diagnostics.push(diagnostic('bindings_invalid', `${path}.bindings`, 'Bindings must be an array'));
       else node.bindings.forEach((binding, index) => {
@@ -14314,7 +14730,7 @@ function validate(document, registry = undefined, options = {}) {
         const childManifest = resolvedRegistry.types.get(child?.type);
         if (childManifest && slot.types && !slot.types.includes(child.type)) diagnostics.push(diagnostic('slot_child_type_forbidden', `${path}.slots.${slotName}[${index}]`, `${child.type} is not allowed in this slot`));
         if (childManifest && slot.categories && !slot.categories.includes(childManifest.category)) diagnostics.push(diagnostic('slot_child_category_forbidden', `${path}.slots.${slotName}[${index}]`, `${childManifest.category} is not allowed in this slot`));
-        if (childManifest && slot.groups && !(0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.entryGroups)((0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.catalogueEntry)(childManifest)).some((group) => slot.groups.map(_catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.catalogueGroup).includes(group))) diagnostics.push(diagnostic('slot_child_group_forbidden', `${path}.slots.${slotName}[${index}]`, `${child.type} is not in a group this place accepts (${slot.groups.join(', ')})`));
+        if (childManifest && slot.groups && !(0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.entryGroups)((0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.catalogueEntry)(childManifest)).some((group) => slot.groups.map(_catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.catalogueGroup).includes(group))) diagnostics.push(diagnostic('slot_child_group_forbidden', `${path}.slots.${slotName}[${index}]`, `${child.type} is not in a group this place accepts (${slot.groups.join(', ')})`));
         visit(child, `${path}.slots.${slotName}[${index}]`, depth + 1);
       });
     }
@@ -14325,10 +14741,10 @@ function validate(document, registry = undefined, options = {}) {
   visit(document.root, '$.root', 1);
   if (nodeCount > limits.maxNodes) diagnostics.push(diagnostic('node_limit', '$.root', 'Composition has too many nodes'));
   else {
-    (0,_regions_mjs__WEBPACK_IMPORTED_MODULE_11__.validateRegionRules)(document.root, resolvedRegistry, diagnostics);
+    (0,_regions_mjs__WEBPACK_IMPORTED_MODULE_12__.validateRegionRules)(document.root, resolvedRegistry, diagnostics);
     validateContentRules(document.root, diagnostics, { hostSources: typeof options.resolveSource === 'function' });
-    (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.resolveRoutes)(document.root, resolvedRegistry, normalizePorts(options.ports), diagnostics);
-    (0,_data_mjs__WEBPACK_IMPORTED_MODULE_20__.validateDataRules)(document.root, resolvedRegistry, options.shapes, diagnostics);
+    (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.resolveRoutes)(document.root, resolvedRegistry, normalizePorts(options.ports), diagnostics);
+    (0,_data_mjs__WEBPACK_IMPORTED_MODULE_21__.validateDataRules)(document.root, resolvedRegistry, options.shapes, diagnostics);
   }
   return { valid: diagnostics.length === 0, diagnostics, ...(notices.length ? { notices } : {}) };
 }
@@ -14339,8 +14755,12 @@ function collectDependencies(node, manifest, output) {
 }
 
 async function normalize(document, registry = undefined, options = {}) {
+  return located(await normalizeDocument(document, registry, options), document);
+}
+
+async function normalizeDocument(document, registry = undefined, options = {}) {
   const resolvedRegistry = normalizeRegistry(registry);
-  const result = validate(document, resolvedRegistry, options);
+  const result = checkDocument(document, resolvedRegistry, options);
   if (!result.valid) return { document: null, digest: null, dependencies: { assets: [], bindings: [] }, diagnostics: result.diagnostics };
   const normalized = (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.canonical)(JSON.parse(JSON.stringify(document)));
   const dependencies = { assets: new Set(), bindings: new Map() };
@@ -14349,7 +14769,7 @@ async function normalize(document, registry = undefined, options = {}) {
     if (!manifest) return;
     collectDependencies(node, manifest, dependencies);
     // A site block needs what the blocks of its tree need.
-    if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.isComposed)(manifest) && depth < _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.MAX_COMPOSED_DEPTH) visit((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.expandComposed)(node, manifest), depth + 1);
+    if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.isComposed)(manifest) && depth < _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.MAX_COMPOSED_DEPTH) visit((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.expandComposed)(node, manifest), depth + 1);
     Object.values(node.slots || {}).flat().forEach((child) => visit(child, depth));
   };
   visit(normalized.root);
@@ -14384,6 +14804,16 @@ async function settleForeignHashes(root) {
   };
   await visit(root, '$.root');
   return notices;
+}
+
+// content.foreign 1.1.0: the producer's plain text of the block, drawn as
+// escaped paragraphs (one empty line apart; a single line end a <br>). raw
+// is never drawn.
+const hasForeignText = (node) => typeof node?.data?.text === 'string' && node.data.text.trim() !== '';
+function foreignText(node) {
+  if (!hasForeignText(node)) return '';
+  const paragraphs = node.data.text.replaceAll('\r\n', '\n').split(/\n[ \t]*\n+/u).map((part) => part.trim()).filter(Boolean);
+  return `<div data-sf-foreign-text="${escapeHtml(node.data.source)}"${id(node)}>${paragraphs.map((part) => `<p>${part.split('\n').map(escapeHtml).join('<br>')}</p>`).join('')}</div>`;
 }
 
 const FOREIGN_SOURCE_NAMES = Object.freeze({ markdown: 'Markdown', editorjs: 'Editor.js', html: 'HTML' });
@@ -14422,8 +14852,8 @@ function renderInline(content) {
     // not filled draws its label, else a blank line, marked missing, so a
     // missing value is never silently blank.
     if (inline.type === 'field') {
-      if (!(0,_inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.isInlineField)(inline)) return '';
-      const filled = (0,_inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.isFieldFilled)(inline);
+      if (!(0,_inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.isInlineField)(inline)) return '';
+      const filled = (0,_inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.isFieldFilled)(inline);
       let output = escapeHtml(filled ? inline.value : (inline.label ?? FIELD_BLANK));
       for (const mark of inline.marks || []) output = MARK_ELEMENTS[mark] ? `<${MARK_ELEMENTS[mark]}>${output}</${MARK_ELEMENTS[mark]}>` : output;
       return filled
@@ -14433,7 +14863,7 @@ function renderInline(content) {
     if (inline.type !== 'text') {
       // An atom draws its own element, its props escaped as text; anything
       // else (validation refuses it) draws nothing rather than "undefined".
-      const view = (0,_inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.inlineComponentView)(inline);
+      const view = (0,_inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.inlineComponentView)(inline);
       if (!view) return '';
       const attributes = view.attributes.map(([name, value]) => (value === '' ? ` ${name}` : ` ${name}="${escapeHtml(value)}"`)).join('');
       return `<${view.tag}${attributes}>${escapeHtml(view.text)}</${view.tag}>`;
@@ -14502,9 +14932,9 @@ function renderSignatures(node) {
   };
   const parties = (Array.isArray(data.parties) ? data.parties : []).map((party) => {
     const pictures = SIGNATURE_PICTURES.map((key) => picture(party[key], key)).join('');
-    return `<div class="flex flex-col gap-1 min-w-0" data-sf-signature-party="">${party.role ? `<div class="weight-5">${escapeHtml(party.role)}</div>` : ''}${pictures ? `<div class="flex gap-2 items-cross-center">${pictures}</div>` : ''}${line(party.name)}${line(party.position, 'color-on-surface-variant')}${line(party.date, 'color-on-surface-variant')}</div>`;
+    return `<div class="flex flex-col gap-1 min-w-0" data-sf-signature-party="">${party.role ? `<div class="weight-medium">${escapeHtml(party.role)}</div>` : ''}${pictures ? `<div class="flex gap-2 items-cross-center">${pictures}</div>` : ''}${line(party.name)}${line(party.position, 'color-on-surface-variant')}${line(party.date, 'color-on-surface-variant')}</div>`;
   }).join('');
-  const title = Array.isArray(data.title) && data.title.length ? `<div class="weight-5">${renderInline(data.title)}</div>` : '';
+  const title = Array.isArray(data.title) && data.title.length ? `<div class="weight-medium">${renderInline(data.title)}</div>` : '';
   return `<div class="flex flex-col gap-2" data-sf-signatures=""${id(node)}>${title}<div class="grid grid-col-1 md:grid-col-2 gap-3">${parties}</div></div>`;
 }
 
@@ -14534,7 +14964,7 @@ function renderCode(node) {
   const lines = node.props?.numbers === true ? ' data-lines' : '';
   const code = `<div class="sf-highlight"${node.props?.title ? '' : id(node)}><pre><code${language}${lines}>${escapeHtml(node.data.code)}</code></pre></div>`;
   if (!node.props?.title) return code;
-  return `<figure class="flex flex-col gap-1/2 m-0"${id(node)}><figcaption class="text-1/2 weight-5 color-on-surface-variant">${escapeHtml(node.props.title)}</figcaption>${code}</figure>`;
+  return `<figure class="flex flex-col gap-1/2 m-0"${id(node)}><figcaption class="text-1/2 weight-medium color-on-surface-variant">${escapeHtml(node.props.title)}</figcaption>${code}</figure>`;
 }
 
 function renderTabs(node, slots) {
@@ -14615,7 +15045,7 @@ const BUILTIN_RENDERERS = {
     // parts its parameter sets place classes on. 1.2.0: its width defaults to
     // the page container (parameter_defaults), so a section draws them unless
     // the Document sets its width full and gives no columns.
-    const props = (0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.effectiveProps)(node, manifest);
+    const props = (0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.effectiveProps)(node, manifest);
     const framed = (props.width !== undefined && props.width !== 'full') || ['columns', 'gap'].some((key) => props[key] !== undefined);
     const inner = framed ? `<div data-sf-composition-part="frame"><div${rhythm(props)} data-sf-composition-part="content">${slots.default || ''}</div></div>` : (slots.default || '');
     return `<section data-sf-composition-id="${escapeHtml(node.id)}">${inner}</section>`;
@@ -14635,17 +15065,17 @@ const BUILTIN_RENDERERS = {
     const props = node.props;
     // Embedded, the main region is a plain element too: the host's page holds the one main.
     const embeddedMain = props.landmark === 'main' && renderEmbedded(context?.options);
-    const element = embeddedMain ? 'div' : _regions_mjs__WEBPACK_IMPORTED_MODULE_11__.REGION_ELEMENTS[props.landmark];
+    const element = embeddedMain ? 'div' : _regions_mjs__WEBPACK_IMPORTED_MODULE_12__.REGION_ELEMENTS[props.landmark];
     const landmark = embeddedMain ? ' data-sf-composition-landmark="main"' : '';
     const sticky = props.sticky === true ? ' data-sf-region-sticky=""' : '';
     const label = props.label !== undefined ? ` aria-label="${escapeHtml(props.label)}"` : '';
     return `<${element} class="sf-composition-region" data-sf-composition-id="${escapeHtml(node.id)}" data-sf-region="${escapeHtml(props.name)}" data-sf-region-placement="${escapeHtml(props.placement ?? 'block')}"${landmark}${sticky}${label}>${slots.default || ''}</${element}>`;
   },
-  'layout.scope': ({ node, slots, routes }) => `<sf-composition-scope data-sf-composition-id="${escapeHtml(node.id)}" data-sf-routes="${escapeHtml((0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.routesAttribute)(routes || []))}">${slots.default || ''}</sf-composition-scope>`,
+  'layout.scope': ({ node, slots, routes }) => `<sf-composition-scope data-sf-composition-id="${escapeHtml(node.id)}" data-sf-routes="${escapeHtml((0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.routesAttribute)(routes || []))}">${slots.default || ''}</sf-composition-scope>`,
   'layout.area': ({ node, slots }) => `<div data-sf-composition-area=""${id(node)}>${slots.default || ''}</div>`,
   // The layout and element types of the one block editor (2026-11-04): the
   // block's own element, its parts, and SIMAI Framework utilities only.
-  'layout.container': ({ node, slots, manifest }) => `<div${id(node)}><div data-sf-composition-part="frame"><div${rhythm((0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.effectiveProps)(node, manifest))} data-sf-composition-part="content">${slots.default || ''}</div></div></div>`,
+  'layout.container': ({ node, slots, manifest }) => `<div${id(node)}><div data-sf-composition-part="frame"><div${rhythm((0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.effectiveProps)(node, manifest))} data-sf-composition-part="content">${slots.default || ''}</div></div></div>`,
   'layout.grid': ({ node, slots }) => `<div${id(node)}><div class="grid" data-sf-composition-part="content">${(slots.defaultList || []).map((child) => `<div class="min-w-0">${child}</div>`).join('')}</div></div>`,
   'layout.spacer': ({ node }) => `<div aria-hidden="true"${id(node)}></div>`,
   'element.button': ({ node, elements, locale }) => {
@@ -14787,8 +15217,8 @@ const BUILTIN_RENDERERS = {
   // Native details: it opens and closes with no script.
   'content.details': ({ node, slots }) => {
     const lines = node.props?.layout === 'lines';
-    const frame = lines ? 'border-bottom-1 border-bottom-solid border-outline-variant p-y-1' : 'bg-surface-0 border-1 border-solid border-outline-variant radius-2 p-2';
-    return `<details class="${frame}"${id(node)}${node.props?.open === true ? ' open' : ''}><summary class="weight-5 cursor-pointer">${renderInline(node.data.summary)}</summary><div class="p-top-1">${slots.default || ''}</div></details>`;
+    const frame = lines ? 'border-bottom-1 border-bottom-solid border-outline-variant p-y-1' : 'bg-surface-page border-1 border-solid border-outline-variant radius-2 p-2';
+    return `<details class="${frame}"${id(node)}${node.props?.open === true ? ' open' : ''}><summary class="weight-medium cursor-pointer">${renderInline(node.data.summary)}</summary><div class="p-top-1">${slots.default || ''}</div></details>`;
   },
   'content.tabs': ({ node, slots }) => renderTabs(node, slots),
   // A tab is drawn by its tabs: the panel is theirs, the content its own.
@@ -14813,7 +15243,7 @@ const BUILTIN_RENDERERS = {
   'content.outlet': ({ node, outlet }) => `<div data-sf-outlet=""${id(node)}>${outlet || ''}</div>`,
   // Nothing on a public page; an editor (unknown: 'placeholder') draws the
   // inert placeholder.
-  'content.foreign': ({ node, context }) => (context?.options?.unknown === 'placeholder' ? foreignPlaceholder(node) : ''),
+  'content.foreign': ({ node, context }) => (context?.options?.unknown === 'placeholder' ? foreignPlaceholder(node) : foreignText(node)),
 };
 
 // context.resolveSource(src, {node}) → address: a host that keeps pictures
@@ -14855,6 +15285,10 @@ function unresolvedMedia(node, slots) {
 }
 
 async function render(document, context = {}) {
+  return located(await renderDocument(document, context), document);
+}
+
+async function renderDocument(document, context = {}) {
   const registry = normalizeRegistry(context.registry);
   renderEmbedded(context.options);
   const resolveSource = typeof context.resolveSource === 'function' ? context.resolveSource : null;
@@ -14868,9 +15302,9 @@ async function render(document, context = {}) {
   diagnostics.push(...(normalized.notices || []).filter(({ code }) => code === 'foreign_hash_mismatch').map(({ id: _id, ...entry }) => entry));
   const notices = [...(normalized.notices || [])].filter((entry) => !entry.code.startsWith('modifier') && entry.code !== 'foreign_hash_mismatch');
   const hydration = [];
-  const routes = (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.resolveRoutes)(normalized.document.root, registry, normalizePorts(context.options?.ports), []);
+  const routes = (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.resolveRoutes)(normalized.document.root, registry, normalizePorts(context.options?.ports), []);
   // The data of the blocks that declare it, resolved before drawing (data.mjs).
-  const data = await (0,_data_mjs__WEBPACK_IMPORTED_MODULE_20__.resolveData)(normalized.document.root, registry, context, validateJsonSchema);
+  const data = await (0,_data_mjs__WEBPACK_IMPORTED_MODULE_21__.resolveData)(normalized.document.root, registry, context, validateJsonSchema);
   diagnostics.push(...data.diagnostics);
   // The page's content for a layout's content.outlet: a structured-content
   // Document, rendered with the same registry; its assets and diagnostics
@@ -14879,14 +15313,15 @@ async function render(document, context = {}) {
   const outletAssets = [];
   if (context.content !== undefined) {
     if (context.content?.profile !== 'structured-content') {
-      diagnostics.push(diagnostic('outlet_content_invalid', '$.content', 'The page content must be a structured-content Document'));
+      diagnostics.push({ code: 'outlet_content_invalid', pointer: '', path: '$.content', message: 'The page content must be a structured-content Document', in: 'content' });
     } else {
       const { content, ...rest } = context;
       const page = await render(content, rest);
       outlet = page.html;
       outletAssets.push(...page.assets);
       hydration.push(...page.hydration);
-      diagnostics.push(...page.diagnostics.map((entry) => ({ ...entry, path: `$.content${entry.path.startsWith('$') ? entry.path.slice(1) : `:${entry.path}`}` })));
+      // Edition 1.2: the pointer stays in the content Document, marked in: content.
+      diagnostics.push(...page.diagnostics.map((entry) => ({ ...entry, path: `$.content${entry.path.startsWith('$') ? entry.path.slice(1) : `:${entry.path}`}`, in: 'content' })));
     }
   }
   // `inside`: an ancestor already stands in a centred container (its frame
@@ -14949,19 +15384,23 @@ async function render(document, context = {}) {
     // C75 (owner 2026-11-11): a preserved block is kept, never dropped. An
     // editor (unknown: 'placeholder') shows its plate; a public page draws
     // nothing and the build is told, one notice per block.
-    if (node.type === 'content.foreign' && context.options?.unknown !== 'placeholder') notices.push(diagnostic('preserved_not_shown', `node:${node.id}`, `A preserved ${node.data.source} block is kept in the Document and not drawn on the page`, { source: node.data.source }));
+    if (node.type === 'content.foreign' && context.options?.unknown !== 'placeholder') {
+      // content.foreign 1.1.0: a block with its plain text draws the text, reported.
+      if (hasForeignText(node)) notices.push(diagnostic('form_normalized', `node:${node.id}.data.text`, `A preserved ${node.data.source} block is drawn as its plain text`, { source: node.data.source }));
+      else notices.push(diagnostic('preserved_not_shown', `node:${node.id}`, `A preserved ${node.data.source} block is kept in the Document and not drawn on the page`, { source: node.data.source }));
+    }
     // A site block draws its type's current tree with the instance's values
     // and texts (composed.mjs); the instance stays one node of the Document.
-    if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.isComposed)(manifest)) {
-      if (depth >= _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.MAX_COMPOSED_DEPTH) return '';
-      const expanded = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.expandComposed)(node, manifest);
-      const inner = await (0,_data_mjs__WEBPACK_IMPORTED_MODULE_20__.resolveData)(expanded, registry, context, validateJsonSchema);
+    if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.isComposed)(manifest)) {
+      if (depth >= _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.MAX_COMPOSED_DEPTH) return '';
+      const expanded = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.expandComposed)(node, manifest);
+      const inner = await (0,_data_mjs__WEBPACK_IMPORTED_MODULE_21__.resolveData)(expanded, registry, context, validateJsonSchema);
       for (const [id, entry] of inner.byNode) data.byNode.set(id, entry);
       data.links.push(...inner.links);
       diagnostics.push(...inner.diagnostics);
       return renderNode(expanded, depth + 1, inside);
     }
-    const byPart = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityPartClasses)(node, manifest);
+    const byPart = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityPartClasses)(node, manifest);
     const ownFrame = (byPart.frame || []).includes('container');
     const outer = inside && !(byPart[''] || []).includes('container-breakout');
     if (outer && ownFrame) byPart.frame.push('container-flush');
@@ -14974,7 +15413,7 @@ async function render(document, context = {}) {
     }
     const resolvedBindings = {};
     let bindingStates;
-    if ((0,_data_mjs__WEBPACK_IMPORTED_MODULE_20__.takesData)(manifest)) {
+    if ((0,_data_mjs__WEBPACK_IMPORTED_MODULE_21__.takesData)(manifest)) {
       const entry = data.byNode.get(node.id) || { values: {}, states: {} };
       Object.assign(resolvedBindings, entry.values);
       bindingStates = entry.states;
@@ -14985,7 +15424,7 @@ async function render(document, context = {}) {
     }
     // Layout parameters and the block's own modifiers become SIMAI Framework
     // utilities on the block's element (utilities.mjs).
-    const own = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.modifierNotices)(node, { rules: context.options?.utilityRules });
+    const own = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.modifierNotices)(node, { rules: context.options?.utilityRules });
     notices.push(...own.notices);
     const utilities = [...new Set([...(byPart[''] || []), ...modifierUtilities(node, manifest), ...own.kept])];
     let renderer = unresolved
@@ -15007,19 +15446,19 @@ async function render(document, context = {}) {
     // The smart elements a block may print, held to their manifests (elements.mjs).
     const elements = {
       print: (name, inputs) => {
-        const printed = (0,_elements_mjs__WEBPACK_IMPORTED_MODULE_17__.printElement)(name, inputs, validateJsonSchema, `node:${node.id}`);
+        const printed = (0,_elements_mjs__WEBPACK_IMPORTED_MODULE_18__.printElement)(name, inputs, validateJsonSchema, `node:${node.id}`);
         diagnostics.push(...printed.diagnostics);
         return printed.html;
       },
     };
-    const html = await renderer({ node, slots, context, elements, resolvedBindings, ...(bindingStates ? { bindingStates } : {}), utilities, manifest, routes: routes.get(node.id), endpoint: (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.endpointName)(node), outlet: node.type === 'content.outlet' ? outlet : undefined, locale: normalized.document.locale ?? 'en' });
-    let drawn = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.withClasses)(html, node.id, utilities);
+    const html = await renderer({ node, slots, context, elements, resolvedBindings, ...(bindingStates ? { bindingStates } : {}), utilities, manifest, routes: routes.get(node.id), endpoint: (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.endpointName)(node), outlet: node.type === 'content.outlet' ? outlet : undefined, locale: normalized.document.locale ?? 'en' });
+    let drawn = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.withClasses)(html, node.id, utilities);
     // A parameter that reaches an inner element (a set's part): the renderer
     // marks it data-sf-composition-part; classes for a part it did not draw
     // are reported, never placed elsewhere.
     for (const [part, classes] of Object.entries(byPart)) {
       if (part === '' || !classes.length) continue;
-      const placed = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.withPartClasses)(drawn, node.id, part, classes);
+      const placed = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.withPartClasses)(drawn, node.id, part, classes);
       if (placed.found) drawn = placed.html;
       else notices.push(diagnostic('utility_part_missing', `node:${node.id}`, `${node.type} draws no ${part} part; ${classes.join(' ')} is left out`, { part }));
     }
@@ -15038,12 +15477,84 @@ async function render(document, context = {}) {
   };
 }
 
+// ------------------------------------------- media hand-off (edition 1.2)
+
+// A server export gets the pictures with the Document, never from the
+// network: {composition, media, assets} (contract
+// composition-media-handoff.v1.schema.json). media is keyed by a media
+// reference (media:<id>) or by an address the Document holds, each entry
+// {href} (an address by the URL rule) or {base64, mime?, width?, height?,
+// sha256?}; assets is keyed by node id (a diagram, a formula, an SVG's
+// raster), each a {base64, ...} entry. A picture is {bytes, mime, width?,
+// height?, sha256?}; its type is read from its bytes (PNG or JPEG) whatever
+// mime says, and anything else is no picture (an SVG asks for an asset).
+const HANDOFF_MAX_PICTURES = 100;
+const HANDOFF_MAX_BASE64 = 14_000_000;
+const PICTURE_SIGNATURES = [['image/png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]], ['image/jpeg', [0xff, 0xd8, 0xff]]];
+
+function handoffBytes(base64) {
+  if (typeof base64 !== 'string' || !base64 || base64.length > HANDOFF_MAX_BASE64 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(base64) || base64.length % 4 !== 0) return null;
+  try {
+    const binary = globalThis.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function handoffPicture(entry) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(entry)) return null;
+  const bytes = handoffBytes(entry.base64);
+  if (!bytes) return null;
+  const found = PICTURE_SIGNATURES.find(([, magic]) => magic.every((byte, index) => bytes[index] === byte));
+  if (!found) return null;
+  const size = (key) => (Number.isInteger(entry[key]) && entry[key] > 0 ? { [key]: entry[key] } : {});
+  return { bytes, mime: found[0], ...size('width'), ...size('height'), ...(typeof entry.sha256 === 'string' ? { sha256: entry.sha256 } : {}) };
+}
+
+/**
+ * The host hooks of a media hand-off {composition, media, assets}:
+ * {media(source, {node, field}), asset(node)}, for render, toMarkdown and
+ * the paged converters. media gives the address of an {href} entry and the
+ * picture of a {base64} entry (render and Markdown draw only an address, so
+ * a picture there stays media_unresolved); asset gives a node's picture.
+ * Whatever the hand-off does not hold is null: nothing is fetched.
+ */
+function hooksFromHandoff(handoff) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(handoff) || !(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(handoff.composition)) throw new TypeError('composition_handoff_invalid: a hand-off is {composition, media?, assets?}');
+  const media = handoff.media === undefined ? {} : handoff.media;
+  const assets = handoff.assets === undefined ? {} : handoff.assets;
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(media) || !(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(assets)) throw new TypeError('composition_handoff_invalid: media and assets are objects');
+  if (Object.keys(media).length + Object.keys(assets).length > HANDOFF_MAX_PICTURES) throw new TypeError(`composition_handoff_invalid: at most ${HANDOFF_MAX_PICTURES} entries`);
+  const pictures = new Map();
+  const picture = (table, key) => {
+    if (typeof key !== 'string' || !Object.hasOwn(table, key)) return null;
+    if (!pictures.has(table)) pictures.set(table, new Map());
+    const cache = pictures.get(table);
+    if (!cache.has(key)) cache.set(key, handoffPicture(table[key]));
+    return cache.get(key);
+  };
+  return Object.freeze({
+    media(source) {
+      if (typeof source !== 'string' || !Object.hasOwn(media, source)) return null;
+      const entry = media[source];
+      if ((0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(entry) && typeof entry.href === 'string') return entry.base64 === undefined && validUrl(entry.href) ? entry.href : null;
+      return picture(media, source);
+    },
+    asset(node) {
+      return picture(assets, typeof node === 'string' ? node : node?.id);
+    },
+  });
+}
+
 // ------------------------------------------------- one block editor (2026-11-03)
 
 const fits = (value, schema) => {
   const problems = [];
-  const responsive = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.isResponsive)(schema) && (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.isBreakpointValue)(value);
-  if (responsive) for (const entry of Object.values(value)) validateJsonSchema(entry, (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.valueSchema)(schema), '$', problems);
+  const responsive = (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.isResponsive)(schema) && (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.isBreakpointValue)(value);
+  if (responsive) for (const entry of Object.values(value)) validateJsonSchema(entry, (0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.valueSchema)(schema), '$', problems);
   else validateJsonSchema(value, schema, '$', problems);
   return problems.length === 0;
 };
@@ -15056,32 +15567,33 @@ const fits = (value, schema) => {
  */
 function validateTypeManifest(manifest, registry = undefined, options = {}) {
   const diagnostics = [];
-  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(manifest) || !(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_7__.isSchema)(manifest, 'simai.composition.type-manifest', 1)) return { valid: false, diagnostics: [diagnostic('composition_manifest_invalid', '$', 'A type manifest is simai.composition.type-manifest with schema_version 1')] };
-  diagnostics.push(...(0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.validateCatalogueFields)(manifest));
-  diagnostics.push(...(0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.validateParameterSets)(manifest));
-  diagnostics.push(...(0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.validateParameterDefaults)(manifest, fits));
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.isPlainObject)(manifest) || !(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_8__.isSchema)(manifest, 'simai.composition.type-manifest', 1)) return { valid: false, diagnostics: [diagnostic('composition_manifest_invalid', '$', 'A type manifest is simai.composition.type-manifest with schema_version 1')] };
+  diagnostics.push(...(0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.validateCatalogueFields)(manifest));
+  diagnostics.push(...(0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.validateParameterSets)(manifest));
+  diagnostics.push(...(0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.validateParameterDefaults)(manifest, fits));
   diagnostics.push(...validateModifierUtilities(manifest));
-  diagnostics.push(...(0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.validateUtilityDeclarations)((0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.expandParameterSets)(manifest)));
-  diagnostics.push(...(0,_data_mjs__WEBPACK_IMPORTED_MODULE_20__.validateDataDeclarations)(manifest, options.shapes));
+  diagnostics.push(...(0,_utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.validateUtilityDeclarations)((0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.expandParameterSets)(manifest)));
+  diagnostics.push(...(0,_data_mjs__WEBPACK_IMPORTED_MODULE_21__.validateDataDeclarations)(manifest, options.shapes));
   let resolved = normalizeRegistry(registry);
   if (resolved.types.get(manifest.type) !== manifest) {
     const others = [...resolved.types.values()].filter((entry) => entry.type !== manifest.type);
-    resolved = { types: new Map([...others, (0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.expandParameterSets)(manifest)].map((entry) => [entry.type, entry])), renderers: resolved.renderers };
+    resolved = { types: new Map([...others, (0,_parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.expandParameterSets)(manifest)].map((entry) => [entry.type, entry])), renderers: resolved.renderers };
   }
-  if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.isComposed)(manifest)) {
-    const again = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.defineComposedType)({ ...manifest, root: manifest.composed.root }, resolved, (document, current) => validate(document, current, options));
+  if ((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.isComposed)(manifest)) {
+    const again = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.defineComposedType)({ ...manifest, root: manifest.composed.root }, resolved, (document, current) => checkDocument(document, current, options));
     diagnostics.push(...again.diagnostics.map((entry) => ({ ...entry, path: entry.path.startsWith('$.root') ? `$.composed${entry.path.slice(1)}` : entry.path })));
     if (again.manifest && (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.stableStringify)(again.manifest.props_schema) !== (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.stableStringify)(manifest.props_schema)) diagnostics.push(diagnostic('composed_schema_drift', '$.props_schema', 'The exposed parameters do not match the tree: make the manifest with defineComposedType'));
     if (manifest.renderer?.kind !== 'builtin' || manifest.renderer?.name !== 'composed') diagnostics.push(diagnostic('composed_renderer_invalid', '$.renderer', 'A site block is drawn by the builtin renderer composed'));
   } else if (manifest.exposed !== undefined) diagnostics.push(diagnostic('composed_exposed_without_tree', '$.exposed', 'Only a site block (composed) exposes parameters'));
   if (Array.isArray(manifest.variants) && !diagnostics.some((entry) => entry.code.startsWith('variant'))) {
     for (const variant of manifest.variants) {
-      const node = (0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.instantiateVariant)(manifest, variant.id, { id: `variant-${variant.id}` });
-      const checked = validate({ ...(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_7__.schemaFields)('simai.composition.document', 1), id: 'variant-probe', profile: manifest.profiles[0], root: node }, resolved, options);
+      const node = (0,_catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.instantiateVariant)(manifest, variant.id, { id: `variant-${variant.id}` });
+      const checked = checkDocument({ ...(0,_schema_name_mjs__WEBPACK_IMPORTED_MODULE_8__.schemaFields)('simai.composition.document', 1), id: 'variant-probe', profile: manifest.profiles[0], root: node }, resolved, options);
       diagnostics.push(...checked.diagnostics.map((entry) => ({ ...entry, path: `$.variants.${variant.id}${entry.path.replace(/^\$\.root/u, '')}` })));
     }
   }
-  return { valid: diagnostics.length === 0, diagnostics };
+  // Pointers into the manifest, from the path (edition 1.2).
+  return { valid: diagnostics.length === 0, diagnostics: (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.withPointers)(diagnostics) };
 }
 
 // presentation.modifier_utilities (type manifest 1.5.0, G-39 2026-11-04): the
@@ -15108,7 +15620,7 @@ function validateModifierUtilities(manifest) {
 
 /** A site block's type manifest from what the block builder saved (composed.mjs). */
 function defineComposedType(definition, registry = undefined, options = {}) {
-  return (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.defineComposedType)(definition, normalizeRegistry(registry), (document, current) => validate(document, current, options));
+  return located((0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.defineComposedType)(definition, normalizeRegistry(registry), (document, current) => checkDocument(document, current, options)));
 }
 
 /**
@@ -15120,31 +15632,31 @@ function defineComposedType(definition, registry = undefined, options = {}) {
 function composedEditorFields(manifest, instance = undefined, options = {}) {
   const registry = normalizeRegistry(options.registry);
   const editors = [..._builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_EDITOR_MANIFESTS, ...(options.editorManifests || [])];
-  const made = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedEditorManifest)(manifest, registry, editors);
+  const made = (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedEditorManifest)(manifest, registry, editors);
   if (!made.manifest) return { valid: false, manifest: null, origins: {}, fields: [], diagnostics: made.diagnostics };
-  const projected = (0,_editor_mjs__WEBPACK_IMPORTED_MODULE_8__.projectEditorFields)(made.manifest, manifest, instance || { id: '', type: manifest.type }, options);
+  const projected = (0,_editor_mjs__WEBPACK_IMPORTED_MODULE_9__.projectEditorFields)(made.manifest, manifest, instance || { id: '', type: manifest.type }, options);
   const diagnostics = [...made.diagnostics, ...projected.diagnostics];
   return { valid: diagnostics.length === 0, manifest: made.manifest, origins: made.origins, fields: projected.fields, diagnostics };
 }
 
 /** Every instance of a site block moved to its type's current version; what the new version no longer has is reported. */
 function upgradeComposed(document, registry = undefined) {
-  return (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_19__.upgradeComposed)(document, normalizeRegistry(registry), fits);
+  return (0,_composed_mjs__WEBPACK_IMPORTED_MODULE_20__.upgradeComposed)(document, normalizeRegistry(registry), fits);
 }
 
 /** The markup of a smart element a block prints, from its manifest inputs: {html, diagnostics} (elements.mjs). */
 function printElement(name, inputs = {}) {
-  return (0,_elements_mjs__WEBPACK_IMPORTED_MODULE_17__.printElement)(name, inputs, validateJsonSchema);
+  return (0,_elements_mjs__WEBPACK_IMPORTED_MODULE_18__.printElement)(name, inputs, validateJsonSchema);
 }
 
 /** The problems of the smart elements in HTML a renderer wrote: attributes their manifests do not take (elements.mjs). */
 function checkPrintedElements(html) {
-  return (0,_elements_mjs__WEBPACK_IMPORTED_MODULE_17__.checkPrintedElements)(html, validateJsonSchema);
+  return (0,_elements_mjs__WEBPACK_IMPORTED_MODULE_18__.checkPrintedElements)(html, validateJsonSchema);
 }
 
 /** The problems of a host's answer to one source-port request. */
 function checkSourceAnswer(request, answer, options = {}) {
-  return (0,_data_mjs__WEBPACK_IMPORTED_MODULE_20__.checkSourceAnswer)(request, answer, { ...options, check: validateJsonSchema });
+  return (0,_data_mjs__WEBPACK_IMPORTED_MODULE_21__.checkSourceAnswer)(request, answer, { ...options, check: validateJsonSchema });
 }
 
 /**
@@ -15174,98 +15686,99 @@ function createSourcePort(host, options = {}) {
 
 const Composition = Object.freeze({
   BUILTIN_EDITOR_MANIFESTS: _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_EDITOR_MANIFESTS,
-  BUILTIN_FIELD_KINDS: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.BUILTIN_FIELD_KINDS,
+  BUILTIN_FIELD_KINDS: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.BUILTIN_FIELD_KINDS,
   BUILTIN_PORT_MANIFESTS: _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_PORT_MANIFESTS,
   EDITOR_FIELD_WORDS: _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.EDITOR_FIELD_WORDS_LIVE,
   EDITOR_WORDS_OWNER: _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.EDITOR_WORDS_OWNER,
-  Recipe: _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.Recipe,
-  applyFieldValue: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.applyFieldValue,
+  Recipe: _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.Recipe,
+  applyFieldValue: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.applyFieldValue,
   editorFieldMessages: _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.editorFieldMessages,
   loadEditorWords: _editor_words_runtime_mjs__WEBPACK_IMPORTED_MODULE_3__.loadEditorWords,
-  parseFieldSubmission: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.parseFieldSubmission,
-  renderFieldFallback: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.renderFieldFallback,
-  resolveFieldKind: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.resolveFieldKind,
-  validateFieldKinds: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.validateFieldKinds,
-  validateFieldValue: _fields_mjs__WEBPACK_IMPORTED_MODULE_9__.validateFieldValue,
-  VALUE_TYPES: _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.VALUE_TYPES,
-  checkPortValue: _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.checkPortValue,
-  checkFragmentDescriptor: _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.checkFragmentDescriptor,
-  FRAGMENT_DESCRIPTOR_SCHEMA: _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.FRAGMENT_DESCRIPTOR_SCHEMA,
-  publishEffects: _fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.publishEffects,
-  createPortRegistry: _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.createPortRegistry,
-  defineCompositionScope: _routing_mjs__WEBPACK_IMPORTED_MODULE_13__.defineCompositionScope,
+  parseFieldSubmission: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.parseFieldSubmission,
+  renderFieldFallback: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.renderFieldFallback,
+  resolveFieldKind: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.resolveFieldKind,
+  validateFieldKinds: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.validateFieldKinds,
+  validateFieldValue: _fields_mjs__WEBPACK_IMPORTED_MODULE_10__.validateFieldValue,
+  VALUE_TYPES: _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.VALUE_TYPES,
+  checkPortValue: _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.checkPortValue,
+  checkFragmentDescriptor: _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.checkFragmentDescriptor,
+  FRAGMENT_DESCRIPTOR_SCHEMA: _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.FRAGMENT_DESCRIPTOR_SCHEMA,
+  publishEffects: _fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.publishEffects,
+  createPortRegistry: _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.createPortRegistry,
+  defineCompositionScope: _routing_mjs__WEBPACK_IMPORTED_MODULE_14__.defineCompositionScope,
   startInlineEdit,
-  normalizeInline: _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.normalizeInline,
-  inlineText: _inline_model_mjs__WEBPACK_IMPORTED_MODULE_12__.inlineText,
+  normalizeInline: _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.normalizeInline,
+  inlineText: _inline_model_mjs__WEBPACK_IMPORTED_MODULE_13__.inlineText,
   BUILTIN_TYPE_MANIFESTS: _builtins_mjs__WEBPACK_IMPORTED_MODULE_0__.BUILTIN_TYPE_MANIFESTS,
   createRegistry,
   extendRegistry,
   compositionTypeFromSmartManifest,
-  describeRegions: _regions_mjs__WEBPACK_IMPORTED_MODULE_11__.describeRegions,
+  describeRegions: _regions_mjs__WEBPACK_IMPORTED_MODULE_12__.describeRegions,
   normalize,
-  projectDocumentEditorFields: _editor_mjs__WEBPACK_IMPORTED_MODULE_8__.projectDocumentEditorFields,
-  projectEditorFields: _editor_mjs__WEBPACK_IMPORTED_MODULE_8__.projectEditorFields,
+  hooksFromHandoff,
+  projectDocumentEditorFields: _editor_mjs__WEBPACK_IMPORTED_MODULE_9__.projectDocumentEditorFields,
+  projectEditorFields: _editor_mjs__WEBPACK_IMPORTED_MODULE_9__.projectEditorFields,
   render,
-  resolveRecipe: _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.resolveRecipe,
-  parseRecipeJson: _recipe_mjs__WEBPACK_IMPORTED_MODULE_10__.parseRecipeJson,
+  resolveRecipe: _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.resolveRecipe,
+  parseRecipeJson: _recipe_mjs__WEBPACK_IMPORTED_MODULE_11__.parseRecipeJson,
   stableStringify: _canonical_mjs__WEBPACK_IMPORTED_MODULE_6__.stableStringify,
   validate,
-  validateEditorManifest: _editor_mjs__WEBPACK_IMPORTED_MODULE_8__.validateEditorManifest,
+  validateEditorManifest: _editor_mjs__WEBPACK_IMPORTED_MODULE_9__.validateEditorManifest,
   // One block editor (2026-11-03): catalogue, layout utilities, own
   // modifiers, site blocks, named places and data.
-  BINDING_STATES: _data_mjs__WEBPACK_IMPORTED_MODULE_20__.BINDING_STATES,
-  BUILTIN_CATALOGUE: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.BUILTIN_CATALOGUE,
-  BUILTIN_CATALOGUE_ALSO_IN: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.BUILTIN_CATALOGUE_ALSO_IN,
-  BUILTIN_CATALOGUE_ICONS: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.BUILTIN_CATALOGUE_ICONS,
-  CATALOGUE_GROUPS: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_GROUPS,
-  CATALOGUE_GROUP_ALIASES: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_GROUP_ALIASES,
-  CATALOGUE_GROUP_TABLE: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_GROUP_TABLE,
-  CATALOGUE_TABS: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.CATALOGUE_TABS,
-  DATA_SHAPES: _data_mjs__WEBPACK_IMPORTED_MODULE_20__.DATA_SHAPES,
-  SOURCE_PORT: _data_mjs__WEBPACK_IMPORTED_MODULE_20__.SOURCE_PORT,
-  UTILITY_BREAKPOINTS: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.UTILITY_BREAKPOINTS,
-  bindingSettings: _data_mjs__WEBPACK_IMPORTED_MODULE_20__.bindingSettings,
-  catalogue: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.catalogue,
-  catalogueEntry: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.catalogueEntry,
-  entryGroups: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.entryGroups,
-  checkModifiers: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.checkModifiers,
+  BINDING_STATES: _data_mjs__WEBPACK_IMPORTED_MODULE_21__.BINDING_STATES,
+  BUILTIN_CATALOGUE: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.BUILTIN_CATALOGUE,
+  BUILTIN_CATALOGUE_ALSO_IN: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.BUILTIN_CATALOGUE_ALSO_IN,
+  BUILTIN_CATALOGUE_ICONS: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.BUILTIN_CATALOGUE_ICONS,
+  CATALOGUE_GROUPS: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_GROUPS,
+  CATALOGUE_GROUP_ALIASES: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_GROUP_ALIASES,
+  CATALOGUE_GROUP_TABLE: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_GROUP_TABLE,
+  CATALOGUE_TABS: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.CATALOGUE_TABS,
+  DATA_SHAPES: _data_mjs__WEBPACK_IMPORTED_MODULE_21__.DATA_SHAPES,
+  SOURCE_PORT: _data_mjs__WEBPACK_IMPORTED_MODULE_21__.SOURCE_PORT,
+  UTILITY_BREAKPOINTS: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.UTILITY_BREAKPOINTS,
+  bindingSettings: _data_mjs__WEBPACK_IMPORTED_MODULE_21__.bindingSettings,
+  catalogue: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.catalogue,
+  catalogueEntry: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.catalogueEntry,
+  entryGroups: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.entryGroups,
+  checkModifiers: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.checkModifiers,
   checkSourceAnswer,
   composedEditorFields,
-  composedInstance: _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedInstance,
-  composedPart: _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedPart,
-  composedTextPaths: _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.composedTextPaths,
-  createShapeRegistry: _data_mjs__WEBPACK_IMPORTED_MODULE_20__.createShapeRegistry,
+  composedInstance: _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedInstance,
+  composedPart: _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedPart,
+  composedTextPaths: _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.composedTextPaths,
+  createShapeRegistry: _data_mjs__WEBPACK_IMPORTED_MODULE_21__.createShapeRegistry,
   createSourcePort,
   defineComposedType,
-  demoData: _data_mjs__WEBPACK_IMPORTED_MODULE_20__.demoData,
-  PARAMETER_SETS: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.PARAMETER_SETS,
-  PRINTED_ELEMENTS: _elements_mjs__WEBPACK_IMPORTED_MODULE_17__.PRINTED_ELEMENTS,
+  demoData: _data_mjs__WEBPACK_IMPORTED_MODULE_21__.demoData,
+  PARAMETER_SETS: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.PARAMETER_SETS,
+  PRINTED_ELEMENTS: _elements_mjs__WEBPACK_IMPORTED_MODULE_18__.PRINTED_ELEMENTS,
   checkPrintedElements,
-  elementInputs: _elements_mjs__WEBPACK_IMPORTED_MODULE_17__.elementInputs,
-  effectiveProps: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.effectiveProps,
-  expandParameterSets: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.expandParameterSets,
-  parameterSetFields: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.parameterSetFields,
+  elementInputs: _elements_mjs__WEBPACK_IMPORTED_MODULE_18__.elementInputs,
+  effectiveProps: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.effectiveProps,
+  expandParameterSets: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.expandParameterSets,
+  parameterSetFields: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.parameterSetFields,
   printElement,
-  withParameterSetFields: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_18__.withParameterSetFields,
-  expandComposed: _composed_mjs__WEBPACK_IMPORTED_MODULE_19__.expandComposed,
-  instantiateVariant: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.instantiateVariant,
-  ownModifiers: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.ownModifiers,
-  slotAccepts: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.slotAccepts,
-  slotPlaces: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_16__.slotPlaces,
+  withParameterSetFields: _parameter_sets_mjs__WEBPACK_IMPORTED_MODULE_19__.withParameterSetFields,
+  expandComposed: _composed_mjs__WEBPACK_IMPORTED_MODULE_20__.expandComposed,
+  instantiateVariant: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.instantiateVariant,
+  ownModifiers: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.ownModifiers,
+  slotAccepts: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.slotAccepts,
+  slotPlaces: _catalogue_mjs__WEBPACK_IMPORTED_MODULE_17__.slotPlaces,
   upgradeComposed,
-  utilityClasses: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityClasses,
-  utilityClassSpace: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityClassSpace,
-  utilityPartClasses: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.utilityPartClasses,
+  utilityClasses: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityClasses,
+  utilityClassSpace: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityClassSpace,
+  utilityPartClasses: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.utilityPartClasses,
   validateTypeManifest,
-  valuesByBreakpoint: _utilities_mjs__WEBPACK_IMPORTED_MODULE_15__.valuesByBreakpoint,
+  valuesByBreakpoint: _utilities_mjs__WEBPACK_IMPORTED_MODULE_16__.valuesByBreakpoint,
 });
 
 if (typeof globalThis !== 'undefined') {
   globalThis.SF = globalThis.SF || {};
   globalThis.SF.Composition = Composition;
-  (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_13__.defineCompositionScope)();
-  (0,_fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.definePageHost)();
-  (0,_fragments_mjs__WEBPACK_IMPORTED_MODULE_14__.defineFragmentBoundary)();
+  (0,_routing_mjs__WEBPACK_IMPORTED_MODULE_14__.defineCompositionScope)();
+  (0,_fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.definePageHost)();
+  (0,_fragments_mjs__WEBPACK_IMPORTED_MODULE_15__.defineFragmentBoundary)();
 }
 
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (Composition);
@@ -16560,6 +17073,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   objectAt: () => (/* binding */ objectAt),
 /* harmony export */   replaceRange: () => (/* binding */ replaceRange),
 /* harmony export */   safeHref: () => (/* binding */ safeHref),
+/* harmony export */   segmentOrigins: () => (/* binding */ segmentOrigins),
 /* harmony export */   setLink: () => (/* binding */ setLink),
 /* harmony export */   sliceInline: () => (/* binding */ sliceInline),
 /* harmony export */   toSegments: () => (/* binding */ toSegments),
@@ -16899,6 +17413,35 @@ function normalizeInline(content) {
   return fromSegments(toSegments(content));
 }
 
+/**
+ * Where each segment of the normalized content stands in the stored array
+ * (contract edition 1.2): [entry, child] per segment of
+ * toSegments(normalizeInline(content)) (of toSegments(content) when
+ * normalized is false), child the index inside a link or null. Normalising merges runs and flattens links, so a segment's index is
+ * not an entry's; offsets are kept, and a segment belongs to the stored
+ * entry (or link child) its first offset falls in.
+ */
+function segmentOrigins(content, { normalized = true } = {}) {
+  const list = Array.isArray(content) ? content : [];
+  const spans = [];
+  let offset = 0;
+  const span = (entry, child, parts) => {
+    const length = inlineLength(parts);
+    if (length) spans.push([offset, offset + length, entry, child]);
+    offset += length;
+  };
+  list.forEach((entry, index) => {
+    if (entry?.type === 'link' && Array.isArray(entry.children)) entry.children.forEach((child, at) => span(index, at, [{ ...entry, children: [child] }]));
+    else span(index, null, [entry]);
+  });
+  let at = 0;
+  return toSegments(normalized ? normalizeInline(list) : list).map(({ text }) => {
+    const found = spans.find(([start, end]) => at >= start && at < end) || spans.at(-1) || [0, 0, 0, null];
+    at += text.length;
+    return [found[2], found[3]];
+  });
+}
+
 /** The text of the text runs, a line feed for each break; atoms and opaque nodes add nothing. */
 function inlineText(content) {
   return toSegments(content).filter(({ node }) => !node).map((segment) => (segment.break ? '\n' : segment.text)).join('');
@@ -16993,7 +17536,7 @@ function replaceRange(content, start, end, inserted) {
   return fromSegments([...before, ...inserted, ...after]);
 }
 
-/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = ({ INLINE_FIELD_BLANK, INLINE_FIELD_REF, fieldLoss, fieldsAsText, inlineFieldSchema, isInlineField, isFieldFilled, INLINE_EXTENSION_KEY, INLINE_FORBIDDEN_KEYS, INLINE_RESERVED_KEYS, inlineExtensions, isInlineExtensionKey, INLINE_COMPONENTS, INLINE_MARKS, INLINE_MODEL_VERSION, INLINE_OBJECT, breakSegment, fromSegments, inlineComponentSchemas, inlineComponentView, inlineLength, inlineText, isInlineComponent, marksIn, normalizeInline, objectAt, replaceRange, safeHref, setLink, sliceInline, toSegments, toggleMark });
+/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = ({ INLINE_FIELD_BLANK, INLINE_FIELD_REF, fieldLoss, fieldsAsText, inlineFieldSchema, isInlineField, isFieldFilled, INLINE_EXTENSION_KEY, INLINE_FORBIDDEN_KEYS, INLINE_RESERVED_KEYS, inlineExtensions, isInlineExtensionKey, INLINE_COMPONENTS, INLINE_MARKS, INLINE_MODEL_VERSION, INLINE_OBJECT, breakSegment, fromSegments, inlineComponentSchemas, inlineComponentView, inlineLength, inlineText, isInlineComponent, marksIn, normalizeInline, objectAt, replaceRange, safeHref, setLink, segmentOrigins, sliceInline, toSegments, toggleMark });
 
 
 /***/ },
@@ -17037,7 +17580,7 @@ __webpack_require__.r(__webpack_exports__);
 // (2026-11-03): `.container` sets no inline margins, so a container is
 // centred only with `m-inline-auto`; `max-container-N` widens a `.container`
 // that is its descendant (`.max-container-N .container`, from the desktop
-// breakpoint), never one on the same element; and `container max-w-prose` on
+// breakpoint), never one on the same element; and `container measure` on
 // one element is decided by which sheet comes later, which the Loader does
 // not fix. So width reaches three elements: the block's own (wide:
 // max-container-7), its `frame` part (the centred container) and its
@@ -17061,7 +17604,7 @@ const PARAMETER_SET_OWNER = 'simai/framework';
 // on-surface roles, read on it (the composition sheet switches those roles
 // inside it, as bg-surface-container switches on-surface-variant).
 const BACKGROUND_CLASSES = {
-  surface: 'bg-surface',
+  surface: 'bg-surface-area',
   container: 'bg-surface-container',
   primary: 'bg-primary-container',
   secondary: 'bg-secondary-container',
@@ -17109,7 +17652,7 @@ const PARAMETER_SETS = Object.freeze({
         'x-simai-utility': [
           { values: { wide: 'max-container-7' } },
           { part: 'frame', values: { narrow: 'container m-inline-auto', normal: 'container m-inline-auto', wide: 'container m-inline-auto' } },
-          { part: 'content', values: { narrow: 'max-w-prose m-inline-auto' } },
+          { part: 'content', values: { narrow: 'measure m-inline-auto' } },
         ],
       },
     },
@@ -18900,6 +19443,281 @@ function withUnversionedSchema(document) {
 
 /***/ },
 
+/***/ "70cafff85685"
+(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   childrenOf: () => (/* binding */ childrenOf),
+/* harmony export */   clone: () => (/* binding */ clone),
+/* harmony export */   "default": () => (__WEBPACK_DEFAULT_EXPORT__),
+/* harmony export */   freshCopy: () => (/* binding */ freshCopy),
+/* harmony export */   idMaker: () => (/* binding */ idMaker),
+/* harmony export */   idsOf: () => (/* binding */ idsOf),
+/* harmony export */   insertAt: () => (/* binding */ insertAt),
+/* harmony export */   isPlainObject: () => (/* reexport safe */ _canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject),
+/* harmony export */   locate: () => (/* binding */ locate),
+/* harmony export */   nodeAt: () => (/* binding */ nodeAt),
+/* harmony export */   pointerFrom: () => (/* binding */ pointerFrom),
+/* harmony export */   pointerOf: () => (/* binding */ pointerOf),
+/* harmony export */   pointerToken: () => (/* binding */ pointerToken),
+/* harmony export */   removeAt: () => (/* binding */ removeAt),
+/* harmony export */   same: () => (/* binding */ same),
+/* harmony export */   slotList: () => (/* binding */ slotList),
+/* harmony export */   walk: () => (/* binding */ walk),
+/* harmony export */   withPointer: () => (/* binding */ withPointer),
+/* harmony export */   withPointers: () => (/* binding */ withPointers),
+/* harmony export */   within: () => (/* binding */ within)
+/* harmony export */ });
+/* harmony import */ var _canonical_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("6f489cc65b77");
+// The block tree of a Composition Document: where a node stands, its
+// ancestors, its children in slot order, new ids and copies with new ids.
+// Pure functions over plain JSON; nothing here knows about the page.
+//
+// Provenance: the shared editing parts of SIMAI Editor (ui-editor
+// package/src/smart/editor/js/tree.mjs) were moved into the SIMAI Framework
+// core by their rightholder, Rim Zabarov (owner decision 2026-11-10,
+// composition F3.1). This file is written for the Framework and is licensed
+// with it (REUSE.toml: Apache-2.0); no SIMAI Editor code is imported.
+
+
+
+
+/** A deep copy of plain JSON; undefined stays undefined. */
+const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+
+/** Whether two plain JSON values are the same (key order counts). */
+const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+
+/** The children of a node in slot order: [{slot, index, node}]. */
+function childrenOf(node) {
+  const out = [];
+  for (const [slot, list] of Object.entries((0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(node?.slots) ? node.slots : {})) {
+    (Array.isArray(list) ? list : []).forEach((child, index) => out.push({ slot, index, node: child }));
+  }
+  return out;
+}
+
+/** Calls visit(node, parent, slot, index) for every node, parents first; visit returns false to skip a node's children. */
+function walk(root, visit, parent = null, slot = '', index = 0) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(root)) return;
+  if (visit(root, parent, slot, index) === false) return;
+  for (const child of childrenOf(root)) walk(child.node, visit, root, child.slot, child.index);
+}
+
+/** Where a node stands: {node, parent, slot, index, ancestors} (ancestors from the root down to the parent), or null. */
+function locate(root, id) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(root) || id === undefined || id === null) return null;
+  if (root.id === id) return { node: root, parent: null, slot: '', index: 0, ancestors: [] };
+  const trail = [root];
+  const search = (node) => {
+    for (const child of childrenOf(node)) {
+      if (child.node?.id === id) return { node: child.node, parent: node, slot: child.slot, index: child.index, ancestors: [...trail] };
+      trail.push(child.node);
+      const found = search(child.node);
+      trail.pop();
+      if (found) return found;
+    }
+    return null;
+  };
+  return search(root);
+}
+
+/** Every id of a subtree, added to `into`. */
+function idsOf(node, into = new Set()) {
+  walk(node, (current) => {
+    if (current.id !== undefined) into.add(current.id);
+  });
+  return into;
+}
+
+/**
+ * Makes ids `<prefix><n>` (n in base 36) that no node of the tree holds;
+ * the ids it gives are taken too. next.reserve(node) marks a subtree's ids
+ * taken (a node inserted from outside).
+ */
+function idMaker(root, prefix = 'e') {
+  const taken = idsOf(root);
+  let count = taken.size;
+  const next = () => {
+    let id;
+    do id = `${prefix}${(count += 1).toString(36)}`;
+    while (taken.has(id));
+    taken.add(id);
+    return id;
+  };
+  next.reserve = (node) => idsOf(node, taken);
+  next.taken = (id) => taken.has(id);
+  return next;
+}
+
+/**
+ * A copy of a subtree with new ids all through it. Runtime links inside the
+ * copy follow the ids: a binding with owner 'section' and ref '<id>#<state>'
+ * points at the copied node.
+ */
+function freshCopy(node, next) {
+  const copy = clone(node);
+  const map = new Map();
+  walk(copy, (current) => {
+    const id = next();
+    map.set(current.id, id);
+    current.id = id;
+  });
+  walk(copy, (current) => {
+    if (!Array.isArray(current.bindings)) return;
+    current.bindings = current.bindings.map((binding) => {
+      if (binding?.owner !== 'section' || typeof binding.ref !== 'string') return binding;
+      const [from, state] = binding.ref.split('#');
+      return map.has(from) ? { ...binding, ref: `${map.get(from)}#${state}` } : binding;
+    });
+  });
+  return copy;
+}
+
+/** The list of a slot, made when it is missing. */
+function slotList(node, slot) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(node.slots)) node.slots = {};
+  if (!Array.isArray(node.slots[slot])) node.slots[slot] = [];
+  return node.slots[slot];
+}
+
+/** Puts a node into a slot at an index (clamped to the list). */
+function insertAt(parent, slot, index, node) {
+  const list = slotList(parent, slot);
+  list.splice(Math.max(0, Math.min(index, list.length)), 0, node);
+}
+
+/** Takes the node at an index out of a slot; null when there is none. */
+function removeAt(parent, slot, index) {
+  const list = parent?.slots?.[slot];
+  if (!Array.isArray(list)) return null;
+  return list.splice(index, 1)[0] ?? null;
+}
+
+/** Whether `id` stands inside the subtree of `ancestorId` (or is it). */
+function within(root, ancestorId, id) {
+  const at = locate(root, ancestorId);
+  return Boolean(at && locate(at.node, id));
+}
+
+// Where a report entry points (contract edition 1.2): a JSON Pointer
+// (RFC 6901) from the Document reported on, and the id of the nearest node.
+// A loss or a diagnostic keeps its 1.1 `path` byte for byte beside them
+// (deprecated, removed only in edition 2.0.0, not before 2027-06-30).
+
+/** One RFC 6901 reference token. */
+const pointerToken = (key) => String(key).replaceAll('~', '~0').replaceAll('/', '~1');
+
+/** The JSON Pointer of a list of keys. */
+const pointerFrom = (keys) => keys.map((key) => `/${pointerToken(key)}`).join('');
+
+// The keys of the `$`-form: `.name` and `[index]` steps after a start. A key
+// may hold a dot (an extension key vendor.example:feature): with the value
+// the path starts at, the longest key it holds wins.
+function stepsOf(rest, start = undefined) {
+  const keys = [];
+  let value = start;
+  let at = 0;
+  while (at < rest.length) {
+    const index = /^\[(\d+)\]/u.exec(rest.slice(at));
+    if (index) {
+      keys.push(Number(index[1]));
+      value = Array.isArray(value) ? value[Number(index[1])] : undefined;
+      at += index[0].length;
+      continue;
+    }
+    if (rest[at] !== '.') return null;
+    const tail = rest.slice(at + 1);
+    const plain = /^[^.[\]]+/u.exec(tail);
+    if (!plain) return null;
+    let key = plain[0];
+    if ((0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(value) && !Object.hasOwn(value, key)) {
+      const held = Object.keys(value).filter((name) => tail.startsWith(name) && /^(?:$|[.[])/u.test(tail.slice(name.length))).sort((left, right) => right.length - left.length)[0];
+      if (held) key = held;
+    }
+    keys.push(key);
+    value = (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(value) ? value[key] : undefined;
+    at += 1 + key.length;
+  }
+  return keys;
+}
+
+/** Calls visit(node, pointer) for every node of a Document's tree, the root first. */
+function eachNode(root, visit, pointer = '/root') {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(root)) return;
+  visit(root, pointer);
+  for (const { slot, index, node } of childrenOf(root)) eachNode(node, visit, `${pointer}/slots/${pointerToken(slot)}/${index}`);
+}
+
+/**
+ * The JSON Pointer of a report path: the `$`-form (`$.root.slots.default[2].data.src`)
+ * as it stands, the node-anchored form (`node:<id>.data.src`) through the
+ * Document. '' is the whole Document; null when the path names nothing it can follow.
+ */
+function pointerOf(path, document = undefined) {
+  if (typeof path !== 'string') return null;
+  if (path === '' || path === '$') return '';
+  if (path.startsWith('$')) {
+    const keys = stepsOf(path.slice(1), document);
+    return keys ? pointerFrom(keys) : null;
+  }
+  if (!path.startsWith('node:') || !(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(document)) return null;
+  const anchored = path.slice(5);
+  let best = null;
+  eachNode(document.root, (node, pointer) => {
+    if (typeof node.id !== 'string' || !anchored.startsWith(node.id)) return;
+    const next = anchored.charAt(node.id.length);
+    if (next !== '' && next !== '.' && next !== '[') return;
+    if (!best || node.id.length > best.id.length) best = { id: node.id, pointer, node };
+  });
+  if (!best) return null;
+  const keys = stepsOf(anchored.slice(best.id.length), best.node);
+  return keys ? `${best.pointer}${pointerFrom(keys)}` : null;
+}
+
+/** The id of the nearest node a pointer stands in (the node itself or its closest ancestor), or null. */
+function nodeAt(document, pointer) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(document) || typeof pointer !== 'string' || !pointer.startsWith('/root')) return null;
+  const keys = pointer.split('/').slice(1).map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~'));
+  let value = document.root;
+  let nearest = (0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(value) && typeof value.id === 'string' ? value.id : null;
+  // A node stands at /root and at slots/<name>/<index> under a node.
+  for (let index = 1; index + 2 < keys.length; index += 3) {
+    if (keys[index] !== 'slots' || !(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(value?.slots)) break;
+    const list = value.slots[keys[index + 1]];
+    const child = Array.isArray(list) && /^(0|[1-9]\d*)$/u.test(keys[index + 2] ?? '') ? list[Number(keys[index + 2])] : undefined;
+    if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(child)) break;
+    value = child;
+    if (typeof child.id === 'string') nearest = child.id;
+  }
+  return nearest;
+}
+
+/**
+ * A report entry with `pointer` and `node` beside its `path`: {code, pointer,
+ * node?, path, ...}. An entry that already has a pointer keeps it (a
+ * producer that knows the stored address better, an outlet's content).
+ */
+function withPointer(entry, document = undefined) {
+  if (!(0,_canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject)(entry) || typeof entry.path !== 'string') return entry;
+  // Settled already: an entry with its node, or one about another Document (`in`).
+  if (typeof entry.pointer === 'string' && ('node' in entry || entry.in !== undefined)) return entry;
+  const pointer = typeof entry.pointer === 'string' ? entry.pointer : pointerOf(entry.path, document);
+  if (pointer === null) return entry;
+  const node = nodeAt(document, pointer);
+  const { code, pointer: _pointer, ...rest } = entry;
+  return { code, pointer, ...(node !== null ? { node } : {}), ...rest };
+}
+
+/** A list of report entries, each with its pointer and node. */
+const withPointers = (entries, document = undefined) => (Array.isArray(entries) ? entries.map((entry) => withPointer(entry, document)) : entries);
+
+/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = ({ childrenOf, clone, freshCopy, idMaker, idsOf, insertAt, isPlainObject: _canonical_mjs__WEBPACK_IMPORTED_MODULE_0__.isPlainObject, locate, nodeAt, pointerFrom, pointerOf, pointerToken, removeAt, same, slotList, walk, withPointer, withPointers, within });
+
+
+/***/ },
+
 /***/ "b88de35f4919"
 (__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
 
@@ -19666,7 +20484,9 @@ __webpack_require__.r(__webpack_exports__);
 // unchanged: the person keeps their version (a new save against the stored
 // revision) or takes the stored one. An unavailable save is repeated with the
 // same input and the same client_key, after retry_after when the host gave
-// it; session-expired waits for retry() after sign-in.
+// it; session-expired waits for retry() after sign-in. With the capabilities
+// publish and history the session also publishes, rolls back, lists the
+// history and restores a draft (port editions 1.0.0-1.0.3 name them alike).
 
 const DOCUMENT_PORT = "simai.document-port";
 
@@ -19915,6 +20735,74 @@ class DocumentSession {
         return true;
     }
 
+    // Publish and history through the editor (owner 2026-12-10): the editor
+    // sends the port's own intents when the port announces the capability,
+    // and shows the answer where the button was pressed. A page saves first:
+    // only a revision the storage holds is published or taken back from.
+
+    /** The live publication the element answered on load, or null. */
+    get published() {
+        return this.element?.published ?? null;
+    }
+
+    /** Whether the port publishes (capability publish) and the reader may. */
+    get canPublish() {
+        return this.capabilities.has("publish") && this.rights.publish === true;
+    }
+
+    /** Whether the port keeps the element's drafts (capability history). */
+    get hasHistory() {
+        return this.capabilities.has("history");
+    }
+
+    /** Whether nothing is unsaved or on its way: the revision is the page as shown. */
+    get settled() {
+        return Boolean(this.element) && !this.pending && !this.flight && this.state === "ready";
+    }
+
+    /** document.publish of the current draft revision. */
+    async publish() {
+        if (this.closed || !this.canPublish || !this.settled) return {answer: "refused", reason: "unsaved"};
+        const answer = await this.send("document.publish", {revision: this.revision, client_key: this.key(), expected_published: this.published?.id ?? null});
+        if (this.closed) return answer;
+        if (answer.answer === "applied" && answer.data?.publication) this.element = {...this.element, published: answer.data.publication};
+        this.emit("state");
+        return answer;
+    }
+
+    /** document.rollback: an earlier publication published again. */
+    async rollback(publication) {
+        if (this.closed || !this.canPublish) return {answer: "refused", reason: "capability-not-provided"};
+        const answer = await this.send("document.rollback", {publication, client_key: this.key(), expected_published: this.published?.id ?? null});
+        if (this.closed) return answer;
+        if (answer.answer === "applied" && answer.data?.publication) this.element = {...this.element, published: answer.data.publication};
+        this.emit("state");
+        return answer;
+    }
+
+    /** history.list, newest first: {drafts, publications, more} on applied. */
+    async history({limit = 20, before, beforePublication} = {}) {
+        if (this.closed || !this.hasHistory) return {answer: "refused", reason: "capability-not-provided"};
+        const payload = {limit};
+        if (before) payload.before = before;
+        if (beforePublication) payload.before_publication = beforePublication;
+        return this.send("history.list", payload);
+    }
+
+    /** document.restore: a draft revision taken back as a new one; the page is replaced by it. */
+    async restore(revision) {
+        if (this.closed || !this.hasHistory || !this.settled) return {answer: "refused", reason: "unsaved"};
+        const answer = await this.send("document.restore", {revision, expected_revision: this.revision, client_key: this.key()});
+        if (this.closed) return answer;
+        if (answer.answer === "applied") {
+            const data = answer.data ?? {};
+            this.element = {...this.element, revision: data.revision ?? this.revision, values: {...(this.element?.values ?? {}), ...(data.values ?? {})}};
+            this.emit("taken");
+            this.set("ready");
+        } else this.emit("state");
+        return answer;
+    }
+
     close() {
         this.closed = true;
         if (this.timer) this.timers.clearTimeout(this.timer);
@@ -19993,6 +20881,10 @@ const DOCUMENT = {schema: "simai.composition.document", schema_version: 1};
 // passed; the others start a mode, or (the builder's save) check the site block themselves.
 const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "saveBuilder"]);
 const HISTORY = new Set(["undo", "redo"]);
+// What writes into one block's own content or settings, its id first: never
+// into a foreign or unknown block (desk return R1, 1.8.0 round 1). Moving and
+// deleting such a block stay open.
+const OWN_WRITES = new Set(["joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
 // The changes that write a value into a block that is already there. They
 // may not leave a value the block's own schema requires empty (G-31: a
 // required field cleared). Every other change (a block inserted, moved,
@@ -20125,6 +21017,7 @@ class EditorModel {
             const change = this[name];
             this[name] = (...args) => {
                 if (this.readOnly && !(this.historyOpen && HISTORY.has(name))) return false;
+                if (OWN_WRITES.has(name) && this.isForeign(args[0])) return false;
                 if (this.checking) return change.apply(this, args);
                 if (UNCHECKED.has(name)) {
                     // The check's count is read again after a change it did not see.
@@ -20316,6 +21209,17 @@ class EditorModel {
         return Boolean(node && (0,_core_js_composition_composed_mjs__WEBPACK_IMPORTED_MODULE_2__.textFields)(this.manifestOf(node.type)).includes("content"));
     }
 
+    /**
+     * A block the editor shows but cannot edit (owner 2026-12-10): a type
+     * this host did not register, or a preserved block of another editor
+     * (content.foreign, a Docara directive). It is moved and deleted like any
+     * block, never typed in, and kept as it is on save.
+     */
+    isForeign(id) {
+        const node = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(this.doc.root, id)?.node;
+        return Boolean(node && (node.type === "content.foreign" || !this.manifestOf(node.type)));
+    }
+
     /** The node a drawn id edits text of: a part of a site block is its tree node. */
     textNode(id) {
         const own = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(this.doc.root, id)?.node;
@@ -20505,6 +21409,33 @@ class EditorModel {
             node = next;
         }
         return {node, key};
+    }
+
+    /**
+     * The block a storage's diagnostic points at (owner 2026-12-10: a refused
+     * save shows the block, not the product's text), or null. The port gives
+     * path as a string; three spellings are read: the Framework check's
+     * ($.root.slots.<slot>[i]...), a JSON Pointer into the Document, alone or
+     * under /values/<language> (/root/slots/<slot>/<i>/...), and node:<id>.
+     */
+    blockAtPortPath(path) {
+        const text = String(path ?? "");
+        const named = /^node:(.+)$/u.exec(text);
+        if (named) return this.node(named[1]) ? named[1] : null;
+        let node = null;
+        if (text.startsWith("$.root")) node = this.atPath(text).node;
+        else {
+            const steps = text.split("/").slice(1).map((step) => step.replace(/~1/gu, "/").replace(/~0/gu, "~"));
+            const start = steps[0] === "values" ? 2 : 0;
+            if (steps[start] !== "root") return null;
+            node = this.doc.root;
+            for (let i = start + 1; i + 2 <= steps.length && steps[i] === "slots"; i += 3) {
+                const next = node?.slots?.[steps[i + 1]]?.[Number(steps[i + 2])];
+                if (!next) break;
+                node = next;
+            }
+        }
+        return node && node !== this.doc.root ? node.id : null;
     }
 
     /** What the check finds now: Composition.validate's diagnostics (empty when valid). */
@@ -21744,7 +22675,10 @@ class EditorModel {
     }
 
     validate() {
-        return _core_js_composition_index_mjs__WEBPACK_IMPORTED_MODULE_0__["default"].validate(this.doc, this.registry);
+        // A block of a type this host does not know, or a preserved foreign
+        // one, is kept and shown as a locked area (owner 2026-12-10): it is a
+        // notice, not a refusal, so the page is still saved with it.
+        return _core_js_composition_index_mjs__WEBPACK_IMPORTED_MODULE_0__["default"].validate(this.doc, this.registry, {unknown: "placeholder"});
     }
 }
 
@@ -22133,21 +23067,21 @@ module.exports = /*#__PURE__*/JSON.parse('{"runtime":{"heading":"This block coul
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.2","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.8.0","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 
 /***/ "5bf8f84cf5a8"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"title":"Page editor","runtime":{"back":"Back","bar-label":"Editor tools","binding":"SIMAI Framework: {classes}","block-not-kept-text":"The site did not keep the block","block-saved-text":"Site block saved","builder-editing":"Changing a site block","builder-group":"Group","builder-invalid":"Not saved","builder-label":"Block builder","builder-name":"Name","builder-new":"New site block","builder-note":"Parameters for the author: {count}","builder-save":"Save block","builder-save-everywhere":"Save and change everywhere","builder-start":"Create your own block","cancel":"Cancel","canvas-role":"page","catalogue-label":"Add a block","catalogue-tabs":"Kind","columns-text":"Columns changed","data-binding":"Data: {target}","data-empty-text":"When there is nothing","data-follows":"Block in this section","data-limit":"How many","data-mapping":"Fields","data-no-port":"The site gives no data sources here; demo data is shown.","data-no-publishers":"No block in this section gives this.","data-none":"None","data-own-mapping":"My own","data-preset":"Mapping","data-runtime":"Follows: {target}","data-source":"Source","data-states":"Show as","data-states-help":"Look at the block with data, empty, with an error or while loading. Only the preview changes.","duplicated-text":"Block duplicated","editing-for":"Values for","empty-place":"Add a block here","expose":"For the author","favourite":"Add {name} to favourites","favourites":"Favourites","favourites-empty":"Star a block and it shows up here.","grip-label":"Drag to move, press for the menu","gutter-hint":"Drag ⠿ to move a block · press it for the menu","gutter-label":"Block actions","heading-placeholder":"Heading","help-1":"Press text to type in it; press beside it to choose its block.","help-2":"Drag a block from the library onto the page, or press it to add it after the chosen block.","help-3":"Drag ⠿ to move a block; + adds one after it; / in an empty line opens the catalogue.","help-4":"Esc goes a level up, Enter a level down; {alt} and the arrows move the chosen block; {undo} undoes.","help-label":"Help","help-text":"Click text to type, click beside it to choose the block. Esc goes up a level, Enter goes down. {alt} and the arrows move the chosen block; {altShift} and the arrows move it while typing. / in an empty line opens the catalogue.","help-title":"How to edit","hidden-here":"Hidden on this screen","html-none":"This block prints nothing on its own.","html-note":"The block as the site prints it.","inserted-text":"Block added","item-drag-hint":"Drag onto the page, or press to add","json-note":"The block as the Document holds it.","keys-chosen":"Esc up · Enter down · {move} move · {remove} remove","keys-page":"Enter: into the page","keys-typing":"Esc: choose the block · / insert · {moveTyping} move","label":"Page editor","left-blocks":"Blocks","left-label":"Blocks and structure","left-structure":"Structure","lock-layout":"The layout is set by the site; you write inside its text areas.","lock-mark-layout":"Layout","lock-mark-page":"Page","lock-mark-template":"Template","lock-page":"While the template is edited, the page waits.","lock-template":"The header and footer are the site template. Change them with Edit template.","locked":"locked","menu-add-column":"Add a column","menu-change-block":"Change the site block everywhere","menu-columns":"Split into columns","menu-down":"Move down","menu-duplicate":"Duplicate","menu-make-block":"Make a site block","menu-more":"More","menu-remove":"Remove","menu-up":"Move up","modifiers-dropped":"Not taken: {classes}","modifiers-hint":"Framework utilities only","modifiers-invalid":"Not a class: {classes}","modifiers-label":"Extra classes","modifiers-limit":"Over the limit: {classes}","modifiers-placeholder":"Framework classes","modifiers-unchecked":"Cannot be checked without the Framework rules: {classes}","modifiers-unknown":"Not in SIMAI Framework: {classes}","more":"more","more-steps":"{name}: other values","moved-text":"Block moved","no":"No","no-parameters":"This block has no parameters.","nothing-chosen":"Choose a block to see its parameters.","nothing-fits":"Nothing fits here.","nothing-found":"Nothing found.","origin-block":"Block","origin-block-help":"set on this block","origin-screen":"Screen","origin-screen-help":"set for this screen and wider","origin-theme":"Theme","origin-theme-help":"set by the site\'s theme","origin-type":"Type","origin-type-help":"what the block draws with nothing set","origin-variant":"Variant","origin-variant-help":"set by the variant the block was made from","origins-label":"Where a value comes from","origins-note":"The dot says where a value comes from: the type, the theme, the variant, this block or this screen.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Output","output-title":"What the page is made of","page-address":"Address","page-hint":"Choose a block on the page to see its settings here. How to work here: the help button at the top.","page-history":"History · {count}","page-history-plain":"History","page-name":"Name","page-publish":"Publish","page-publishing":"Publishing","page-theme":"Site theme","page-title":"Page","path-label":"Where the chosen block is","path-page":"Page","per-screen":"Set per screen","plus-label":"Add a block below","range-hint":"From {min} to {max}","recent":"Recent","redo-label":"Redo","redone-text":"Redone","refused-closed":"A site block is changed in the block builder.","refused-edge":"It is already at the edge.","refused-empty":"There is nothing here.","refused-item-parent":"This block stands only inside «{parent}».","refused-inside-itself":"A block cannot go inside itself.","refused-invalid":"That would break the page.","refused-invalid-field":"«{field}»: the page would break without this value; it is kept.","refused-layout":"The layout is set by the site.","refused-leaf":"This block has nothing inside.","refused-limit":"No more fit here.","refused-none":"Nothing is chosen.","refused-not-paragraph":"Only a paragraph can become that.","refused-not-text":"This is not text.","refused-page":"This is outside the template.","refused-place":"It does not fit there.","refused-publisher":"That block does not give this.","refused-required":"This block must stay.","refused-rights":"Your role does not allow it.","refused-same":"Nothing changed.","refused-template":"This is the site template.","refused-unknown":"That block is not on the page.","removed-text":"Block removed","reset":"Reset","reset-field":"Reset {name}","right-label":"Parameters","screen-desktop":"Desktop","screen-label":"Screen","screen-phone":"Phone","screen-tablet":"Tablet","screens-note":"Fields marked with a screen are set for {screen} and wider.","search-placeholder":"Find a block","section-count":"{count} blocks","from-section":"from {name}","search-results":"Found","section-content":"Content","section-extra":"More","section-layout":"Layout","section-open":"{name}, {count} blocks","sections":"Sections","set-alignment":"Alignment","set-background":"Background","set-breakout":"Breakout","set-color":"Colour","set-for":"Set for: {screens}","set-grid":"Grid","set-spacing":"Spacing","set-visibility":"Visibility","set-width":"Width","sets-none":"This block\'s parameters come from its type; no SIMAI Framework utilities are bound.","sets-note":"Sets: {sets}. Every parameter is bound to SIMAI Framework.","show-on-screen":"Show on this screen","site-block":"Site block","slash-filter":"Blocks with «{query}»","slash-hint":"Type to filter, Enter to insert, Esc to close","slash-label":"Insert","state-auto":"Data","state-empty":"Empty","state-error":"Error","state-error-text":"The source did not answer","state-loading":"Loading","structure-empty":"The page is empty.","tab-blocks":"Blocks","tab-data":"Data","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Parameters","tab-text":"Text","template-badge":"Template: header and footer of every page","template-done":"Done with template","template-edit":"Edit template","template-help":"The header and footer are the same on every page. Change them only on purpose: Edit template.","template-no-rights":"The header and footer are the site template; your role does not change it.","template-off-text":"Back to the page","template-on-text":"Editing the site template","template-title":"Site template","text-placeholder":"Type, or / for a block","theme-label":"Theme: {name}","theme-read-only":"The theme is set for the whole site; it is not changed here.","theme-settings":"Theme settings","theme-title":"Theme","toolbar-label":"Chosen block","type-content-alert":"Note","type-content-card":"Card","type-content-code":"Code","type-content-details":"Details","type-content-diagram":"Diagram","type-content-divider":"Divider","type-content-document":"Document","type-content-figure":"Picture","type-content-file":"File","type-content-grid":"Grid","type-content-heading":"Heading","type-content-html":"HTML","type-content-list":"List","type-content-list-item":"List item","type-content-math":"Formula","type-content-media":"Media","type-content-paragraph":"Paragraph","type-content-quote":"Quote","type-content-step":"Step","type-content-steps":"Steps","type-content-tab":"Tab","type-content-table":"Table","type-content-tabs":"Tabs","type-layout-area":"Text area","type-layout-columns":"Columns","type-layout-page":"Page","type-layout-region":"Region","type-layout-regions":"Page with template","type-layout-section":"Section","undo-label":"Undo","undone-text":"Undone","unfavourite":"Remove {name} from favourites","utility-help":"The utility classes this value writes","variants-count":"Variants: {count}","variants-label":"Variants of {name}","yes":"Yes","save-loading":"Loading the page…","save-saved":"Saved","save-pending":"Unsaved changes","save-saving":"Saving…","save-conflict":"Not saved: the page was changed elsewhere","save-unavailable":"Not saved yet: no connection, will retry","save-load-failed":"The page did not load: {reason}","save-expired":"Sign in again: your changes are kept and will be saved","save-refused":"Not saved: {reason}","save-retry":"Save again","save-taken":"The saved version is shown; your changes were dropped","conflict-text":"The page was changed elsewhere after you opened it. Your changes are not saved yet.","conflict-repeat":"This save was already sent with other content. Your changes are not saved yet.","conflict-keep":"Keep mine","conflict-take":"Take the saved version","invalid-reason-value":"Not saved yet: «{field}» of «{block}» is empty.","invalid-reason":"Not saved yet: the page does not pass the check ({code}).","read-only":"Read only","render-refused":"The page cannot be shown: the document did not pass the Framework\'s check ({code} at {path}). It is open read-only so that nothing is saved over it.","reason-invalid":"the page has an error","reason-too-large":"the page is too large","reason-structure-mismatch":"the page does not fit its language","reason-area-locked":"a locked area was changed","reason-would-lose":"the storage would lose part of the page","reason-unknown-language":"the language is not on this page","reason-missing-translation":"a translation is missing","reason-not-found":"the page was not found","reason-access-denied":"no right to save","reason-session-expired":"the session has ended","reason-capability-not-provided":"the storage cannot do this","reason-unknown-intent":"the storage does not know this request","reason-storage-unavailable":"the storage cannot be reached","reason-stale-revision":"the page was changed elsewhere","reason-environment-changed":"the published page changed","reason-idempotency-conflict":"the same save was sent twice with other content","lock-read-only":"Read only: this page cannot be changed here","upload":"Upload a file","upload-label":"Upload a file for {name}","upload-busy":"Uploading…","upload-done":"The file is uploaded","upload-failed":"The file is not uploaded: {reason}","move-to":"Move to…","move-to-end":"{place}: to the end","move-to-note":"Only the places that take «{type}» are shown.","moved-into":"Moved: {place}","move-none-up":"There is no place for «{type}» above.","move-none-down":"There is no place for «{type}» below.","wide-only":"On a tablet or a computer","menu-structure":"Page structure","menu-builder":"Block builder","phone-add-note":"Cards, columns and forms are added on a tablet or a computer.","phone-layout-note":"The number of columns, widths and the block\'s template are changed on a tablet or a computer.","hide-phone":"Hide on the phone","show-phone":"Show on the phone","hide-phone-none":"This block cannot be hidden by screen.","hidden-phone-text":"Hidden on the phone","shown-phone-text":"Shown everywhere","actions-label":"Block actions"}}');
+module.exports = /*#__PURE__*/JSON.parse('{"title":"Page editor","runtime":{"back":"Back","bar-label":"Editor tools","binding":"SIMAI Framework: {classes}","block-not-kept-text":"The site did not keep the block","block-saved-text":"Site block saved","builder-editing":"Changing a site block","builder-group":"Group","builder-invalid":"Not saved","builder-label":"Block builder","builder-name":"Name","builder-new":"New site block","builder-note":"Parameters for the author: {count}","builder-save":"Save block","builder-save-everywhere":"Save and change everywhere","builder-start":"Create your own block","cancel":"Cancel","canvas-role":"page","catalogue-label":"Add a block","catalogue-tabs":"Kind","columns-text":"Columns changed","data-binding":"Data: {target}","data-empty-text":"When there is nothing","data-follows":"Block in this section","data-limit":"How many","data-mapping":"Fields","data-no-port":"The site gives no data sources here; demo data is shown.","data-no-publishers":"No block in this section gives this.","data-none":"None","data-own-mapping":"My own","data-preset":"Mapping","data-runtime":"Follows: {target}","data-source":"Source","data-states":"Show as","data-states-help":"Look at the block with data, empty, with an error or while loading. Only the preview changes.","duplicated-text":"Block duplicated","editing-for":"Values for","empty-place":"Add a block here","expose":"For the author","favourite":"Add {name} to favourites","favourites":"Favourites","favourites-empty":"Star a block and it shows up here.","grip-label":"Drag to move, press for the menu","gutter-hint":"Drag ⠿ to move a block · press it for the menu","gutter-label":"Block actions","heading-placeholder":"Heading","help-1":"Press text to type in it; press beside it to choose its block.","help-2":"Drag a block from the library onto the page, or press it to add it after the chosen block.","help-3":"Drag ⠿ to move a block; + adds one after it; / in an empty line opens the catalogue.","help-4":"Esc goes a level up, Enter a level down; {alt} and the arrows move the chosen block; {undo} undoes.","help-label":"Help","help-text":"Click text to type, click beside it to choose the block. Esc goes up a level, Enter goes down. {alt} and the arrows move the chosen block; {altShift} and the arrows move it while typing. / in an empty line opens the catalogue.","help-title":"How to edit","hidden-here":"Hidden on this screen","html-none":"This block prints nothing on its own.","html-note":"The block as the site prints it.","inserted-text":"Block added","item-drag-hint":"Drag onto the page, or press to add","json-note":"The block as the Document holds it.","keys-chosen":"Esc up · Enter down · {move} move · {remove} remove","keys-page":"Enter: into the page","keys-typing":"Esc: choose the block · / insert · {moveTyping} move","label":"Page editor","left-blocks":"Blocks","left-label":"Blocks and structure","left-structure":"Structure","lock-layout":"The layout is set by the site; you write inside its text areas.","lock-mark-layout":"Layout","lock-mark-page":"Page","lock-mark-template":"Template","lock-mark-foreign":"Foreign block","foreign-note":"A block of another editor: it can be moved or deleted, not edited here. It is kept as it is on save.","lock-page":"While the template is edited, the page waits.","lock-template":"The header and footer are the site template. Change them with Edit template.","locked":"locked","menu-add-column":"Add a column","menu-change-block":"Change the site block everywhere","menu-columns":"Split into columns","menu-down":"Move down","menu-duplicate":"Duplicate","menu-make-block":"Make a site block","menu-more":"More","menu-remove":"Remove","menu-up":"Move up","modifiers-dropped":"Not taken: {classes}","modifiers-hint":"Framework utilities only","modifiers-invalid":"Not a class: {classes}","modifiers-label":"Extra classes","modifiers-limit":"Over the limit: {classes}","modifiers-placeholder":"Framework classes","modifiers-unchecked":"Cannot be checked without the Framework rules: {classes}","modifiers-unknown":"Not in SIMAI Framework: {classes}","more":"more","more-steps":"{name}: other values","moved-text":"Block moved","no":"No","no-parameters":"This block has no parameters.","nothing-chosen":"Choose a block to see its parameters.","nothing-fits":"Nothing fits here.","nothing-found":"Nothing found.","origin-block":"Block","origin-block-help":"set on this block","origin-screen":"Screen","origin-screen-help":"set for this screen and wider","origin-theme":"Theme","origin-theme-help":"set by the site\'s theme","origin-type":"Type","origin-type-help":"what the block draws with nothing set","origin-variant":"Variant","origin-variant-help":"set by the variant the block was made from","origins-label":"Where a value comes from","origins-note":"The dot says where a value comes from: the type, the theme, the variant, this block or this screen.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Output","output-title":"What the page is made of","page-address":"Address","page-hint":"Choose a block on the page to see its settings here. How to work here: the help button at the top.","page-history":"History · {count}","page-history-plain":"History","page-name":"Name","page-publish":"Publish","page-publishing":"Publishing","page-theme":"Site theme","page-title":"Page","path-label":"Where the chosen block is","path-page":"Page","per-screen":"Set per screen","plus-label":"Add a block below","range-hint":"From {min} to {max}","recent":"Recent","redo-label":"Redo","redone-text":"Redone","refused-closed":"A site block is changed in the block builder.","refused-edge":"It is already at the edge.","refused-empty":"There is nothing here.","refused-item-parent":"This block stands only inside «{parent}».","refused-inside-itself":"A block cannot go inside itself.","refused-invalid":"That would break the page.","refused-invalid-field":"«{field}»: the page would break without this value; it is kept.","refused-layout":"The layout is set by the site.","refused-leaf":"This block has nothing inside.","refused-limit":"No more fit here.","refused-none":"Nothing is chosen.","refused-not-paragraph":"Only a paragraph can become that.","refused-not-text":"This is not text.","refused-page":"This is outside the template.","refused-place":"It does not fit there.","refused-publisher":"That block does not give this.","refused-required":"This block must stay.","refused-rights":"Your role does not allow it.","refused-same":"Nothing changed.","refused-template":"This is the site template.","refused-unknown":"That block is not on the page.","removed-text":"Block removed","reset":"Reset","reset-field":"Reset {name}","right-label":"Parameters","screen-desktop":"Desktop","screen-label":"Screen","screen-phone":"Phone","screen-tablet":"Tablet","screens-note":"Fields marked with a screen are set for {screen} and wider.","search-placeholder":"Find a block","section-count":"{count} blocks","from-section":"from {name}","search-results":"Found","section-content":"Content","section-extra":"More","section-layout":"Layout","section-open":"{name}, {count} blocks","sections":"Sections","set-alignment":"Alignment","set-background":"Background","set-breakout":"Breakout","set-color":"Colour","set-for":"Set for: {screens}","set-grid":"Grid","set-spacing":"Spacing","set-visibility":"Visibility","set-width":"Width","sets-none":"This block\'s parameters come from its type; no SIMAI Framework utilities are bound.","sets-note":"Sets: {sets}. Every parameter is bound to SIMAI Framework.","show-on-screen":"Show on this screen","site-block":"Site block","slash-filter":"Blocks with «{query}»","slash-hint":"Type to filter, Enter to insert, Esc to close","slash-label":"Insert","state-auto":"Data","state-empty":"Empty","state-error":"Error","state-error-text":"The source did not answer","state-loading":"Loading","structure-empty":"The page is empty.","tab-blocks":"Blocks","tab-data":"Data","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Parameters","tab-text":"Text","template-badge":"Template: header and footer of every page","template-done":"Done with template","template-edit":"Edit template","template-help":"The header and footer are the same on every page. Change them only on purpose: Edit template.","template-no-rights":"The header and footer are the site template; your role does not change it.","template-off-text":"Back to the page","template-on-text":"Editing the site template","template-title":"Site template","text-placeholder":"Type, or / for a block","theme-label":"Theme: {name}","theme-read-only":"The theme is set for the whole site; it is not changed here.","theme-settings":"Theme settings","theme-title":"Theme","toolbar-label":"Chosen block","type-content-alert":"Note","type-content-card":"Card","type-content-code":"Code","type-content-details":"Details","type-content-diagram":"Diagram","type-content-divider":"Divider","type-content-document":"Document","type-content-figure":"Picture","type-content-file":"File","type-content-grid":"Grid","type-content-heading":"Heading","type-content-html":"HTML","type-content-list":"List","type-content-list-item":"List item","type-content-math":"Formula","type-content-media":"Media","type-content-paragraph":"Paragraph","type-content-quote":"Quote","type-content-step":"Step","type-content-steps":"Steps","type-content-tab":"Tab","type-content-table":"Table","type-content-tabs":"Tabs","type-layout-area":"Text area","type-layout-columns":"Columns","type-layout-page":"Page","type-layout-region":"Region","type-layout-regions":"Page with template","type-layout-section":"Section","undo-label":"Undo","undone-text":"Undone","unfavourite":"Remove {name} from favourites","utility-help":"The utility classes this value writes","variants-count":"Variants: {count}","variants-label":"Variants of {name}","yes":"Yes","save-loading":"Loading the page…","save-saved":"Saved","save-pending":"Unsaved changes","save-saving":"Saving…","save-conflict":"Not saved: the page was changed elsewhere","save-unavailable":"Not saved yet: no connection, will retry","save-load-failed":"The page did not load: {reason}","save-expired":"Sign in again: your changes are kept and will be saved","save-refused":"Not saved: {reason}","save-refused-block":"Not saved: {reason}, the block {block}","save-retry":"Save again","save-taken":"The saved version is shown; your changes were dropped","conflict-text":"The page was changed elsewhere after you opened it. Your changes are not saved yet.","conflict-repeat":"This save was already sent with other content. Your changes are not saved yet.","conflict-keep":"Keep mine","conflict-take":"Take the saved version","invalid-reason-value":"Not saved yet: «{field}» of «{block}» is empty.","invalid-reason":"Not saved yet: the page does not pass the check ({code}).","read-only":"Read only","render-refused":"The page cannot be shown: the document did not pass the Framework\'s check ({code} at {path}). It is open read-only so that nothing is saved over it.","reason-invalid":"the page has an error","reason-too-large":"the page is too large","reason-structure-mismatch":"the page does not fit its language","reason-area-locked":"a locked area was changed","reason-would-lose":"the storage would lose part of the page","reason-unknown-language":"the language is not on this page","reason-missing-translation":"a translation is missing","reason-not-found":"the page was not found","reason-access-denied":"no right to save","reason-session-expired":"the session has ended","reason-capability-not-provided":"the storage cannot do this","reason-unknown-intent":"the storage does not know this request","reason-storage-unavailable":"the storage cannot be reached","reason-stale-revision":"the page was changed elsewhere","reason-environment-changed":"the published page changed","reason-idempotency-conflict":"the same save was sent twice with other content","reason-other":"the storage refused","reason-publish-denied":"no right to publish","reason-unsaved":"the page is not saved yet","port-failed":"Not done: {reason}","port-unsaved":"The page must be saved first: try again.","port-published":"Published","port-republished":"Published again","port-restored":"The version of {at} is back","port-live":"On the site: the version of {at}","port-not-published":"Not published yet","port-history-title":"History","port-history-close":"Close the history","port-history-drafts":"Drafts","port-history-publications":"Publications","port-history-empty":"Nothing yet","port-history-more":"Show earlier","port-current":"now","port-on-site":"on the site","port-scheduled":"scheduled","port-restore":"Restore","port-republish":"Publish again","lock-read-only":"Read only: this page cannot be changed here","upload":"Upload a file","upload-label":"Upload a file for {name}","upload-busy":"Uploading…","upload-done":"The file is uploaded","upload-failed":"The file is not uploaded: {reason}","move-to":"Move to…","move-to-end":"{place}: to the end","move-to-note":"Only the places that take «{type}» are shown.","moved-into":"Moved: {place}","move-none-up":"There is no place for «{type}» above.","move-none-down":"There is no place for «{type}» below.","wide-only":"On a tablet or a computer","menu-structure":"Page structure","menu-builder":"Block builder","phone-add-note":"Cards, columns and forms are added on a tablet or a computer.","phone-layout-note":"The number of columns, widths and the block\'s template are changed on a tablet or a computer.","hide-phone":"Hide on the phone","show-phone":"Show on the phone","hide-phone-none":"This block cannot be hidden by screen.","hidden-phone-text":"Hidden on the phone","shown-phone-text":"Shown everywhere","actions-label":"Block actions"}}');
 
 /***/ },
 
 /***/ "362a712abf5e"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"title":"Редактор страницы","runtime":{"back":"Назад","bar-label":"Инструменты редактора","binding":"SIMAI Framework: {classes}","block-not-kept-text":"Сайт не сохранил блок","block-saved-text":"Блок сайта сохранён","builder-editing":"Изменение блока сайта","builder-group":"Группа","builder-invalid":"Не сохранено","builder-label":"Конструктор блоков","builder-name":"Название","builder-new":"Новый блок сайта","builder-note":"Параметров для автора: {count}","builder-save":"Сохранить блок","builder-save-everywhere":"Сохранить и изменить везде","builder-start":"Создать свой блок","cancel":"Отмена","canvas-role":"страница","catalogue-label":"Добавить блок","catalogue-tabs":"Вид","columns-text":"Колонки изменены","data-binding":"Данные: {target}","data-empty-text":"Когда ничего нет","data-follows":"Блок в этой секции","data-limit":"Сколько","data-mapping":"Поля","data-no-port":"Сайт не даёт здесь источников данных; показаны демо-данные.","data-no-publishers":"Ни один блок этой секции этого не даёт.","data-none":"Нет","data-own-mapping":"Своё","data-preset":"Сопоставление","data-runtime":"Следует за: {target}","data-source":"Источник","data-states":"Показать как","data-states-help":"Посмотрите блок с данными, пустым, с ошибкой или в загрузке. Меняется только предпросмотр.","duplicated-text":"Блок продублирован","editing-for":"Значения для","empty-place":"Добавьте блок сюда","expose":"Для автора","favourite":"Добавить «{name}» в избранное","favourites":"Избранное","favourites-empty":"Отметьте блок звёздочкой — он появится здесь.","grip-label":"Тяните, чтобы переместить; нажмите для меню","gutter-hint":"Тяните за ⠿, чтобы переместить блок · щелчок — меню","gutter-label":"Действия с блоком","heading-placeholder":"Заголовок","help-1":"Щёлкните по тексту, чтобы печатать; рядом с ним — чтобы выбрать блок.","help-2":"Перетащите блок из библиотеки на страницу или нажмите его, чтобы добавить после выбранного.","help-3":"Тяните за ⠿, чтобы переместить блок; + добавляет блок после него; / в пустой строке открывает каталог.","help-4":"Esc — уровень вверх, Enter — вниз; {alt} и стрелки двигают выбранный блок; {undo} отменяет.","help-label":"Справка","help-text":"Щёлкните по тексту, чтобы печатать, рядом с ним — чтобы выбрать блок. Esc — уровень вверх, Enter — вниз. {alt} и стрелки двигают выбранный блок, {altShift} и стрелки — во время набора. / в пустой строке открывает каталог.","help-title":"Как редактировать","hidden-here":"Скрыто на этом экране","html-none":"Этот блок сам по себе ничего не печатает.","html-note":"Блок, как его печатает сайт.","inserted-text":"Блок добавлен","item-drag-hint":"Перетащите на страницу или нажмите, чтобы добавить","json-note":"Блок, как его хранит документ.","keys-chosen":"Esc вверх · Enter вниз · {move} двигать · {remove} удалить","keys-page":"Enter: внутрь страницы","keys-typing":"Esc: выбрать блок · / вставить · {moveTyping} двигать","label":"Редактор страницы","left-blocks":"Блоки","left-label":"Блоки и структура","left-structure":"Структура","lock-layout":"Раскладку задаёт сайт; вы пишете в её текстовых областях.","lock-mark-layout":"Макет","lock-mark-page":"Страница","lock-mark-template":"Шаблон","lock-page":"Пока редактируется шаблон, страница ждёт.","lock-template":"Шапка и подвал — шаблон сайта. Их меняют через «Изменить шаблон».","locked":"закреплён","menu-add-column":"Добавить колонку","menu-change-block":"Изменить блок сайта везде","menu-columns":"Разделить на колонки","menu-down":"Ниже","menu-duplicate":"Дублировать","menu-make-block":"Сделать блоком сайта","menu-more":"Ещё","menu-remove":"Удалить","menu-up":"Выше","modifiers-dropped":"Не приняты: {classes}","modifiers-hint":"Только утилиты Framework","modifiers-invalid":"Не класс: {classes}","modifiers-label":"Дополнительные классы","modifiers-limit":"Сверх предела: {classes}","modifiers-placeholder":"Классы SIMAI Framework","modifiers-unchecked":"Не проверить без правил Framework: {classes}","modifiers-unknown":"Нет в SIMAI Framework: {classes}","more":"ещё","more-steps":"{name}: другие значения","moved-text":"Блок перемещён","no":"Нет","no-parameters":"У этого блока нет параметров.","nothing-chosen":"Выберите блок, чтобы увидеть его параметры.","nothing-fits":"Сюда ничего не подходит.","nothing-found":"Ничего не найдено.","origin-block":"Блок","origin-block-help":"задано у этого блока","origin-screen":"Экран","origin-screen-help":"задано для этого экрана и шире","origin-theme":"Тема","origin-theme-help":"задано темой сайта","origin-type":"Тип","origin-type-help":"что блок рисует без настроек","origin-variant":"Вариант","origin-variant-help":"задано вариантом, из которого сделан блок","origins-label":"Откуда значение","origins-note":"Точка показывает, откуда значение: тип, тема, вариант, этот блок или этот экран.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Результат","output-title":"Из чего состоит страница","page-address":"Адрес","page-hint":"Выберите блок на странице — здесь появятся его настройки. Как здесь работать — кнопка помощи вверху.","page-history":"История · {count}","page-history-plain":"История","page-name":"Название","page-publish":"Опубликовать","page-publishing":"Публикация","page-theme":"Тема сайта","page-title":"Страница","path-label":"Где выбранный блок","path-page":"Страница","per-screen":"Задаётся для каждого экрана","plus-label":"Добавить блок ниже","range-hint":"От {min} до {max}","recent":"Недавние","redo-label":"Повторить","redone-text":"Повторено","refused-closed":"Блок сайта меняется в конструкторе блоков.","refused-edge":"Блок уже с краю.","refused-empty":"Здесь ничего нет.","refused-item-parent":"Этот блок стоит только внутри блока «{parent}».","refused-inside-itself":"Блок нельзя поместить в себя.","refused-invalid":"Так страница сломается.","refused-invalid-field":"«{field}»: без этого значения страница сломается, оно оставлено.","refused-layout":"Раскладку задаёт сайт.","refused-leaf":"Внутри этого блока ничего нет.","refused-limit":"Больше сюда не поместится.","refused-none":"Ничего не выбрано.","refused-not-paragraph":"Так можно превратить только абзац.","refused-not-text":"Это не текст.","refused-page":"Это вне шаблона.","refused-place":"Туда это не подходит.","refused-publisher":"Этот блок этого не даёт.","refused-required":"Этот блок обязателен.","refused-rights":"Ваша роль этого не позволяет.","refused-same":"Ничего не изменилось.","refused-template":"Это шаблон сайта.","refused-unknown":"Такого блока на странице нет.","removed-text":"Блок удалён","reset":"Сбросить","reset-field":"Сбросить «{name}»","right-label":"Параметры","screen-desktop":"Компьютер","screen-label":"Экран","screen-phone":"Телефон","screen-tablet":"Планшет","screens-note":"Поля со значком экрана задаются для экрана «{screen}» и шире.","search-placeholder":"Найти блок","section-count":"блоков: {count}","from-section":"из раздела «{name}»","search-results":"Найдено","section-content":"Содержимое","section-extra":"Дополнительно","section-layout":"Расположение","section-open":"{name}, блоков: {count}","sections":"Разделы","set-alignment":"Выравнивание","set-background":"Фон","set-breakout":"Выход за колонку","set-color":"Цвет","set-for":"Задано для: {screens}","set-grid":"Сетка","set-spacing":"Отступы","set-visibility":"Видимость","set-width":"Ширина","sets-none":"Параметры этого блока задаёт его тип; утилиты SIMAI Framework не подключены.","sets-note":"Наборы: {sets}. Каждый параметр связан с SIMAI Framework.","show-on-screen":"Показывать на этом экране","site-block":"Блок сайта","slash-filter":"Блоки с «{query}»","slash-hint":"Печатайте для отбора, Enter — вставить, Esc — закрыть","slash-label":"Вставить","state-auto":"Данные","state-empty":"Пусто","state-error":"Ошибка","state-error-text":"Источник не ответил","state-loading":"Загрузка","structure-empty":"Страница пуста.","tab-blocks":"Блоки","tab-data":"Данные","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Параметры","tab-text":"Текст","template-badge":"Шаблон: шапка и подвал всех страниц","template-done":"Готово с шаблоном","template-edit":"Изменить шаблон","template-help":"Шапка и подвал одинаковы на всех страницах. Меняйте их только намеренно: «Изменить шаблон».","template-no-rights":"Шапка и подвал — шаблон сайта; ваша роль его не меняет.","template-off-text":"Снова страница","template-on-text":"Редактируется шаблон сайта","template-title":"Шаблон сайта","text-placeholder":"Печатайте или / для блока","theme-label":"Тема: {name}","theme-read-only":"Тема задана для всего сайта и здесь не меняется.","theme-settings":"Настройки темы","theme-title":"Тема","toolbar-label":"Выбранный блок","type-content-alert":"Заметка","type-content-card":"Карточка","type-content-code":"Код","type-content-details":"Подробности","type-content-diagram":"Диаграмма","type-content-divider":"Разделитель","type-content-document":"Документ","type-content-figure":"Изображение","type-content-file":"Файл","type-content-grid":"Сетка","type-content-heading":"Заголовок","type-content-html":"HTML","type-content-list":"Список","type-content-list-item":"Пункт списка","type-content-math":"Формула","type-content-media":"Медиа","type-content-paragraph":"Абзац","type-content-quote":"Цитата","type-content-step":"Шаг","type-content-steps":"Шаги","type-content-tab":"Вкладка","type-content-table":"Таблица","type-content-tabs":"Вкладки","type-layout-area":"Текстовая область","type-layout-columns":"Колонки","type-layout-page":"Страница","type-layout-region":"Область","type-layout-regions":"Страница с шаблоном","type-layout-section":"Секция","undo-label":"Отменить","undone-text":"Отменено","unfavourite":"Убрать «{name}» из избранного","utility-help":"Классы утилит, которые даёт это значение","variants-count":"Варианты: {count}","variants-label":"Варианты блока «{name}»","yes":"Да","save-loading":"Загружаем страницу…","save-saved":"Сохранено","save-pending":"Есть несохранённые изменения","save-saving":"Сохраняем…","save-conflict":"Не сохранено: страницу изменили в другом месте","save-unavailable":"Пока не сохранено: нет связи, повторим","save-load-failed":"Страница не загрузилась: {reason}","save-expired":"Войдите снова: изменения не потеряются и сохранятся","save-refused":"Не сохранено: {reason}","save-retry":"Сохранить ещё раз","save-taken":"Показана сохранённая версия, ваши изменения отброшены","conflict-text":"Страницу изменили в другом месте, пока она была открыта у вас. Ваши изменения ещё не сохранены.","conflict-repeat":"Это сохранение уже отправлялось с другим содержимым. Ваши изменения ещё не сохранены.","conflict-keep":"Оставить мои","conflict-take":"Взять сохранённую","invalid-reason-value":"Сохранить пока нельзя: в блоке «{block}» не заполнено «{field}».","invalid-reason":"Сохранить пока нельзя: страница не проходит проверку ({code}).","read-only":"Только просмотр","render-refused":"Страницу нельзя показать: документ не прошёл проверку Framework ({code} в {path}). Она открыта только для просмотра, чтобы ничего не сохранилось поверх неё.","reason-invalid":"в странице ошибка","reason-too-large":"страница слишком большая","reason-structure-mismatch":"страница не подходит к языку","reason-area-locked":"изменена закрытая область","reason-would-lose":"хранилище потеряло бы часть страницы","reason-unknown-language":"этого языка нет у страницы","reason-missing-translation":"нет перевода","reason-not-found":"страница не найдена","reason-access-denied":"нет права сохранять","reason-session-expired":"сеанс закончился","reason-capability-not-provided":"хранилище этого не умеет","reason-unknown-intent":"хранилище не знает такого запроса","reason-storage-unavailable":"нет связи с хранилищем","reason-stale-revision":"страницу изменили в другом месте","reason-environment-changed":"опубликованная страница изменилась","reason-idempotency-conflict":"то же сохранение пришло дважды с разным содержимым","lock-read-only":"Только просмотр: менять страницу здесь нельзя","upload":"Загрузить файл","upload-label":"Загрузить файл для поля «{name}»","upload-busy":"Загружаем…","upload-done":"Файл загружен","upload-failed":"Файл не загружен: {reason}","move-to":"Переместить в…","move-to-end":"{place} — в конец","move-to-note":"Показаны только места, которые примут «{type}».","moved-into":"Перенесено: {place}","move-none-up":"Выше мест для «{type}» нет.","move-none-down":"Ниже мест для «{type}» нет.","wide-only":"На планшете или компьютере","menu-structure":"Структура страницы","menu-builder":"Конструктор блоков","phone-add-note":"Карточки, колонки и формы добавляются на планшете или компьютере.","phone-layout-note":"Число колонок, ширины и шаблон блока меняются на планшете или компьютере.","hide-phone":"Скрыть на телефоне","show-phone":"Показать на телефоне","hide-phone-none":"Этот блок нельзя скрыть по экрану.","hidden-phone-text":"Скрыт на телефоне","shown-phone-text":"Виден везде","actions-label":"Действия с блоком"}}');
+module.exports = /*#__PURE__*/JSON.parse('{"title":"Редактор страницы","runtime":{"back":"Назад","bar-label":"Инструменты редактора","binding":"SIMAI Framework: {classes}","block-not-kept-text":"Сайт не сохранил блок","block-saved-text":"Блок сайта сохранён","builder-editing":"Изменение блока сайта","builder-group":"Группа","builder-invalid":"Не сохранено","builder-label":"Конструктор блоков","builder-name":"Название","builder-new":"Новый блок сайта","builder-note":"Параметров для автора: {count}","builder-save":"Сохранить блок","builder-save-everywhere":"Сохранить и изменить везде","builder-start":"Создать свой блок","cancel":"Отмена","canvas-role":"страница","catalogue-label":"Добавить блок","catalogue-tabs":"Вид","columns-text":"Колонки изменены","data-binding":"Данные: {target}","data-empty-text":"Когда ничего нет","data-follows":"Блок в этой секции","data-limit":"Сколько","data-mapping":"Поля","data-no-port":"Сайт не даёт здесь источников данных; показаны демо-данные.","data-no-publishers":"Ни один блок этой секции этого не даёт.","data-none":"Нет","data-own-mapping":"Своё","data-preset":"Сопоставление","data-runtime":"Следует за: {target}","data-source":"Источник","data-states":"Показать как","data-states-help":"Посмотрите блок с данными, пустым, с ошибкой или в загрузке. Меняется только предпросмотр.","duplicated-text":"Блок продублирован","editing-for":"Значения для","empty-place":"Добавьте блок сюда","expose":"Для автора","favourite":"Добавить «{name}» в избранное","favourites":"Избранное","favourites-empty":"Отметьте блок звёздочкой — он появится здесь.","grip-label":"Тяните, чтобы переместить; нажмите для меню","gutter-hint":"Тяните за ⠿, чтобы переместить блок · щелчок — меню","gutter-label":"Действия с блоком","heading-placeholder":"Заголовок","help-1":"Щёлкните по тексту, чтобы печатать; рядом с ним — чтобы выбрать блок.","help-2":"Перетащите блок из библиотеки на страницу или нажмите его, чтобы добавить после выбранного.","help-3":"Тяните за ⠿, чтобы переместить блок; + добавляет блок после него; / в пустой строке открывает каталог.","help-4":"Esc — уровень вверх, Enter — вниз; {alt} и стрелки двигают выбранный блок; {undo} отменяет.","help-label":"Справка","help-text":"Щёлкните по тексту, чтобы печатать, рядом с ним — чтобы выбрать блок. Esc — уровень вверх, Enter — вниз. {alt} и стрелки двигают выбранный блок, {altShift} и стрелки — во время набора. / в пустой строке открывает каталог.","help-title":"Как редактировать","hidden-here":"Скрыто на этом экране","html-none":"Этот блок сам по себе ничего не печатает.","html-note":"Блок, как его печатает сайт.","inserted-text":"Блок добавлен","item-drag-hint":"Перетащите на страницу или нажмите, чтобы добавить","json-note":"Блок, как его хранит документ.","keys-chosen":"Esc вверх · Enter вниз · {move} двигать · {remove} удалить","keys-page":"Enter: внутрь страницы","keys-typing":"Esc: выбрать блок · / вставить · {moveTyping} двигать","label":"Редактор страницы","left-blocks":"Блоки","left-label":"Блоки и структура","left-structure":"Структура","lock-layout":"Раскладку задаёт сайт; вы пишете в её текстовых областях.","lock-mark-layout":"Макет","lock-mark-page":"Страница","lock-mark-template":"Шаблон","lock-mark-foreign":"Чужой блок","foreign-note":"Блок другого редактора: его можно переместить или удалить, править здесь нельзя. При сохранении он остаётся как есть.","lock-page":"Пока редактируется шаблон, страница ждёт.","lock-template":"Шапка и подвал — шаблон сайта. Их меняют через «Изменить шаблон».","locked":"закреплён","menu-add-column":"Добавить колонку","menu-change-block":"Изменить блок сайта везде","menu-columns":"Разделить на колонки","menu-down":"Ниже","menu-duplicate":"Дублировать","menu-make-block":"Сделать блоком сайта","menu-more":"Ещё","menu-remove":"Удалить","menu-up":"Выше","modifiers-dropped":"Не приняты: {classes}","modifiers-hint":"Только утилиты Framework","modifiers-invalid":"Не класс: {classes}","modifiers-label":"Дополнительные классы","modifiers-limit":"Сверх предела: {classes}","modifiers-placeholder":"Классы SIMAI Framework","modifiers-unchecked":"Не проверить без правил Framework: {classes}","modifiers-unknown":"Нет в SIMAI Framework: {classes}","more":"ещё","more-steps":"{name}: другие значения","moved-text":"Блок перемещён","no":"Нет","no-parameters":"У этого блока нет параметров.","nothing-chosen":"Выберите блок, чтобы увидеть его параметры.","nothing-fits":"Сюда ничего не подходит.","nothing-found":"Ничего не найдено.","origin-block":"Блок","origin-block-help":"задано у этого блока","origin-screen":"Экран","origin-screen-help":"задано для этого экрана и шире","origin-theme":"Тема","origin-theme-help":"задано темой сайта","origin-type":"Тип","origin-type-help":"что блок рисует без настроек","origin-variant":"Вариант","origin-variant-help":"задано вариантом, из которого сделан блок","origins-label":"Откуда значение","origins-note":"Точка показывает, откуда значение: тип, тема, вариант, этот блок или этот экран.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Результат","output-title":"Из чего состоит страница","page-address":"Адрес","page-hint":"Выберите блок на странице — здесь появятся его настройки. Как здесь работать — кнопка помощи вверху.","page-history":"История · {count}","page-history-plain":"История","page-name":"Название","page-publish":"Опубликовать","page-publishing":"Публикация","page-theme":"Тема сайта","page-title":"Страница","path-label":"Где выбранный блок","path-page":"Страница","per-screen":"Задаётся для каждого экрана","plus-label":"Добавить блок ниже","range-hint":"От {min} до {max}","recent":"Недавние","redo-label":"Повторить","redone-text":"Повторено","refused-closed":"Блок сайта меняется в конструкторе блоков.","refused-edge":"Блок уже с краю.","refused-empty":"Здесь ничего нет.","refused-item-parent":"Этот блок стоит только внутри блока «{parent}».","refused-inside-itself":"Блок нельзя поместить в себя.","refused-invalid":"Так страница сломается.","refused-invalid-field":"«{field}»: без этого значения страница сломается, оно оставлено.","refused-layout":"Раскладку задаёт сайт.","refused-leaf":"Внутри этого блока ничего нет.","refused-limit":"Больше сюда не поместится.","refused-none":"Ничего не выбрано.","refused-not-paragraph":"Так можно превратить только абзац.","refused-not-text":"Это не текст.","refused-page":"Это вне шаблона.","refused-place":"Туда это не подходит.","refused-publisher":"Этот блок этого не даёт.","refused-required":"Этот блок обязателен.","refused-rights":"Ваша роль этого не позволяет.","refused-same":"Ничего не изменилось.","refused-template":"Это шаблон сайта.","refused-unknown":"Такого блока на странице нет.","removed-text":"Блок удалён","reset":"Сбросить","reset-field":"Сбросить «{name}»","right-label":"Параметры","screen-desktop":"Компьютер","screen-label":"Экран","screen-phone":"Телефон","screen-tablet":"Планшет","screens-note":"Поля со значком экрана задаются для экрана «{screen}» и шире.","search-placeholder":"Найти блок","section-count":"блоков: {count}","from-section":"из раздела «{name}»","search-results":"Найдено","section-content":"Содержимое","section-extra":"Дополнительно","section-layout":"Расположение","section-open":"{name}, блоков: {count}","sections":"Разделы","set-alignment":"Выравнивание","set-background":"Фон","set-breakout":"Выход за колонку","set-color":"Цвет","set-for":"Задано для: {screens}","set-grid":"Сетка","set-spacing":"Отступы","set-visibility":"Видимость","set-width":"Ширина","sets-none":"Параметры этого блока задаёт его тип; утилиты SIMAI Framework не подключены.","sets-note":"Наборы: {sets}. Каждый параметр связан с SIMAI Framework.","show-on-screen":"Показывать на этом экране","site-block":"Блок сайта","slash-filter":"Блоки с «{query}»","slash-hint":"Печатайте для отбора, Enter — вставить, Esc — закрыть","slash-label":"Вставить","state-auto":"Данные","state-empty":"Пусто","state-error":"Ошибка","state-error-text":"Источник не ответил","state-loading":"Загрузка","structure-empty":"Страница пуста.","tab-blocks":"Блоки","tab-data":"Данные","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Параметры","tab-text":"Текст","template-badge":"Шаблон: шапка и подвал всех страниц","template-done":"Готово с шаблоном","template-edit":"Изменить шаблон","template-help":"Шапка и подвал одинаковы на всех страницах. Меняйте их только намеренно: «Изменить шаблон».","template-no-rights":"Шапка и подвал — шаблон сайта; ваша роль его не меняет.","template-off-text":"Снова страница","template-on-text":"Редактируется шаблон сайта","template-title":"Шаблон сайта","text-placeholder":"Печатайте или / для блока","theme-label":"Тема: {name}","theme-read-only":"Тема задана для всего сайта и здесь не меняется.","theme-settings":"Настройки темы","theme-title":"Тема","toolbar-label":"Выбранный блок","type-content-alert":"Заметка","type-content-card":"Карточка","type-content-code":"Код","type-content-details":"Подробности","type-content-diagram":"Диаграмма","type-content-divider":"Разделитель","type-content-document":"Документ","type-content-figure":"Изображение","type-content-file":"Файл","type-content-grid":"Сетка","type-content-heading":"Заголовок","type-content-html":"HTML","type-content-list":"Список","type-content-list-item":"Пункт списка","type-content-math":"Формула","type-content-media":"Медиа","type-content-paragraph":"Абзац","type-content-quote":"Цитата","type-content-step":"Шаг","type-content-steps":"Шаги","type-content-tab":"Вкладка","type-content-table":"Таблица","type-content-tabs":"Вкладки","type-layout-area":"Текстовая область","type-layout-columns":"Колонки","type-layout-page":"Страница","type-layout-region":"Область","type-layout-regions":"Страница с шаблоном","type-layout-section":"Секция","undo-label":"Отменить","undone-text":"Отменено","unfavourite":"Убрать «{name}» из избранного","utility-help":"Классы утилит, которые даёт это значение","variants-count":"Варианты: {count}","variants-label":"Варианты блока «{name}»","yes":"Да","save-loading":"Загружаем страницу…","save-saved":"Сохранено","save-pending":"Есть несохранённые изменения","save-saving":"Сохраняем…","save-conflict":"Не сохранено: страницу изменили в другом месте","save-unavailable":"Пока не сохранено: нет связи, повторим","save-load-failed":"Страница не загрузилась: {reason}","save-expired":"Войдите снова: изменения не потеряются и сохранятся","save-refused":"Не сохранено: {reason}","save-refused-block":"Не сохранено: {reason} — блок «{block}»","save-retry":"Сохранить ещё раз","save-taken":"Показана сохранённая версия, ваши изменения отброшены","conflict-text":"Страницу изменили в другом месте, пока она была открыта у вас. Ваши изменения ещё не сохранены.","conflict-repeat":"Это сохранение уже отправлялось с другим содержимым. Ваши изменения ещё не сохранены.","conflict-keep":"Оставить мои","conflict-take":"Взять сохранённую","invalid-reason-value":"Сохранить пока нельзя: в блоке «{block}» не заполнено «{field}».","invalid-reason":"Сохранить пока нельзя: страница не проходит проверку ({code}).","read-only":"Только просмотр","render-refused":"Страницу нельзя показать: документ не прошёл проверку Framework ({code} в {path}). Она открыта только для просмотра, чтобы ничего не сохранилось поверх неё.","reason-invalid":"в странице ошибка","reason-too-large":"страница слишком большая","reason-structure-mismatch":"страница не подходит к языку","reason-area-locked":"изменена закрытая область","reason-would-lose":"хранилище потеряло бы часть страницы","reason-unknown-language":"этого языка нет у страницы","reason-missing-translation":"нет перевода","reason-not-found":"страница не найдена","reason-access-denied":"нет права сохранять","reason-session-expired":"сеанс закончился","reason-capability-not-provided":"хранилище этого не умеет","reason-unknown-intent":"хранилище не знает такого запроса","reason-storage-unavailable":"нет связи с хранилищем","reason-stale-revision":"страницу изменили в другом месте","reason-environment-changed":"опубликованная страница изменилась","reason-idempotency-conflict":"то же сохранение пришло дважды с разным содержимым","reason-other":"хранилище отказало","reason-publish-denied":"нет права публиковать","reason-unsaved":"страница ещё не сохранена","port-failed":"Не выполнено: {reason}","port-unsaved":"Сначала страница должна сохраниться — попробуйте ещё раз.","port-published":"Опубликовано","port-republished":"Опубликовано снова","port-restored":"Возвращена версия от {at}","port-live":"На сайте версия от {at}","port-not-published":"Ещё не опубликована","port-history-title":"История","port-history-close":"Закрыть историю","port-history-drafts":"Черновики","port-history-publications":"Публикации","port-history-empty":"Пока пусто","port-history-more":"Показать раньше","port-current":"сейчас","port-on-site":"на сайте","port-scheduled":"запланирована","port-restore":"Вернуть","port-republish":"Опубликовать снова","lock-read-only":"Только просмотр: менять страницу здесь нельзя","upload":"Загрузить файл","upload-label":"Загрузить файл для поля «{name}»","upload-busy":"Загружаем…","upload-done":"Файл загружен","upload-failed":"Файл не загружен: {reason}","move-to":"Переместить в…","move-to-end":"{place} — в конец","move-to-note":"Показаны только места, которые примут «{type}».","moved-into":"Перенесено: {place}","move-none-up":"Выше мест для «{type}» нет.","move-none-down":"Ниже мест для «{type}» нет.","wide-only":"На планшете или компьютере","menu-structure":"Структура страницы","menu-builder":"Конструктор блоков","phone-add-note":"Карточки, колонки и формы добавляются на планшете или компьютере.","phone-layout-note":"Число колонок, ширины и шаблон блока меняются на планшете или компьютере.","hide-phone":"Скрыть на телефоне","show-phone":"Показать на телефоне","hide-phone-none":"Этот блок нельзя скрыть по экрану.","hidden-phone-text":"Скрыт на телефоне","shown-phone-text":"Виден везде","actions-label":"Действия с блоком"}}');
 
 /***/ }
 

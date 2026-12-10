@@ -729,6 +729,53 @@
     cursor: not-allowed;
   }
 
+  /* The storage's history in the page panel (owner 2026-12-10). */
+  .sf-editor-port-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sf-space-1\/2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sf-editor-port-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sf-space-1\/2);
+    min-inline-size: 0;
+    font-size: var(--sf-editor-small);
+    line-height: var(--sf-editor-small-height);
+  }
+
+  .sf-editor-port-list > li > span {
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sf-editor-hint[data-tone="error"] {
+    color: var(--sf-error);
+  }
+
+  /* The block a refused save points at (owner 2026-12-10). */
+  /* Also while typed in: the typing rule above takes the outline away. */
+  .sf-editor-page .sf-editor-offending,
+  .sf-editor-page .sf-editor-node.sf-editor-offending[contenteditable] {
+    outline: 2px solid var(--sf-error);
+    outline-offset: 2px;
+  }
+
+  /* Another editor's block (owner 2026-12-10): the Framework's plate with
+     the lock chip; it is chosen, moved and deleted, never edited here. */
+  .sf-editor-page [data-sf-editor-foreign] {
+    position: relative;
+    min-block-size: calc(var(--sf-editor-small-height) * 2);
+    cursor: default;
+  }
+
   .sf-editor-page .sf-editor-lock-mark {
     position: absolute;
     z-index: 1;

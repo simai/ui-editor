@@ -622,7 +622,7 @@ function panelHead(icon, title, sub) {
 }
 
 function right(component, view, w) {
-    if (!view.selected && !component.builder && (view.page || component.hasSlotContent?.("page"))) return pagePanel(component, view, w);
+    if (!view.selected && !component.builder && (view.page || view.port?.publish || view.port?.history || component.hasSlotContent?.("page"))) return pagePanel(component, view, w);
     if (!view.selected) {
         const theme = component.main.theme;
         return html`
@@ -636,6 +636,14 @@ function right(component, view, w) {
                     ${view.hasTemplate && !component.builder ? html`
                         <div><dt>${w("template-title")}</dt><dd class="sf-editor-hint">${w(component.main.rights.template ? "template-help" : "template-no-rights")}</dd></div>` : nothing}
                 </dl>
+            </aside>`;
+    }
+    // A foreign or unknown block has no fields here: nothing may write into it.
+    if (component.model.isForeign(view.selected.id)) {
+        return html`
+            <aside class="sf-editor-right" aria-label=${w("right-label")}>
+                ${panelHead("lock", w("lock-mark-foreign"), view.selected.type)}
+                <p class="sf-editor-note">${w("foreign-note")}</p>
             </aside>`;
     }
     const tabs = [
@@ -679,8 +687,12 @@ function pagePanel(component, view, w) {
         const value = event.detail?.value ?? event.currentTarget.value ?? "";
         component.sfEmit("page-change", {key, value: String(Array.isArray(value) ? value[0] ?? "" : value)});
     };
-    const action = (name) => () => component.sfEmit("page-action", {action: name});
-    const history = page.history;
+    // Publish and History go to the storage when it answers them (owner
+    // 2026-12-10); otherwise the host hears page-action as before.
+    const action = (name) => () => component.pageAction(name);
+    const port = view.port ?? {};
+    const history = page.history ?? (port.history ? {} : null);
+    const publish = page.publish ?? (port.publish ? {} : null);
     return html`
         <aside class="sf-editor-right" aria-label=${w("right-label")}>
             ${panelHead("article", page.name || w("page-title"), page.status ?? "")}
@@ -705,22 +717,64 @@ function pagePanel(component, view, w) {
                         </div>
                         <span class="sf-editor-hint">${w("theme-read-only")}</span>
                     </div>` : nothing}
-                ${page.publish || history ? html`
+                ${publish || history ? html`
                     <div class="sf-editor-page-field" data-key="publish">
                         <span class="sf-editor-page-label">${w("page-publishing")}</span>
                         <div class="sf-editor-page-row">
-                            ${page.publish ? html`<sf-button scheme="primary" text=${page.publish.label ?? w("page-publish")}
-                                    ?disabled=${Boolean(page.publish.disabled)} @click=${action("publish")}></sf-button>` : nothing}
+                            ${publish ? html`<sf-button scheme="primary" text=${publish.label ?? w("page-publish")}
+                                    ?disabled=${Boolean(publish.disabled) || port.busy === "publish"} @click=${action("publish")}></sf-button>` : nothing}
                             ${history ? html`<sf-button appearance="outline" scheme="on-surface" icon-start="history"
                                     text=${history.label ?? (Number.isFinite(history.count) ? w("page-history", {count: String(history.count)}) : w("page-history-plain"))}
-                                    @click=${action("history")}></sf-button>` : nothing}
+                                    ?disabled=${port.busy === "history"} @click=${action("history")}></sf-button>` : nothing}
                         </div>
-                        ${page.publish?.note ? html`<span class="sf-editor-hint">${page.publish.note}</span>` : nothing}
+                        ${port.publish ? html`<span class="sf-editor-hint" data-role="published">${port.published
+                            ? w("port-live", {at: component.portTime(port.published.at)})
+                            : w("port-not-published")}</span>` : nothing}
+                        ${port.note ? html`<span class="sf-editor-hint" data-role="port-note" data-tone=${port.tone || nothing} role="status">${port.note}</span>` : nothing}
+                        ${publish?.note ? html`<span class="sf-editor-hint">${publish.note}</span>` : nothing}
                     </div>` : nothing}
+                ${port.list ? portHistory(component, port, w) : nothing}
                 ${slotted(component, "page")}
                 <p class="sf-editor-card"><sf-icon icon="arrow_selector_tool" size="1/2" aria-hidden="true"></sf-icon><span>${w("page-hint")}</span></p>
             </div>
         </aside>`;
+}
+
+/**
+ * The storage's history in the page panel (owner 2026-12-10): drafts, newest
+ * first, each but the current one taken back with Restore; publications, the
+ * live one marked, an earlier one published again. Nothing is kept here: the
+ * list is the port's last answer.
+ */
+function portHistory(component, port, w) {
+    const list = port.list;
+    const current = component.documentSession?.revision;
+    const live = port.published?.id;
+    const who = (entry) => entry.author ? ` · ${entry.author}` : "";
+    return html`
+        <section class="sf-editor-page-field sf-editor-port-history" data-key="history" aria-labelledby="sf-editor-h-port-history">
+            <div class="sf-editor-page-row">
+                <span class="sf-editor-page-label" id="sf-editor-h-port-history">${w("port-history-title")}</span>
+                <sf-button-icon icon="close" size="1/2" appearance="ghost" label=${w("port-history-close")}
+                    @click=${() => component.closePortHistory()}></sf-button-icon>
+            </div>
+            <span class="sf-editor-hint">${w("port-history-drafts")}</span>
+            ${list.drafts.length ? html`<ul class="sf-editor-port-list">${list.drafts.map((entry) => html`
+                <li>
+                    <span>${component.portTime(entry.at)}${who(entry)}${entry.revision === current ? html` · <strong>${w("port-current")}</strong>` : nothing}</span>
+                    ${entry.revision !== current && port.settled !== false ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("port-restore")}
+                        ?disabled=${Boolean(port.busy)} @click=${() => component.restoreThroughPort(entry.revision)}></sf-button>` : nothing}
+                </li>`)}</ul>` : html`<span class="sf-editor-hint">${w("port-history-empty")}</span>`}
+            ${list.more.drafts ? html`<sf-button size="1/2" appearance="ghost" text=${w("port-history-more")} @click=${() => component.openPortHistory({more: true})}></sf-button>` : nothing}
+            ${port.publish || list.publications.length ? html`
+                <span class="sf-editor-hint">${w("port-history-publications")}</span>
+                ${list.publications.length ? html`<ul class="sf-editor-port-list">${list.publications.map((entry) => html`
+                    <li>
+                        <span>${component.portTime(entry.at)}${who(entry)}${entry.id === live ? html` · <strong>${w("port-on-site")}</strong>` : entry.state === "scheduled" ? ` · ${w("port-scheduled")}` : nothing}</span>
+                        ${entry.id !== live && entry.state !== "scheduled" && port.publish ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("port-republish")}
+                            ?disabled=${Boolean(port.busy)} @click=${() => component.rollbackThroughPort(entry.id)}></sf-button>` : nothing}
+                    </li>`)}</ul>` : html`<span class="sf-editor-hint">${w("port-not-published")}</span>`}` : nothing}
+        </section>`;
 }
 
 /** The chosen block as the Document holds it (JSON) or as the site prints it (HTML). */
