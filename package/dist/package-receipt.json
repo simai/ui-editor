@@ -9,9 +9,9 @@
   },
   "package_source": {
     "repository": "simai/ui-editor",
-    "revision": "8a482ebafe0251a3c5d811998ab546a675398d84",
+    "revision": "c644fd8e17e1c1c74335f05dbd01a6d323a16bea",
     "path": "package",
-    "tree": "f9a686ee7b19b1fbb4bf4db44a795f3febcea96b"
+    "tree": "9d385c52a2f8c13be073250e387a5828c5441e99"
   },
   "licence": {
     "ref": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
@@ -60,16 +60,16 @@
   },
   "builder": {
     "repository": "simai/ui-builder",
-    "revision": "58fc73027f3b40a9f6fcc82f67e89542e4f1fb05",
+    "revision": "1f088d87d1d6029b40081c53e3e5e1b48552c4a2",
     "clean": true
   },
   "node": "v24.21.0",
   "output": {
     "runtime_path": "smart",
     "files_count": 37,
-    "manifest_sha256": "8e27cb79159ad2ea4133c5bc07767a8e6974b0ca5f0a32c0e61b58a779c4b519",
+    "manifest_sha256": "74a79f1294e4743bb552a1fc1050050007a8c94b723095e7b46d47050884db10",
     "archive": "package-editor.tar",
-    "archive_sha256": "75976e9fd55540c0578ba64dd9b5ffc76bbb481fbe44feb29b6fed77885e0fda",
+    "archive_sha256": "9131030f5592b0252a8efd0d3ffbf7a941fef32dff2479f66a2741541e6de7fd",
     "archive_format": "ustar; entries sorted; owner 0:0; mtime 0; modes 0755/0644"
   },
   "required_files": [
@@ -80,8 +80,8 @@
     },
     {
       "path": "smart/editor/js/editor.js",
-      "sha256": "a8198aa15e9206301663dc9a5937ae2ec96a2d0fbdf5160c01097fab5bd0fcfb",
-      "size": 1129897
+      "sha256": "0be45d271c67b0cdc9b77d2cc557adbed39718b73f4ae7b1a871624852b50567",
+      "size": 1133465
     },
     {
       "path": "smart/editor/css/editor.css",
@@ -150,13 +150,13 @@
     },
     {
       "path": "smart/editor/component.json",
-      "sha256": "7abeb35b95f6029f8a6bd6685f7384ff881e1473e75ed45334cbb23804955800",
-      "size": 40269
+      "sha256": "4f2425d5d389929aaeaa6edb598e0b96d208b95d6a666c1cb44c8aabc768ac6a",
+      "size": 40880
     },
     {
       "path": "smart/editor/component.json.gz",
-      "sha256": "bd7b5f650a5387dcca44c251fd064494e3900483c9707201eae047a1cdba6cf9",
-      "size": 12952
+      "sha256": "0ece0dc6dfa2f353a635113ba67ae32a60d73f49c001047aeefdffe8b9e2ba10",
+      "size": 13120
     },
     {
       "path": "smart/editor/css/editor.css",
@@ -190,23 +190,23 @@
     },
     {
       "path": "smart/editor/js/editor.js",
-      "sha256": "a8198aa15e9206301663dc9a5937ae2ec96a2d0fbdf5160c01097fab5bd0fcfb",
-      "size": 1129897
+      "sha256": "0be45d271c67b0cdc9b77d2cc557adbed39718b73f4ae7b1a871624852b50567",
+      "size": 1133465
     },
     {
       "path": "smart/editor/js/editor.js.gz",
-      "sha256": "925bfad7e57326303d8ca3e1c10c86e8d545746edb33a443a8a74f4deb261f82",
-      "size": 269063
+      "sha256": "2bba93e269bf165bd11947117bd1ec502f55e9e6e1aaddf2e2ce311636b6eb16",
+      "size": 270021
     },
     {
       "path": "smart/editor/js/editor.min.js",
-      "sha256": "11994faa80b45b45d754c5f7f16706eb19682c0992fb1906370f50e7f12ef5c7",
-      "size": 503527
+      "sha256": "6cd63a7e204e8459aa8d5dcd866f444d1befde6d24918ceacb6f64c8ba21e6de",
+      "size": 504598
     },
     {
       "path": "smart/editor/js/editor.min.js.gz",
-      "sha256": "964e68850fb08abc7ecbd1b5d2dda0e82bbbc9e94c39984f5cb38b24778c7c99",
-      "size": 140333
+      "sha256": "6563dd1071c3fca09ed530f47b408be3cdc35abfb930cdc717e47c265944822e",
+      "size": 140678
     },
     {
       "path": "smart/editor/lang/en.json",
@@ -230,13 +230,13 @@
     },
     {
       "path": "smart/editor/smart.manifest.json",
-      "sha256": "fb90ba32105bfa9191d442ed473015308cb9dfeb1bdb1f020193c2887c60e9f9",
+      "sha256": "d0b9036f73c90961cf3e92101e7d2392fd1ff8c4c026c1c55f16b330715f39f8",
       "size": 21231
     },
     {
       "path": "smart/editor/smart.manifest.json.gz",
-      "sha256": "c5ee3e6f38a3fb5037c1edd943d06da35ac534694b8bec9cc9adf180ff6587be",
-      "size": 5792
+      "sha256": "8e8669089bc597da27ecc606e9457c47db0e4ec0fca554ad48d168b0cee83cb6",
+      "size": 5790
     },
     {
       "path": "smart/editor/static/default/author.html",

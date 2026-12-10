@@ -2874,8 +2874,10 @@ class SfEditor extends EditorElement {
 
 
   onModelChange(event) {
-    if (event.silent) return;
-    this.sent = JSON.stringify(this.main.doc); // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
+    if (event.silent) return; // What is saved leaves out the empty page's untouched starter line once
+    // the page holds anything else (1.7.3); the canvas keeps it to type in.
+
+    this.sent = JSON.stringify((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_8__.withoutStarter)(this.main.doc)); // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
 
     const valid = this.main.valid;
     this.sfEmit("change", {
@@ -5390,7 +5392,7 @@ class SfEditor extends EditorElement {
   }
 
   async outputOf(format) {
-    if (format === "json") return JSON.stringify(this.main.toJSON(), null, 2);
+    if (format === "json") return JSON.stringify((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_8__.withoutStarter)(this.main.toJSON()), null, 2);
     if (format === "markdown") return this.main.toMarkdown().map(area => area.markdown).join("\n\n---\n\n");
 
     if (format === "html") {
@@ -19949,6 +19951,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   refusedClasses: () => (/* binding */ refusedClasses),
 /* harmony export */   slugify: () => (/* binding */ slugify),
 /* harmony export */   text: () => (/* binding */ text),
+/* harmony export */   withoutStarter: () => (/* binding */ withoutStarter),
 /* harmony export */   withoutValueProblems: () => (/* binding */ withoutValueProblems)
 /* harmony export */ });
 /* harmony import */ var _core_js_composition_index_mjs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("32dfc4431a24");
@@ -20078,6 +20081,54 @@ function emptyPortDocument(ref, locale) {
         .slice(0, 120)
         .replace(/[-.:_]+$/u, "");
     return {...emptyDocument(id || "page"), ...(locale ? {locale} : {})};
+}
+
+/**
+ * The Document as it is saved: without the empty page's starter line once the
+ * page holds anything else (Larena 1.7.69: an empty page's paragraph stayed
+ * under what the author added and was published). The starter is untouched
+ * while it is still exactly what emptyDocument made: paragraph p1 with no
+ * inline content and nothing else, in area a1 with no parameters, in section
+ * s1 whose only parameter is width "normal". The paragraph goes; then the
+ * area if nothing else is in it, then the section if nothing else is in it.
+ * A block the author changed stays, and so does every empty paragraph the
+ * author made. The Document is not changed: a copy is answered, or the
+ * Document itself when there is nothing to leave out.
+ */
+function withoutStarter(document) {
+    const root = document?.root;
+    if (!(0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.isPlainObject)(root)) return document;
+    const at = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(root, "p1");
+    const area = at?.parent;
+    const above = area ? (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(root, area.id)?.parent : null;
+    const only = (node, keys) => Object.keys(node).every((key) => keys.includes(key));
+    const untouchedLine = at && at.node.type === "content.paragraph" && only(at.node, ["id", "type", "data"])
+        && (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.isPlainObject)(at.node.data) && Object.keys(at.node.data).length === 1 && Array.isArray(at.node.data.content) && at.node.data.content.length === 0;
+    if (!untouchedLine || area?.id !== "a1" || area.type !== "layout.area" || at.slot !== "default") return document;
+    // Something else on the page: any block that is not one of the starter's three.
+    let other = false;
+    (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.walk)(root, (node) => {
+        if (node !== root && !["s1", "a1", "p1"].includes(node.id)) other = true;
+        return !other;
+    });
+    if (!other) return document;
+    const doc = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.clone)(document);
+    const line = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(doc.root, "p1");
+    (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.removeAt)(line.parent, line.slot, line.index);
+    const starterArea = only(area, ["id", "type", "slots"]);
+    const starterSection = above?.id === "s1" && above.type === "layout.section" && only(above, ["id", "type", "props", "slots"])
+        && (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.isPlainObject)(above.props) && Object.keys(above.props).length === 1 && above.props.width === "normal";
+    const emptied = (id) => {
+        const found = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.locate)(doc.root, id);
+        return found?.parent && Object.values(found.node.slots ?? {}).every((list) => !list?.length) ? found : null;
+    };
+    const lastArea = starterArea ? emptied("a1") : null;
+    if (lastArea) {
+        (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.removeAt)(lastArea.parent, lastArea.slot, lastArea.index);
+        const lastSection = starterSection ? emptied("s1") : null;
+        if (lastSection) (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_4__.removeAt)(lastSection.parent, lastSection.slot, lastSection.index);
+    }
+    return doc;
 }
 
 /** The rights the host gave; nothing given is the full set (a designer). */
@@ -22133,7 +22184,7 @@ module.exports = /*#__PURE__*/JSON.parse('{"runtime":{"heading":"This block coul
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.2","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.7.3","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 

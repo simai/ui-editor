@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -605,11 +605,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "43fc3b137aa22476b63b6ce2c94724ca8efde77d240a5a473cc19ee5bed5f5b1"
+        "sha256": "8c2439f8324bb01b24d899fbaaf91f19ed63b447dc95b8f76a9fb7093611ba10"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "8beb872662a16a1460d8eba40c0e1b0bb5f0acdff5ea72b1ed488bb7f945f42e"
+        "sha256": "03a8f034adfeea0efddb3b652daa8c359cd61055681f1c9e95933e9576563f87"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -637,7 +637,7 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "7abeb35b95f6029f8a6bd6685f7384ff881e1473e75ed45334cbb23804955800"
+        "sha256": "4f2425d5d389929aaeaa6edb598e0b96d208b95d6a666c1cb44c8aabc768ac6a"
       },
       {
         "path": "src/smart/editor/lang/en.json",
