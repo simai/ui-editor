@@ -3,7 +3,40 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.9.0
+## Unreleased — 1.10.0
+
+The block standard on the canvas (E1-E6, E8 of the block standard plan),
+built against the SIMAI Framework candidate ui-source 0efe6945d
+(core.runtime 1.81.0); released after the Framework releases it.
+
+- Fields edited in place (E1): the editor reads a block's editor manifest
+  (a text, a list, a table) and the marks its renderer draws for editing
+  (`data-sf-composition-field`, `-table`, `-slot`), and knows no block.
+  Each marked text is typed where it stands; an in-place field is no
+  longer in the panel.
+- Tables: a cell is typed in place; the table's bar above it adds a row
+  above or below and a column before or after, removes the row or the
+  column, within the table's limits (the last row stays, with the reason
+  in the status line). Tab goes to the next cell and adds a row after the
+  last; Enter goes to the cell below. One undo step per table edit.
+- Code is typed as many lines (E2): Enter a new line, Tab an indent.
+- A formula or a diagram the site has no renderer for (E3) is drawn on the
+  canvas as its source and typed in place, never put aside as «Нет
+  предпросмотра»; what the site prints is unchanged.
+- A place the renderer marks (E4) is offered empty where it is drawn; a
+  place that takes nothing is never offered.
+- Composition comes from the page's runtime, `SF.Composition` (E5): the
+  editor bundles no second copy. `editor.min.js` 580 609 → 262 314 bytes
+  (gzip 162 455 → 72 164).
+- A new block's in-place fields start by their kind (E6): a table two by
+  two within its limits; the code and table blanks leave the model. The
+  Markdown shortcuts and splitting and joining lines keep their type
+  names: the candidate gives a paragraph and a heading no `content` field
+  with `enter: split` yet.
+- The guide: «Стандарт блоков» (E8).
+- The scenario stand takes a built Framework candidate (`FW_DISTR`).
+
+## 1.9.0 (awaiting the desk)
 
 Study S2, option A (owner 2026-12-10: the current behaviour, put in order)
 and E7 of the block standard plan.
