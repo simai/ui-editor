@@ -1064,6 +1064,7 @@ test("1.8.1: isolateInvalid reads every spelling of a path and refuses a page-le
     }
     assert.equal(isolateInvalid(doc, [{code: "document_id_invalid", path: "$.id"}]), null);
     assert.equal(isolateInvalid(doc, [{code: "x", path: "$.root.props.x"}]), null);
+});
 
 test("printedTypes: with none every type is offered; with a list only the listed types and families are made", () => {
     const page = () => {
