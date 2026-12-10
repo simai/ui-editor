@@ -26,6 +26,7 @@ import {roving} from "../../core/js/roving.js";
 import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
+import {FIELD_MARK, TABLE_MARK} from "./js/fields.mjs";
 import {breakpointQuery} from "../../core/js/breakpoints.js";
 import {closeLayer, openLayer} from "../../core/js/layer-stack.js";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
@@ -504,6 +505,8 @@ class SfEditor extends EditorElement {
         const token = ++this.drawToken;
         this.codeCache.clear();
         const typing = this.model.typing ? {...this.model.typing, at: this.session ? this.caretOffset() : "end"} : null;
+        // A field typed in place keeps its caret across the draw.
+        this.pendingField ??= this.fieldCaret();
         this.finishSession(false);
         const canvas = this.model.canvasDocument(this.breakpoint);
         const hidden = canvas.hidden;
@@ -522,7 +525,10 @@ class SfEditor extends EditorElement {
                 // A block of an unknown type, or a preserved foreign one, is drawn
                 // as the Framework's plate (render options.unknown, G-32) and the
                 // rest of the page with it.
-                options: {embedded: true, unknown: "placeholder"},
+                // Drawn for editing (the block standard, core.runtime 1.81.0):
+                // the renderers mark the fields typed in place, the list items,
+                // the tables and the places; a core before it ignores the option.
+                options: {embedded: true, unknown: "placeholder", editing: true, editorManifests: this.model.editorManifests},
                 // A media reference (media:<id>) is drawn from the host's
                 // address for it (Composition render option media, pair
                 // ui-4f5678e8c0ed); one the host does not know is drawn as the
@@ -599,7 +605,13 @@ class SfEditor extends EditorElement {
             this.refresh();
         }
         this.decorate(hidden);
+        this.wireFields();
         this.placeOverlays();
+        if (this.pendingField) {
+            const {id, path, at} = this.pendingField;
+            this.pendingField = null;
+            this.focusField(id, path, at);
+        }
         if (typing && this.model.typing && typing.id === this.model.typing.id) this.activate(typing.id, typing.at);
         else if (this.model.typing) this.activate(this.model.typing.id, "end");
         const waiting = this.pendingAfterDraw.splice(0);
@@ -1184,6 +1196,7 @@ class SfEditor extends EditorElement {
             }
         }
         this.placeToolbar(chosen, canvas, box);
+        this.placeTableBar(canvas, box);
         this.placeHint(gutter, gutterTarget, canvas, box);
     }
 
@@ -1196,7 +1209,7 @@ class SfEditor extends EditorElement {
         const bar = this.querySelector(".sf-editor-toolbar");
         if (!bar || !canvas || !box) return;
         // While the catalogue is open it is the task at hand: the bar steps aside.
-        if (!chosen || this.drag || this.model.typing || bar.hidden || this.pop) {
+        if (!chosen || this.drag || this.model.typing || bar.hidden || this.pop || this.fieldFocus) {
             bar.style.visibility = "hidden";
             return;
         }
@@ -1445,6 +1458,9 @@ class SfEditor extends EditorElement {
             this.openCatalogue(empty, place, "plus");
             return;
         }
+        // A field typed in place (a table cell, code, a list item's text): the
+        // browser puts the caret; focus chooses the block.
+        if (event.target.closest?.("[data-sf-editor-field]")) return;
         const raw = event.target.closest?.(`[${ID}]`);
         if (!raw) {
             this.choose(null);
@@ -1463,8 +1479,8 @@ class SfEditor extends EditorElement {
         }
         this.lockNote = null;
         if (textNode && TEXT_TAGS.has(textNode.type) && (raw === event.target || raw.contains(event.target)) && !event.target.closest?.(".sf-editor-empty")) {
-            if (raw === this.sessionElement) return;
-            const at = caretAt(this.ownerDocument, raw, event.clientX, event.clientY);
+            if (this.textElement(rawId) === this.sessionElement) return;
+            const at = caretAt(this.ownerDocument, this.textElement(rawId) ?? raw, event.clientX, event.clientY);
             const started = this.model.startTyping(rawId);
             if (started.ok) {
                 this.activate(rawId, at);
@@ -1557,11 +1573,251 @@ class SfEditor extends EditorElement {
         this.sfEmit("select", {ids: id ? [id] : []});
     }
 
+    // ------------------------------------------------------------ fields typed in place (block standard, E1-E3)
+
+    /** The element a block's own text is typed in: its marked content field when it draws one, else the block. */
+    textElement(id) {
+        const block = this.blockElement(id);
+        if (!block) return null;
+        const own = [...block.querySelectorAll(`[${FIELD_MARK}="content"]`)].find((element) => element.closest(`[${ID}]`) === block);
+        return own ?? block;
+    }
+
+    /**
+     * Makes the drawn page's marked fields typeable (the block standard):
+     * each text a renderer marks (data-sf-composition-field) and each cell of
+     * a marked table, in a block that is not locked, foreign or read-only.
+     * The editor knows only the kinds: plain text (Enter types a new line
+     * when the field says so: code, a formula's source), inline content, a
+     * table's cells. A block's main text ("content" of a paragraph, a
+     * heading, a list item) keeps the typing session it always had.
+     */
+    wireFields() {
+        const page = this.pageElement;
+        if (!page || this.model.readOnly || this.renderRefused) return;
+        const ownerOf = (element) => element.closest(`[${ID}]`)?.getAttribute(ID) ?? "";
+        const usable = (id) => id && this.model.place(id) && !this.model.lockOf(id) && !this.model.isForeign(id) && !this.unfinished?.includes(id) && !this.unpreviewed?.includes(id);
+        const wire = (element, id, path, plain, label) => {
+            element.contentEditable = plain ? "plaintext-only" : "true";
+            element.dataset.sfEditorField = path;
+            element.dataset.sfEditorOwner = id;
+            element.setAttribute("role", "textbox");
+            if (label) element.setAttribute("aria-label", label);
+            element.spellcheck = !plain;
+        };
+        for (const element of page.querySelectorAll(`[${FIELD_MARK}]`)) {
+            const id = ownerOf(element);
+            const path = element.getAttribute(FIELD_MARK);
+            if (!usable(id)) continue;
+            const at = this.model.fieldAt(id, path);
+            if (!at || at.kind !== "text-run") continue;
+            // The block's own text keeps its typing session (Enter splits, Markdown shortcuts, the inline toolbar).
+            if (path === "content" && this.model.typesOnCanvas(id)) continue;
+            // A drawn text (a formula) is typed where the canvas shows its source: the editor's
+            // own drawing of it when the site has no renderer; beside the host's drawing otherwise.
+            if (at.field.constraints?.view === "drawn" && !element.closest("[data-sf-editor-drawn]")) continue;
+            const plain = at.field.constraints?.inline === "plain";
+            wire(element, id, path, plain, this.fieldLabel(id, at.field));
+            if (plain && at.field.constraints?.enter === "newline") element.setAttribute("aria-multiline", "true");
+        }
+        for (const table of page.querySelectorAll(`[${TABLE_MARK}]`)) {
+            const id = ownerOf(table);
+            const key = table.getAttribute(TABLE_MARK);
+            if (!usable(id) || this.model.fieldAt(id, key)?.kind !== "table" || !table.rows) continue;
+            const plain = this.model.fieldAt(id, key).field.constraints?.cell?.inline === "plain";
+            [...table.rows].forEach((row, r) => [...row.cells].forEach((cell, c) => {
+                wire(cell, id, `${key}.${r}.${c}`, plain, this.sfWord("table-cell", {vars: {row: r + 1, column: c + 1}}));
+            }));
+        }
+    }
+
+    /** The words of an in-place field: its label from the Framework's or the host's words, else the key. */
+    fieldLabel(id, field) {
+        const node = this.model.node(id);
+        const type = node ? this.typeLabel(node.type) : "";
+        const own = field.label_key ? globalThis.SF?.language?.t?.(field.label_key) : "";
+        const word = own && own !== field.label_key ? own : field.key;
+        return type ? `${type}: ${word}` : word;
+    }
+
+    /** The field the caret is in, and where: {id, path, at}, or null. */
+    fieldCaret() {
+        const active = this.ownerDocument.activeElement?.closest?.("[data-sf-editor-field]");
+        if (!active || !this.pageElement?.contains(active)) return null;
+        const selection = this.ownerDocument.getSelection();
+        let at = "end";
+        if (selection?.rangeCount && active.contains(selection.anchorNode)) {
+            const range = selection.getRangeAt(0);
+            at = textOffset(active, range.startContainer, range.startOffset);
+        }
+        return {id: active.dataset.sfEditorOwner, path: active.dataset.sfEditorField, at};
+    }
+
+    /** Puts the caret in a field typed in place, by its block and path. */
+    focusField(id, path, at = "end") {
+        const element = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find((entry) => entry.dataset.sfEditorOwner === id && entry.dataset.sfEditorField === path);
+        if (!element) return false;
+        element.focus({preventScroll: true});
+        setCaret(element, at);
+        return true;
+    }
+
+    /** What is typed in a field goes into the Document at its path (one undo step per run of typing). */
+    onFieldInput(element) {
+        const id = element.dataset.sfEditorOwner;
+        const path = element.dataset.sfEditorField;
+        const plain = element.contentEditable === "plaintext-only";
+        const value = plain ? element.innerText.replace(/\n$/u, "") : readInlineDom(element);
+        const written = this.model.setField(id, path, value);
+        if (written?.reason === "invalid") this.say(this.sfWord("refused-invalid"), {tone: "error"});
+        else if (written?.ok === false && written.reason) this.say(this.sfWord(`refused-${written.reason}`), {tone: "error"});
+        this.refresh();
+    }
+
+    /** A field takes the caret: its block is the chosen one; a table cell brings the table's bar. */
+    onFieldFocus(element) {
+        const id = element.dataset.sfEditorOwner;
+        const path = element.dataset.sfEditorField;
+        this.finishSession(false);
+        this.fieldFocus = {id, path};
+        if (this.model.selected !== id) {
+            this.model.select(id);
+            this.announce(id);
+        }
+        this.refresh();
+        this.placeOverlays();
+    }
+
+    /**
+     * Keys in a field typed in place. Enter: a new line where the field says
+     * so (code, a formula), else the next field (in a table the cell below,
+     * a new row under the last). Tab in a table: the next cell, a new row
+     * after the last; in code a tab. Escape leaves the field, the block
+     * chosen. Everything else is the field's own typing.
+     */
+    onFieldKey(event) {
+        const element = event.target.closest("[data-sf-editor-field]");
+        const id = element.dataset.sfEditorOwner;
+        const path = element.dataset.sfEditorField;
+        const at = this.model.fieldAt(id, path);
+        const key = event.key;
+        const insert = (text) => {
+            event.preventDefault();
+            this.ownerDocument.execCommand("insertText", false, text);
+        };
+        if (key === "Escape") {
+            event.preventDefault();
+            element.blur();
+            this.fieldFocus = null;
+            this.choose(id);
+            this.canvasElement?.focus({preventScroll: true});
+            return;
+        }
+        if (at?.kind === "cell") {
+            const [tableKey, row, column] = path.split(".");
+            const r = Number(row);
+            const c = Number(column);
+            const rows = this.model.valueAt(id, tableKey) ?? [];
+            const width = Math.max(1, ...rows.map((cells) => cells.length));
+            if (key === "Tab") {
+                event.preventDefault();
+                let nr = r;
+                let nc = c + (event.shiftKey ? -1 : 1);
+                if (nc >= width) [nr, nc] = [r + 1, 0];
+                if (nc < 0) [nr, nc] = [r - 1, width - 1];
+                if (nr < 0) return;
+                if (nr >= rows.length) {
+                    this.tableAction(id, tableKey, "row-after", rows.length - 1, 0, `${tableKey}.${nr}.0`);
+                    return;
+                }
+                this.focusField(id, `${tableKey}.${nr}.${nc}`, "end");
+                return;
+            }
+            if (key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (r + 1 >= rows.length) this.tableAction(id, tableKey, "row-after", r, c, `${tableKey}.${r + 1}.${c}`);
+                else this.focusField(id, `${tableKey}.${r + 1}.${c}`, "end");
+                return;
+            }
+            if (key === "Enter") return insert(" ");
+            return;
+        }
+        if (at?.kind !== "text-run") return;
+        const newline = at.field.constraints?.enter === "newline";
+        if (key === "Enter") {
+            if (newline) return insert("\n");
+            event.preventDefault();
+            const fields = [...this.pageElement.querySelectorAll("[data-sf-editor-field]")].filter((entry) => entry.dataset.sfEditorOwner === id);
+            const next = fields[fields.indexOf(element) + 1];
+            if (next) {
+                next.focus({preventScroll: true});
+                setCaret(next, "end");
+            }
+            return;
+        }
+        if (key === "Tab" && newline && !event.shiftKey) return insert("\t");
+    }
+
+    /**
+     * One edit of a table from its bar or the keys: rows above or below,
+     * columns before or after, a row or a column removed. The table's limits
+     * say no with a reason in the status line; the caret goes back to a cell.
+     */
+    tableAction(id, key, op, row, column, focus = null) {
+        const result = this.model.editTableField(id, key, {op, row, column});
+        if (!result?.ok) {
+            this.say(this.sfWord(`refused-${result?.reason ?? "unknown"}`), {tone: "error"});
+            return;
+        }
+        const rows = this.model.valueAt(id, key) ?? [];
+        const width = Math.max(1, ...rows.map((cells) => cells.length));
+        const r = Math.min(rows.length - 1, op === "row-before" ? row : op === "row-after" ? row + 1 : row);
+        const c = Math.min(width - 1, op === "column-before" ? column : op === "column-after" ? column + 1 : column);
+        this.pendingField = {id, path: focus ?? `${key}.${Math.max(0, r)}.${Math.max(0, c)}`, at: "end"};
+        this.say(this.sfWord(`table-done-${op}`));
+        this.redraw();
+    }
+
+    /** The table bar above the table whose cell has the caret: never over the page's text (S2's rule). */
+    placeTableBar(canvas, box) {
+        const bar = this.querySelector(".sf-editor-tablebar");
+        if (!bar) return;
+        const focus = this.fieldFocus;
+        const cell = focus ? [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find((entry) => entry.dataset.sfEditorOwner === focus.id && entry.dataset.sfEditorField === focus.path) : null;
+        const table = cell?.closest(`[${TABLE_MARK}]`);
+        if (!table || !canvas || !box) {
+            bar.style.visibility = "hidden";
+            return;
+        }
+        const rect = table.getBoundingClientRect();
+        const width = bar.offsetWidth;
+        const height = bar.offsetHeight;
+        const gap = this.space("--sf-space-1\\/2");
+        const frame = this.querySelector(".sf-editor-frame")?.getBoundingClientRect() ?? box;
+        const end = this.isRtl ? rect.left : rect.right - width;
+        const start = this.isRtl ? rect.right - width : rect.left;
+        const candidates = [
+            {left: end, top: rect.top - height - gap, side: "above"},
+            {left: start, top: rect.top - height - gap, side: "above"},
+            {left: end, top: rect.bottom + gap, side: "below"},
+            {left: start, top: rect.bottom + gap, side: "below"},
+            {left: this.isRtl ? frame.left - width - gap : frame.right + gap, top: Math.max(rect.top, box.top + gap), side: "beside"},
+        ];
+        if (rect.top < box.top) candidates.unshift({left: end, top: box.top + gap, side: "inside"});
+        const spot = this.freeSpot(candidates, {width, height}, box, []) ?? this.leastCovered(candidates, {width, height}, box, []);
+        Object.assign(bar.style, {
+            visibility: "visible",
+            insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
+        });
+        bar.dataset.side = spot.side;
+    }
+
     // ------------------------------------------------------------ typing
 
     /** Starts typing in a drawn text element through sf-editor-inline, at an offset or "end". */
     activate(id, at = "end") {
-        const element = this.blockElement(id);
+        const element = this.textElement(id);
         if (!element || !this.model.typesOnCanvas(id)) return;
         if (this.sessionElement === element && this.session) {
             setCaret(element, at);
@@ -1703,6 +1959,7 @@ class SfEditor extends EditorElement {
             return;
         }
         if (inPanel) return;
+        if (event.target.closest?.("[data-sf-editor-field]")) return this.onFieldKey(event);
         if (this.session) return this.onTypingKey(event);
         const id = this.model.selected;
         if (key === "Escape") {
@@ -3028,6 +3285,25 @@ class SfEditor extends EditorElement {
         this.addEventListener("click", (event) => {
             if (this.pageElement?.contains(event.target) && event.target.closest?.("a")) event.preventDefault();
         }, {...signal, capture: true});
+        // Fields typed in place (the block standard): what is typed goes into the Document by path.
+        this.addEventListener("input", (event) => {
+            const element = event.target.closest?.("[data-sf-editor-field]");
+            if (element && this.pageElement?.contains(element)) this.onFieldInput(element);
+        }, signal);
+        this.addEventListener("focusin", (event) => {
+            const element = event.target.closest?.("[data-sf-editor-field]");
+            if (element && this.pageElement?.contains(element)) this.onFieldFocus(element);
+        }, signal);
+        this.addEventListener("focusout", (event) => {
+            const element = event.target.closest?.("[data-sf-editor-field]");
+            if (!element || !this.pageElement?.contains(element)) return;
+            const next = event.relatedTarget;
+            // Into the table's own bar, or into another field: the place stays.
+            if (next?.closest?.(".sf-editor-tablebar") || next?.closest?.("[data-sf-editor-field]")) return;
+            this.fieldFocus = null;
+            this.refresh();
+            this.placeOverlays();
+        }, signal);
         // A form drawn on the page (form.form, 1.2.0) is never sent from the
         // editor: its submit button chooses the block, as any element does.
         this.addEventListener("submit", (event) => {

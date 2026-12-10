@@ -110,6 +110,7 @@ export function renderEditorTemplate(component) {
                                             @keydown=${(event) => component.onGripKey(event)}></sf-button-icon>
                         </div>
                         ${toolbar(component, view, w)}
+                        ${tableBar(component, w)}
                     </div>
                     ${pathBar(component, view, w)}
                     ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
@@ -567,6 +568,36 @@ function toolbar(component, view, w) {
                                 @click=${(event) => component.openGripMenu(node.id, event.currentTarget)}></sf-button-icon></div>` : nothing}
         </div>
     `;
+}
+
+/**
+ * The bar of the table whose cell has the caret (the block standard: a
+ * table edited in place): rows above and below, columns before and after,
+ * the row or the column removed. The table's limits refuse in the status line.
+ */
+function tableBar(component, w) {
+    const focus = component.fieldFocus;
+    const parts = focus ? focus.path.split(".") : [];
+    const cell = parts.length === 3 && component.model.fieldAt(focus.id, focus.path)?.kind === "cell";
+    if (!cell) return html`<div class="sf-editor-tablebar" hidden></div>`;
+    const [key, row, column] = [parts[0], Number(parts[1]), Number(parts[2])];
+    const act = (op) => (event) => {
+        event.preventDefault();
+        component.tableAction(focus.id, key, op, row, column);
+    };
+    const keep = (event) => event.preventDefault();
+    const button = (op, icon) => html`<sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon=${icon}
+        aria-label=${w(`table-${op}`)} title=${w(`table-${op}`)} @pointerdown=${keep} @click=${act(op)}></sf-button-icon>`;
+    return html`
+        <div class="sf-editor-tablebar" role="toolbar" aria-label=${w("table-label")}>
+            ${button("row-before", "add_row_above")}
+            ${button("row-after", "add_row_below")}
+            ${button("column-before", "add_column_left")}
+            ${button("column-after", "add_column_right")}
+            <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
+            ${button("row-remove", "delete_sweep")}
+            ${button("column-remove", "remove_selection")}
+        </div>`;
 }
 
 // ------------------------------------------------------------ the path

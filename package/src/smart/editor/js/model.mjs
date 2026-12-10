@@ -23,7 +23,7 @@ import {isBreakpointValue, isResponsive, valuesByBreakpoint} from "../../../core
 import {isComposed, textFields} from "../../../core/js/composition/composed.mjs";
 import {inlineLength, normalizeInline, sliceInline} from "../../../core/js/composition/inline-model.mjs";
 import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, removeAt, same, slotList, walk} from "./tree.mjs";
-import {editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
+import {FIELD_MARK, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
 
 export const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
@@ -362,6 +362,7 @@ export class EditorModel {
             this.registry = Composition.extendRegistry([], this.renderers);
         }
         this.canvasRegistry = canvasRegistry(this.registry);
+        this.drawnFallbacks();
     }
 
     setTypes({types, siteBlocks, renderers, editorManifests} = {}) {
@@ -1621,6 +1622,28 @@ export class EditorModel {
 
     // ------------------------------------------------------------ parameters
 
+    /**
+     * A block that draws a picture of its text (a formula, a diagram: an
+     * in-place text with view "drawn") whose renderer this site does not
+     * register is drawn on the canvas as its source, marked to be typed in
+     * place (E3): it never stands as a plate nobody can edit. Only the
+     * canvas: what the site prints (toHTML) is the host's renderer or
+     * nothing, as before.
+     */
+    drawnFallbacks() {
+        const renderers = {...(this.canvasRegistry.renderers ?? {})};
+        let added = false;
+        for (const [type, manifest] of this.canvasRegistry.types) {
+            const name = manifest?.renderer?.kind === "registered" ? manifest.renderer.name : null;
+            if (!name || typeof renderers[name] === "function") continue;
+            const drawn = [...inPlaceFields(this.editorManifest(type)).values()].find((field) => field.constraints?.view === "drawn" && field.constraints?.inline === "plain");
+            if (!drawn) continue;
+            renderers[name] = ({node}) => `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre></div>`;
+            added = true;
+        }
+        if (added) this.canvasRegistry = {...this.canvasRegistry, renderers};
+    }
+
     /** The editor manifest of a node's type: a host's for the type, else the Framework's; with its parameter sets. */
     editorManifest(type) {
         const manifest = this.manifestOf(type);
@@ -2358,3 +2381,8 @@ function blockToMarkdown(node, model, depth) {
 }
 
 export {text};
+
+/** Text for HTML: & < > " ' escaped. */
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/gu, (char) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
+}

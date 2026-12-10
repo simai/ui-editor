@@ -17,7 +17,14 @@ commit=$(node -e "console.log(require('$repo/framework.lock.json').ui.commit)")
 git -C "$ui" cat-file -e "$commit^{commit}" || { echo "the ui checkout has no commit $commit" >&2; exit 2; }
 rm -rf "$out"
 mkdir -p "$out/fw" "$out/pkg/editor"
-git -C "$ui" archive --format=tar "$commit" distr | tar -x -C "$out/fw" --strip-components=1
+# FW_DISTR: a built Framework candidate not released yet (a distr folder with
+# core/, component/, smart/, utility/), for a stand of a set built against it.
+if [ -n "${FW_DISTR:-}" ]; then
+  cp -R "$FW_DISTR"/core "$FW_DISTR"/component "$FW_DISTR"/smart "$FW_DISTR"/utility "$out/fw/"
+  commit="candidate $(basename "$FW_DISTR")"
+else
+  git -C "$ui" archive --format=tar "$commit" distr | tar -x -C "$out/fw" --strip-components=1
+fi
 smart=${3:-$repo/package/dist/smart}
 cp -R "$smart" "$out/pkg/editor/smart"
 node "$here/scenarios/build.mjs" "$out/fw/core/js/composition"

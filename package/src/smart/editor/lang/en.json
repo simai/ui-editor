@@ -350,6 +350,26 @@
     "hide-phone-none": "This block cannot be hidden by screen.",
     "hidden-phone-text": "Hidden on the phone",
     "shown-phone-text": "Shown everywhere",
-    "actions-label": "Block actions"
+    "actions-label": "Block actions",
+    "table-label": "Table",
+    "table-cell": "Cell: row {row}, column {column}",
+    "table-row-before": "Row above",
+    "table-row-after": "Row below",
+    "table-column-before": "Column before",
+    "table-column-after": "Column after",
+    "table-row-remove": "Delete row",
+    "table-column-remove": "Delete column",
+    "table-done-row-before": "Row added.",
+    "table-done-row-after": "Row added.",
+    "table-done-column-before": "Column added.",
+    "table-done-column-after": "Column added.",
+    "table-done-row-remove": "Row deleted.",
+    "table-done-column-remove": "Column deleted.",
+    "refused-table-min_rows": "A table keeps at least one row.",
+    "refused-table-max_rows": "This table can have no more rows.",
+    "refused-table-min_columns": "A table keeps at least one column.",
+    "refused-table-max_columns": "This table can have no more columns.",
+    "refused-list-min": "There can be no fewer items here.",
+    "refused-list-max": "There can be no more items here."
   }
 }
