@@ -15,9 +15,9 @@
 // sections opens on the sections, the + in a text flow and / on Text. A type
 // stands in its own section and in each also_in section (core.runtime
 // 1.27.0), counted in each; a search lists it once, under its own section.
-import Composition from "../../../core/js/composition/index.mjs";
-import {CATALOGUE_GROUPS, CATALOGUE_GROUP_TABLE} from "../../../core/js/composition/catalogue.mjs";
-import {isComposed} from "../../../core/js/composition/composed.mjs";
+import Composition from "./composition.mjs";
+import {CATALOGUE_GROUPS, CATALOGUE_GROUP_TABLE} from "./composition.mjs";
+import {isComposed} from "./composition.mjs";
 import {childrenOf, isPlainObject} from "./tree.mjs";
 
 export const TABS = Object.freeze(["text", "blocks"]);

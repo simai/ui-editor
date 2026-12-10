@@ -18,12 +18,12 @@ import Composition, {
     DATA_EXTENSION,
     MODIFIERS_EXTENSION,
     UTILITY_BREAKPOINTS,
-} from "../../../core/js/composition/index.mjs";
-import {isBreakpointValue, isResponsive, valuesByBreakpoint} from "../../../core/js/composition/utilities.mjs";
-import {isComposed, textFields} from "../../../core/js/composition/composed.mjs";
-import {inlineLength, normalizeInline, sliceInline} from "../../../core/js/composition/inline-model.mjs";
+} from "./composition.mjs";
+import {isBreakpointValue, isResponsive, valuesByBreakpoint} from "./composition.mjs";
+import {isComposed, textFields} from "./composition.mjs";
+import {inlineLength, normalizeInline, sliceInline} from "./composition.mjs";
 import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, removeAt, same, slotList, walk} from "./tree.mjs";
-import {FIELD_MARK, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
+import {FIELD_MARK, blankValue, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
 
 export const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
@@ -1218,8 +1218,6 @@ export class EditorModel {
         case "content.alert":
         case "content.card": return {id, type, slots: {default: [paragraph()]}};
         case "content.details": return {id, type, props: {open: true}, data: {summary: []}, slots: {default: [paragraph()]}};
-        case "content.code": return {id, type, data: {code: ""}};
-        case "content.table": return {id, type, data: {rows: [[[], []], [[], []]]}};
         case "content.figure": return {id, type, data: {src: "", alt: ""}};
         case "content.media": return {id, type, data: {src: "", alt: ""}, slots: {default: [paragraph()]}};
         case "content.file": return {id, type, data: {href: ""}};
@@ -1236,6 +1234,14 @@ export class EditorModel {
             // (1.8.1: a Formula came without its source and failed the check);
             // the panel has a field for it (requiredTextFields).
             for (const key of requiredTextKeys(manifest)) node.data = {...(node.data ?? {}), [key]: ""};
+            // Fields edited in place start as their kind says (the block standard, E6):
+            // a text empty, a table two by two within its limits; the editor names no type.
+            for (const field of inPlaceFields(this.editorManifest(type)).values()) {
+                if (!field.required && !(requiredTextKeys(manifest).includes(field.target))) {
+                    if (kindOf(field) !== "table") continue;
+                }
+                node.data = {...(node.data ?? {}), [field.target]: blankValue(field)};
+            }
             for (const [slot, rule] of Object.entries(manifest?.slots ?? {})) {
                 if (!Number.isInteger(rule?.min) || rule.min < 1) continue;
                 const fits = ["content.paragraph", "layout.area"].find((candidate) => Composition.slotAccepts(this.registry, manifest, slot, candidate));

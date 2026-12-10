@@ -17,10 +17,10 @@
 // draws it with the Framework's own renderers and its own Smart components.
 import SfBaseElement from "../../core/js/smart-base";
 import {elementFromManifest} from "../../core/js/element-manifest";
-import Composition, {EDITOR_FIELD_WORDS, EDITOR_WORDS_OWNER} from "../../core/js/composition/index.mjs";
-import {CATALOGUE_GROUPS, catalogueEntry} from "../../core/js/composition/catalogue.mjs";
-import {isComposed} from "../../core/js/composition/composed.mjs";
-import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "../../core/js/composition/inline-editor.mjs";
+import Composition, {EDITOR_FIELD_WORDS, EDITOR_WORDS_OWNER} from "./js/composition.mjs";
+import {CATALOGUE_GROUPS, catalogueEntry} from "./js/composition.mjs";
+import {isComposed} from "./js/composition.mjs";
+import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "./js/composition.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
 import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
@@ -732,10 +732,14 @@ class SfEditor extends EditorElement {
         if (!manifest || isComposed(manifest) || this.model.placeLock(node.id)) return;
         for (const [slot, rule] of Object.entries(manifest.slots ?? {})) {
             if (node.slots?.[slot]?.length) continue;
+            // A place that takes nothing (the block standard's accepts: "none") is never offered.
+            if (rule?.accepts === "none") continue;
             const container = ["layout.area", "layout.region"].includes(node.type) && slot === "default";
-            if (!container && !rule?.empty_key) continue;
-            const holder = [...element.querySelectorAll(`[data-sf-composition-slot="${cssEscape(slot)}"]`)]
-                .find((candidate) => candidate.closest(`[${ID}]`) === element) ?? element;
+            const marked = [...element.querySelectorAll(`[data-sf-composition-slot="${cssEscape(slot)}"]`)]
+                .find((candidate) => candidate.closest(`[${ID}]`) === element);
+            // Nested places (E4): a place the renderer marks where it stands is offered there, empty_key or not.
+            if (!container && !rule?.empty_key && !marked) continue;
+            const holder = marked ?? element;
             const place = this.ownerDocument.createElement("div");
             place.className = "sf-editor-empty";
             place.dataset.sfEditorEmpty = node.id;

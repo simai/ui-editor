@@ -6,7 +6,7 @@
 // these: it never knows the block. Everything here is pure: paths, values,
 // the table's and the list's edits, and their limits.
 
-import Composition from "../../../core/js/composition/index.mjs";
+import Composition from "./composition.mjs";
 import {isPlainObject} from "./tree.mjs";
 
 export const FIELD_MARK = "data-sf-composition-field";
@@ -95,6 +95,18 @@ export function emptyValue(field) {
     if (kind === "table") return [[[]]];
     if (kind === "list") return [];
     return field?.constraints?.inline === "plain" ? "" : [];
+}
+
+/**
+ * The value a new block's in-place field starts with: a table two by two
+ * (within its limits: something to type in), anything else its empty value.
+ */
+export function blankValue(field) {
+    if (kindOf(field) !== "table") return emptyValue(field);
+    const {minRows, maxRows, minColumns, maxColumns} = tableLimits(field);
+    const rows = Math.min(maxRows, Math.max(minRows, 2));
+    const columns = Math.min(maxColumns, Math.max(minColumns, 2));
+    return Array.from({length: rows}, () => Array.from({length: columns}, () => emptyCell(field)));
 }
 
 /** A text value as the field keeps it: a string for plain text (no line break unless Enter types one), inline content for rich. */

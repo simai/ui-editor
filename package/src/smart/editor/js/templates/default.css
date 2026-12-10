@@ -988,8 +988,8 @@
 
   /* A field typed in place: a quiet outline where the caret is, no other chrome. */
   .sf-editor-page [data-sf-editor-field]:focus {
-    outline: var(--sf-focus--width) solid var(--sf-primary);
-    outline-offset: var(--sf-border--width);
+    outline: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
+    outline-offset: var(--sf-focus--offset);
   }
 
   .sf-editor-page [data-sf-editor-field]:empty::before {
