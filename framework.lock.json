@@ -3,7 +3,7 @@
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
   "pair": "ui-8c775096829b",
-  "pinned_on": "2026-12-08",
+  "pinned_on": "2026-12-10",
   "ui": {
     "repository": "simai/ui",
     "commit": "8c775096829b5f26cde68f860f2c50c937c1b8b8",
@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-5bce32ecc2bf",
-    "version": "1.7.1",
+    "release": "editor-8a482ebafe02",
+    "version": "1.7.2",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "5bce32ecc2bfa97a0121939f9678762e3ff884ea"
+      "commit": "8a482ebafe0251a3c5d811998ab546a675398d84"
     },
-    "release_lock": "contracts/releases/editor-5bce32ecc2bf.lock.json",
+    "release_lock": "contracts/releases/editor-8a482ebafe02.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "3f12881ff068e682243b5bbd6aba8949c050e96223d6cf00ca31fde3e171df35",
+    "receipt_sha256": "0925c61bc3d5c6c5ae5d43bff7c8e99223b2f5d082a885d68be664c0ffef9344",
     "built_over": "ui-8c775096829b",
     "core_runtime": ">=1.43.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-8c775096829b",
+      "npm": "5.20261208.1129",
+      "package": "editor-5bce32ecc2bf",
+      "pinned_on": "2026-12-08",
+      "replaced_on": "2026-12-10",
+      "why": "editor 1.7.2 (editor-8a482ebafe02) over the same pair: a port's language without a value opens as an editable empty page (Larena 1.7.68 creates pages)"
+    },
     {
       "pair": "ui-1528362d8563",
       "npm": "5.20261204.638",
