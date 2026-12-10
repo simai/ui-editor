@@ -614,11 +614,15 @@
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "f7bccd9e41011f5a8fbd195cee5c78860f2396a7b485b396b16949c1f8e5310c"
+        "sha256": "3252e443d42eefbb8d8a85a193c72cb59c4a243da3a4d6a5fa233ae52d72687b"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
         "sha256": "4f1e02476cc282fd845254fcaea4226076d7410972724df247020fd2a75187ef"
+      },
+      {
+        "path": "src/smart/editor/js/fields.mjs",
+        "sha256": "8e66202fc28decf47dbb0f49c57aec8576e89bb2f3e4c0bfa7a152d9734be003"
       },
       {
         "path": "src/smart/editor/js/tree.mjs",

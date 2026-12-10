@@ -993,9 +993,11 @@ test("1.8.1: every block the catalogue inserts, left unfilled, is drawn on its o
         // left empty, the page is refused for saving with the block and the key, and filling it lifts that.
         const keys = requiredTextKeys(model.manifestOf(type));
         for (const key of keys) {
-            assert.ok(model.fields(made.id).some((field) => field.plane === "data" && field.target === key), `${type}: a field for ${key}`);
+            // In the panel, or edited in place on the canvas (the block standard: code, a formula's source).
+            assert.ok(model.fields(made.id).some((field) => field.plane === "data" && field.target === key) || model.fieldAt(made.id, key)?.kind === "text-run", `${type}: a field for ${key}`);
             assert.ok(model.diagnostics().some((entry) => entry.code === "required_empty" && entry.node === made.id && entry.path.endsWith(`.data.${key}`)), `${type}: empty ${key} is not saved`);
-            assert.equal(model.setParam(made.id, key, "x").ok, true, `${type}: ${key} is filled in the panel`);
+            const inPlace = model.fieldAt(made.id, key)?.kind === "text-run";
+            assert.equal((inPlace ? model.setField(made.id, key, "x") : model.setParam(made.id, key, "x")).ok, true, `${type}: ${key} is filled ${inPlace ? "in place" : "in the panel"}`);
             assert.equal(model.diagnostics().some((entry) => entry.code === "required_empty" && entry.node === made.id), false, `${type}: filled`);
             model.setParam(made.id, key, "");
         }
@@ -1032,8 +1034,10 @@ test("1.8.1: every block the catalogue inserts, left unfilled, is drawn on its o
     model.select("p1");
     const math = model.insert({type: "content.math"}).id;
     assert.equal(model.node(math).data.source, "");
-    assert.ok(model.fields(math).some((field) => field.key === "source" && field.plane === "data"));
-    assert.equal(model.setParam(math, "source", "E = mc^2").ok, true);
+    // Since 1.10.0 (the block standard) its source is edited in place, a drawn text: not in the panel.
+    assert.equal(model.fields(math).some((field) => field.key === "source"), false);
+    assert.equal(model.fieldAt(math, "source").field.constraints.view, "drawn");
+    assert.equal(model.setField(math, "source", "E = mc^2").ok, true);
     assert.equal(model.node(math).data.source, "E = mc^2");
     // Filled, it passes the check; a site without a formula renderer leaves it to the plate (renderer_unavailable), the page drawn.
     const filled = await draw(model, model.toJSON());

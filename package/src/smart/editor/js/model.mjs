@@ -23,6 +23,7 @@ import {isBreakpointValue, isResponsive, valuesByBreakpoint} from "../../../core
 import {isComposed, textFields} from "../../../core/js/composition/composed.mjs";
 import {inlineLength, normalizeInline, sliceInline} from "../../../core/js/composition/inline-model.mjs";
 import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, removeAt, same, slotList, walk} from "./tree.mjs";
+import {editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
 
 export const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
@@ -42,7 +43,7 @@ const HISTORY = new Set(["undo", "redo"]);
 // What writes into one block's own content or settings, its id first: never
 // into a foreign or unknown block (desk return R1, 1.8.0 round 1). Moving and
 // deleting such a block stay open.
-const OWN_WRITES = new Set(["joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
+const OWN_WRITES = new Set(["editListField", "editTableField", "setField", "joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
 // The changes that write a value into a block that is already there. They
 // may not leave a value the block's own schema requires empty (G-31: a
 // required field cleared). Every other change (a block inserted, moved,
@@ -50,7 +51,7 @@ const OWN_WRITES = new Set(["joinBack", "markdownShortcut", "resetParam", "setMo
 // picture from the catalogue is {src: ""} until a file is chosen, and the
 // canvas draws its placeholder (G-24). Placement and structure are held for
 // every change alike.
-const VALUE_EDITS = new Set(["setParam", "resetParam", "setText", "writeText", "setModifiers", "setSettings", "setSource", "setRuntime"]);
+const VALUE_EDITS = new Set(["setField", "setParam", "resetParam", "setText", "writeText", "setModifiers", "setSettings", "setSource", "setRuntime"]);
 
 /**
  * A problem of a block's own values (a path inside its data or props:
@@ -284,7 +285,7 @@ export function normalizeRights(rights) {
 // a change after which the Document fails Composition.validate where it did
 // not fail before is undone before anyone hears of it and refused as
 // 'invalid' (a list item dragged out of its list, a required field cleared).
-const MUTATORS = ["addColumn", "dropBeside", "duplicate", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
+const MUTATORS = ["addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
 
 export class EditorModel {
     /**
@@ -917,6 +918,73 @@ export class EditorModel {
 
     get canRedo() {
         return this.redoStack.length > 0;
+    }
+
+    // ------------------------------------------------------------ fields edited in place (block standard)
+
+    /** The in-place fields of a node's type, by key (its editor manifest's text, list and table fields). */
+    inPlaceFields(id) {
+        const node = locate(this.doc.root, id)?.node;
+        return node ? inPlaceFields(this.editorManifest(node.type)) : new Map();
+    }
+
+    /** The field a drawn mark's path names in a node: {field, kind, key, ...} (see fields.mjs fieldAtPath), or null. */
+    fieldAt(id, path) {
+        return fieldAtPath(this.inPlaceFields(id), path);
+    }
+
+    /** The value at a path of a node's data. */
+    valueAt(id, path) {
+        return readPath(locate(this.doc.root, id)?.node?.data, path);
+    }
+
+    /**
+     * Typing in a field edited in place: a text of the block, of a list item
+     * or a table cell, by its marked path ("caption", "items.2.title",
+     * "rows.1.0"). One undo step per run of typing, as setText.
+     */
+    setField(id, path, value) {
+        if (this.lockOf(id)) return refused(this.lockOf(id));
+        const at = this.fieldAt(id, path);
+        const node = locate(this.doc.root, id)?.node;
+        if (!at || !node) return refused("unknown");
+        let next;
+        if (at.kind === "cell") next = at.inline === "plain" ? String(value ?? "").replace(/\r?\n/gu, " ") : normalizeInline(Array.isArray(value) ? value : []);
+        else if (at.kind === "text-run") next = at.field.constraints?.inline === "plain" ? textValue(at.field, value) : normalizeInline(Array.isArray(value) ? value : []);
+        else return refused("unknown");
+        if (same(next, readPath(node.data, path))) return done({same: true});
+        this.rememberTyping(`${id}/${path}`);
+        node.data = writePath(node.data, path, next);
+        this.changed("typing");
+        return done();
+    }
+
+    /** One edit of a table field (rows and columns), by the op of fields.mjs editTable. */
+    editTableField(id, key, edit) {
+        if (this.lockOf(id)) return refused(this.lockOf(id));
+        const at = this.fieldAt(id, key);
+        const node = locate(this.doc.root, id)?.node;
+        if (!at || at.kind !== "table" || !node) return refused("unknown");
+        const result = editTable(at.field, readPath(node.data, key), edit);
+        if (result.refused) return refused(`table-${result.refused}`);
+        this.remember();
+        node.data = writePath(node.data, key, result.rows);
+        this.changed("table");
+        return done();
+    }
+
+    /** One edit of a list field (add, remove, move an item), by the op of fields.mjs editList. */
+    editListField(id, key, edit) {
+        if (this.lockOf(id)) return refused(this.lockOf(id));
+        const at = this.fieldAt(id, key);
+        const node = locate(this.doc.root, id)?.node;
+        if (!at || at.kind !== "list" || !node) return refused("unknown");
+        const result = editList(at.field, readPath(node.data, key), edit, () => this.next());
+        if (result.refused) return refused(`list-${result.refused}`);
+        this.remember();
+        node.data = writePath(node.data, key, result.items);
+        this.changed("list");
+        return done({index: result.index});
     }
 
     // ------------------------------------------------------------ text
@@ -1602,6 +1670,8 @@ export class EditorModel {
         const properties = manifest.props_schema?.properties ?? {};
         return projected.filter((field) => field.visibility !== "hidden" && (field.plane === "props" || field.plane === "data"))
             .filter((field) => !(field.plane === "data" && ["content", "summary", "title", "caption"].includes(field.target)))
+            // A field edited in place (a text, a list, a table: the block standard) is the block's own control, not the panel's.
+            .filter((field) => !kindOf(field))
             .map((field) => this.describeField(node, manifest, field, properties[field.target], screen))
             .concat(this.requiredTextFields(node, manifest, projected, screen));
     }
