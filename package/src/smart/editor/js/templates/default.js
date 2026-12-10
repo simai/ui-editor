@@ -155,8 +155,8 @@ function bar(component, view, w) {
     return html`
         <div class="sf-editor-bar" role="toolbar" aria-label=${w("bar-label")}>
             <div class="sf-editor-bar-start">
-                ${view.layout === "wide" ? panelToggle(component, "left", w) : nothing}
                 ${slotted(component, "start")}
+                ${view.layout === "wide" ? panelToggle(component, "left", w) : nothing}
                 ${view.layout === "tablet" && !view.readOnly ? html`<sf-button-icon class="sf-editor-panel-open" data-panel="left" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="add_box"
                                 aria-label=${w("left-blocks")} title=${w("left-blocks")} aria-haspopup="dialog"
                                 @click=${() => component.openPanel("left")}></sf-button-icon>` : nothing}

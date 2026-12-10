@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, emptyDocument, isolateInvalid, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, emptyDocument, isolateInvalid, requiredTextKeys, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
@@ -982,12 +982,24 @@ test("1.8.1: every block the catalogue inserts, left unfilled, is drawn on its o
     const types = [...new Set(catalogueAt(probe, null).items.map((item) => item.type))];
     assert.ok(types.includes("content.math") && types.includes("content.code"));
     const isolated = [];
+    const fieldsChecked = [];
     for (const type of types) {
         const model = new EditorModel({document: emptyDocument("page"), now: () => 0});
         model.setText("p1", "content", [{type: "text", value: "Kept"}]);
         model.select("p1");
         const made = model.insert({type});
         assert.equal(made.ok, true, `${type} is inserted`);
+        // Every required text value has a field in the panel, the type with no editor manifest (raw HTML) too;
+        // left empty, the page is refused for saving with the block and the key, and filling it lifts that.
+        const keys = requiredTextKeys(model.manifestOf(type));
+        for (const key of keys) {
+            assert.ok(model.fields(made.id).some((field) => field.plane === "data" && field.target === key), `${type}: a field for ${key}`);
+            assert.ok(model.diagnostics().some((entry) => entry.code === "required_empty" && entry.node === made.id && entry.path.endsWith(`.data.${key}`)), `${type}: empty ${key} is not saved`);
+            assert.equal(model.setParam(made.id, key, "x").ok, true, `${type}: ${key} is filled in the panel`);
+            assert.equal(model.diagnostics().some((entry) => entry.code === "required_empty" && entry.node === made.id), false, `${type}: filled`);
+            model.setParam(made.id, key, "");
+        }
+        if (keys.length) fieldsChecked.push(type);
         let doc = model.toJSON();
         let result = await draw(model, doc);
         for (let round = 0; !result.html && round < 5; round += 1) {
@@ -1013,6 +1025,7 @@ test("1.8.1: every block the catalogue inserts, left unfilled, is drawn on its o
     }
     // Nothing the catalogue inserts needs putting aside any more: required text starts empty.
     assert.deepEqual(isolated, []);
+    for (const type of ["content.math", "content.html", "content.code"]) assert.ok(fieldsChecked.includes(type), `${type} checked: ${fieldsChecked}`);
 
     // The Formula of the owner's test: it comes with an empty source, has a field for it, and is filled there.
     const model = new EditorModel({document: emptyDocument("page"), now: () => 0});

@@ -228,23 +228,26 @@ try {
   check('an unknown media reference draws the placeholder, the page all the same', mark === 'media:9', mark);
   await placeholder.close();
 
-  // 6. 1.6.1 (Larena 11-27): a Document the render refuses (inline {text}
-  // without type) is named in a bar and open read-only; typing saves nothing.
+  // 6. 1.6.1 (Larena 11-27), 1.8.1: a Document the render refuses for one
+  // block (inline {text} without type) is no longer refused whole: that
+  // block is put aside as a plate marked unfinished, the page stays
+  // editable, and nothing is saved while the block fails.
   const invalid = {schema: 'simai.composition.document', schema_version: 1, id: 'page', profile: 'ui-layout', locale: 'ru',
     root: {id: 'root', type: 'layout.page', slots: {default: [{id: 'main-1', type: 'content.paragraph', data: {content: [{text: 'Правка из второй вкладки'}]}}]}}};
-  const refused = await open({stored: invalid, ready: '#editor .sf-editor-refused'});
+  const refused = await open({stored: invalid, ready: '#editor [data-sf-editor-unfinished]'});
   const refusal = await refused.evaluate(() => ({
-    text: document.querySelector('#editor .sf-editor-refused')?.textContent.trim() ?? '',
-    role: document.querySelector('#editor .sf-editor-refused')?.getAttribute('role'),
+    plate: document.querySelector('#editor [data-sf-editor-unfinished]')?.getAttribute('data-sf-composition-id') ?? '',
+    bar: Boolean(document.querySelector('#editor .sf-editor-refused')),
     readonly: document.querySelector('#editor .sf-editor')?.classList.contains('sf-editor--readonly'),
+    valid: document.querySelector('sf-editor')?.valid,
   }));
-  check('a refused page names the refusal in an alert and is read only', refusal.role === 'alert' && refusal.readonly && /schema_one_of/u.test(refusal.text) && /content\[0\]/u.test(refusal.text), refusal);
+  check('a block the render refuses is put aside as a plate; the page is not refused and not read only', refusal.plate === 'main-1' && !refusal.bar && !refusal.readonly && refusal.valid === false, refusal);
   await refused.locator('#editor .sf-editor-canvas').click();
   await refused.keyboard.type('x');
   await refused.waitForTimeout(1200);
   const saves = await refused.evaluate(() => window.host.sent.filter(({intent}) => intent === 'document.save').length);
-  check('nothing is saved over a refused page', saves === 0, saves);
-  check('no page errors on a refused page', refused.errors.length === 0, refused.errors);
+  check('nothing is saved while the put-aside block fails', saves === 0, saves);
+  check('no page errors on a page with a put-aside block', refused.errors.length === 0, refused.errors);
   await refused.close();
 } finally {
   await browser.close();

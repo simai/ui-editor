@@ -111,9 +111,11 @@ export function withoutValueProblems(document, diagnostics) {
 export const UNFINISHED_TYPE = "sf-editor.unfinished";
 /** The required string values of a type's data, but the text typed on the canvas. */
 const CANVAS_TEXT = new Set(["content", "summary", "title", "caption"]);
+// An empty alt is a decorative picture: a value, not a gap.
+const MAY_BE_EMPTY = new Set(["alt"]);
 export function requiredTextKeys(manifest) {
     const schema = manifest?.data_schema;
-    return (Array.isArray(schema?.required) ? schema.required : []).filter((key) => schema.properties?.[key]?.type === "string" && !CANVAS_TEXT.has(key) && !(schema.properties[key].minLength > 0));
+    return (Array.isArray(schema?.required) ? schema.required : []).filter((key) => schema.properties?.[key]?.type === "string" && !CANVAS_TEXT.has(key) && !MAY_BE_EMPTY.has(key) && !(schema.properties[key].minLength > 0));
 }
 export function isolateInvalid(document, diagnostics) {
     if (!document?.root || !diagnostics?.length) return null;
@@ -1504,8 +1506,8 @@ export class EditorModel {
             editor = form.manifest;
         } else {
             editor = this.editorManifest(node.type);
-            if (!editor) return [];
-            projected = Composition.projectEditorFields(editor, manifest, node).fields;
+            // A type with no editor manifest (raw HTML) still has its required text to fill (1.8.1).
+            projected = editor ? Composition.projectEditorFields(editor, manifest, node).fields : [];
         }
         const properties = manifest.props_schema?.properties ?? {};
         return projected.filter((field) => field.visibility !== "hidden" && (field.plane === "props" || field.plane === "data"))
@@ -1952,7 +1954,26 @@ export class EditorModel {
         // A block of a type this host does not know, or a preserved foreign
         // one, is kept and shown as a locked area (owner 2026-12-10): it is a
         // notice, not a refusal, so the page is still saved with it.
-        return Composition.validate(this.doc, this.registry, {unknown: "placeholder"});
+        const result = Composition.validate(this.doc, this.registry, {unknown: "placeholder"});
+        // Required means filled for saving (owner, 1.8.1): a required text
+        // value left empty (a Formula's source, raw HTML's markup, a code
+        // block's code) keeps the block editable and the page drawn, but
+        // the page is not saved, and the line names the block and the field,
+        // as for a picture without its file.
+        const empty = [];
+        const visit = (node, path) => {
+            if (!isPlainObject(node)) return;
+            for (const key of requiredTextKeys(this.manifestOf(node.type))) {
+                const value = node.data?.[key];
+                if (typeof value === "string" && !value.trim()) empty.push({code: "required_empty", severity: "error", path: `${path}.data.${key}`, node: node.id, message: `${node.type} ${key} is empty`});
+            }
+            for (const [slot, list] of Object.entries(isPlainObject(node.slots) ? node.slots : {})) {
+                if (Array.isArray(list)) list.forEach((child, index) => visit(child, `${path}.slots.${slot}[${index}]`));
+            }
+        };
+        visit(this.doc?.root, "$.root");
+        if (!empty.length) return result;
+        return {...result, ok: false, valid: false, diagnostics: [...(result.diagnostics ?? []), ...empty]};
     }
 }
 

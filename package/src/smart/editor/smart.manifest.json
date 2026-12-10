@@ -609,7 +609,7 @@
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "551e36d617fcafd666b748a63e456d74d2045ee1e63be51fe238069e68ba7105"
+        "sha256": "1cf51b252920186f2f0aca424f89c8676b0f5fb5929feeca1d80ec0b299f5d97"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -621,7 +621,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "5289a8655efb01819ed7795a73eb2f33c57138d249b4ec0c64cfde2fbd58f69a"
+        "sha256": "381ce59643a23f3eea11329f4f9d66e5faf31b606a157e1da5ada968716524db"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
