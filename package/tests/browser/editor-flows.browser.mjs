@@ -15,12 +15,25 @@
 // - rights: with layout false the section is locked, the area's text is typed;
 //   the template is a separate, explicit edit (scope template in change);
 // - output: JSON, HTML and Markdown; the words in Russian; RTL; reduced motion.
+import {relative as relativePath, sep as pathSep, join as joinOut} from 'node:path';
+import {existsSync as existsOut, readFileSync as readOut, statSync as statOut} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {existsSync} from 'node:fs';
 import {chromium} from 'playwright';
 
 if (!process.argv[2]) throw new Error('Build output root is required');
 const out = resolve(process.argv[2]);
+
+// The built files are served by URL, never inlined: a webpack bundle finds its
+// own address (publicPath) from its script's src, which an inline script lacks;
+// a Framework core whose entry runs after that lookup (SF.Composition) needs it.
+const outUrl = (path) => `https://editor.probe/out/${relativePath(out, path).split(pathSep).join('/')}`;
+const serveOut = (route) => {
+  const file = joinOut(out, decodeURIComponent(new URL(route.request().url()).pathname.slice('/out/'.length)));
+  if (!existsOut(file) || !statOut(file).isFile()) return route.fulfill({status: 404, body: ''});
+  const type = /\.css$/u.test(file) ? 'text/css' : /\.json$/u.test(file) ? 'application/json' : /\.woff2$/u.test(file) ? 'font/woff2' : 'text/javascript';
+  return route.fulfill({status: 200, contentType: type, body: readOut(file)});
+};
 const parts = ['icon', 'button', 'button-icon', 'segmented', 'tabs', 'input', 'dropdown', 'switch', 'skeleton', 'menu-context', 'modal', 'editor-inline', 'tree-item', 'tree'];
 // The parts' own sheets, as the Loader would bring them on a real page.
 const sheets = ['buttons', 'icon-buttons', 'button-group', 'inputs', 'dropdown', 'switch', 'skeleton', 'modal', 'menu', 'context-menu', 'tabs', 'tab', 'icons', 'tree', 'tree-item']
@@ -73,12 +86,13 @@ try {
     // A secure page: the renderers hash with crypto.subtle, which a blank page lacks.
     const markup = `<!doctype html><html class="theme-light" lang="${lang}" dir="${dir}"><head><meta charset="utf-8"></head><body style="margin:0;height:100vh"><div id="box" style="height:100vh"></div></body></html>`;
     await page.route('https://editor.probe/**', (route) => route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: markup}));
+    await page.route('https://editor.probe/out/**', serveOut);
     await page.goto('https://editor.probe/');
     for (const style of styles) await page.addStyleTag({path: style}).catch(() => {});
     // A Russian page's one line before core (C282): the Framework's Russian words are a
     // language file, not inside the bundles; this page answers every other path with HTML.
-    if (existsSync(russian)) await page.addScriptTag({path: russian});
-    for (const module of modules) await page.addScriptTag({path: module, type: 'module'}).catch(() => {});
+    if (existsSync(russian)) await page.addScriptTag({url: outUrl(russian)});
+    for (const module of modules) await page.addScriptTag({url: outUrl(module), type: 'module'}).catch(() => {});
     await page.waitForFunction(() => Boolean(customElements.get('sf-editor')));
     await page.evaluate(async ({doc, rights}) => {
       window.changes = [];
@@ -406,7 +420,8 @@ try {
   await page.close();
 
   // Enter on a chosen table leaves the table drawn and types nothing (it put
-  // an empty typing field in the table's place).
+  // an empty typing field in the table's place). Since 1.10.0 its cells are
+  // typed in place, so they stay editable; nothing is typed by the Enter.
   const withTable = JSON.parse(JSON.stringify(DOCUMENT));
   find(withTable.root, 'a1').slots.default.push({id: 't1', type: 'content.table', data: {caption: t('Prices'), rows: [[t('Plan'), t('Price')], [t('Basic'), t('10')]]}});
   page = await open({source: withTable});
@@ -424,7 +439,7 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
   const after13 = await cells();
-  check('1.7.1: Enter on a chosen table leaves it drawn and types nothing', onTable === 't1' && before13.cells.length === 4 && JSON.stringify(after13.cells) === JSON.stringify(before13.cells) && !after13.editable && (await state(page)).typing === null, {onTable, before13, after13, state: await state(page)});
+  check('1.7.1: Enter on a chosen table leaves it drawn and types nothing', onTable === 't1' && before13.cells.length === 4 && JSON.stringify(after13.cells) === JSON.stringify(before13.cells) && (await state(page)).typing === null, {onTable, before13, after13, state: await state(page)});
   await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));

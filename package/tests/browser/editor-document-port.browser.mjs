@@ -29,12 +29,25 @@
 // G-40 text typed in a site block's instance is kept in data.texts, through
 //   drawing again and undo;
 // G-41 the + catalogue low in the window stays inside it, its list scrolled.
+import {relative as relativePath, sep as pathSep, join as joinOut} from 'node:path';
+import {existsSync as existsOut, readFileSync as readOut, statSync as statOut} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {chromium} from 'playwright';
 
 if (!process.argv[2]) throw new Error('Build output root is required');
 const out = resolve(process.argv[2]);
+
+// The built files are served by URL, never inlined: a webpack bundle finds its
+// own address (publicPath) from its script's src, which an inline script lacks;
+// a Framework core whose entry runs after that lookup (SF.Composition) needs it.
+const outUrl = (path) => `https://editor.probe/out/${relativePath(out, path).split(pathSep).join('/')}`;
+const serveOut = (route) => {
+  const file = joinOut(out, decodeURIComponent(new URL(route.request().url()).pathname.slice('/out/'.length)));
+  if (!existsOut(file) || !statOut(file).isFile()) return route.fulfill({status: 404, body: ''});
+  const type = /\.css$/u.test(file) ? 'text/css' : /\.json$/u.test(file) ? 'application/json' : /\.woff2$/u.test(file) ? 'font/woff2' : 'text/javascript';
+  return route.fulfill({status: 200, contentType: type, body: readOut(file)});
+};
 const parts = ['icon', 'button', 'button-icon', 'segmented', 'tabs', 'input', 'dropdown', 'switch', 'skeleton', 'menu-context', 'modal', 'editor-inline', 'tree-item', 'tree'];
 const sheets = ['buttons', 'icon-buttons', 'button-group', 'inputs', 'dropdown', 'switch', 'skeleton', 'modal', 'menu', 'context-menu', 'tabs', 'tab', 'icons', 'tree', 'tree-item']
   .map((name) => `component/component/${name}/css/${name}.css`).filter((path) => existsSync(join(out, path)));
@@ -97,10 +110,11 @@ async function open({rights = {save: true}, stored = STORED, ready = '#editor [d
     }
     return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: markup});
   });
+  await tab.route('https://editor.probe/out/**', serveOut);
   await tab.goto('https://editor.probe/');
   for (const style of styles) await tab.addStyleTag({path: style}).catch(() => {});
-  if (existsSync(russian)) await tab.addScriptTag({path: russian});
-  for (const module of modules) await tab.addScriptTag({path: module, type: 'module'}).catch(() => {});
+  if (existsSync(russian)) await tab.addScriptTag({url: outUrl(russian)});
+  for (const module of modules) await tab.addScriptTag({url: outUrl(module), type: 'module'}).catch(() => {});
   await tab.waitForFunction(() => Boolean(customElements.get('sf-editor')));
   await tab.evaluate(({stored, rights, printed}) => {
     // A host in memory, answering as the port's kit describes.

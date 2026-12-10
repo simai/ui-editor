@@ -27,12 +27,25 @@
 //   the window's corner (the sf-button-icon host has no box);
 // - G-38 «Make a site block» on a chosen section its hero fills keeps the
 //   section, and the section's own parameters can be exposed.
+import {relative as relativePath, sep as pathSep, join as joinOut} from 'node:path';
+import {existsSync as existsOut, readFileSync as readOut, statSync as statOut} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {existsSync, readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 
 if (!process.argv[2]) throw new Error('Build output root is required');
 const out = resolve(process.argv[2]);
+
+// The built files are served by URL, never inlined: a webpack bundle finds its
+// own address (publicPath) from its script's src, which an inline script lacks;
+// a Framework core whose entry runs after that lookup (SF.Composition) needs it.
+const outUrl = (path) => `https://editor.probe/out/${relativePath(out, path).split(pathSep).join('/')}`;
+const serveOut = (route) => {
+  const file = joinOut(out, decodeURIComponent(new URL(route.request().url()).pathname.slice('/out/'.length)));
+  if (!existsOut(file) || !statOut(file).isFile()) return route.fulfill({status: 404, body: ''});
+  const type = /\.css$/u.test(file) ? 'text/css' : /\.json$/u.test(file) ? 'application/json' : /\.woff2$/u.test(file) ? 'font/woff2' : 'text/javascript';
+  return route.fulfill({status: 200, contentType: type, body: readOut(file)});
+};
 const parts = ['icon', 'button', 'button-icon', 'segmented', 'tabs', 'input', 'dropdown', 'switch', 'skeleton', 'menu-context', 'modal', 'editor-inline', 'tree-item', 'tree'];
 const sheets = ['buttons', 'icon-buttons', 'button-group', 'inputs', 'dropdown', 'switch', 'skeleton', 'modal', 'menu', 'context-menu', 'tabs', 'tab', 'icons', 'tree', 'tree-item']
   .map((name) => `component/component/${name}/css/${name}.css`).filter((path) => existsSync(join(out, path)));
@@ -118,12 +131,13 @@ async function open({doc = HOME, lang = 'en', viewport = {width: 1400, height: 9
   tab.on('console', (message) => { if (message.type() === 'error' && /TypeError|insertBefore/u.test(message.text())) tab.errors.push(message.text().split('\n')[0]); });
   const markup = `<!doctype html><html class="theme-${theme}" lang="${lang}"><head><meta charset="utf-8"><title>sf-editor</title></head><body style="margin:0;height:100vh"><div id="box" style="height:100vh"></div></body></html>`;
   await tab.route('https://editor.probe/**', (route) => route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: markup}));
+  await tab.route('https://editor.probe/out/**', serveOut);
   await tab.goto('https://editor.probe/');
   for (const style of styles) await tab.addStyleTag({path: style}).catch(() => {});
   // A Russian page's one line before core (C282): the Framework's Russian words are a
   // language file, not inside the bundles; this page answers every other path with HTML.
-  if (existsSync(russian)) await tab.addScriptTag({path: russian});
-  for (const module of modules) if (!defer.some((name) => module.endsWith(`/${name}/js/${name}.js`))) await tab.addScriptTag({path: module, type: 'module'}).catch(() => {});
+  if (existsSync(russian)) await tab.addScriptTag({url: outUrl(russian)});
+  for (const module of modules) if (!defer.some((name) => module.endsWith(`/${name}/js/${name}.js`))) await tab.addScriptTag({url: outUrl(module), type: 'module'}).catch(() => {});
   await tab.waitForFunction(() => Boolean(customElements.get('sf-editor')));
   await tab.evaluate(({doc, host}) => {
     window.changes = [];
@@ -251,7 +265,7 @@ try {
     await tab.locator('#editor .sf-editor-output-open button').click();
     await settle(tab, 300);
     // The part arrives after the press, as the Loader fetches it on a page.
-    await tab.addScriptTag({path: modules.find((path) => path.endsWith('/modal/js/modal.js')), type: 'module'});
+    await tab.addScriptTag({url: outUrl(modules.find((path) => path.endsWith('/modal/js/modal.js'))), type: 'module'});
     await settle(tab, 900);
     const shown = await tab.evaluate(() => ({
       width: Math.round(document.querySelector('.sf-editor-output-body')?.getBoundingClientRect().width ?? 0),
