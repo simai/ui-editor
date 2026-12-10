@@ -1814,7 +1814,15 @@ class SfEditor extends EditorElement {
             {left: this.isRtl ? frame.left - width - gap : frame.right + gap, top: Math.max(rect.top, box.top + gap), side: "beside"},
         ];
         if (rect.top < box.top) candidates.unshift({left: end, top: box.top + gap, side: "inside"});
-        const spot = this.freeSpot(candidates, {width, height}, box, []) ?? this.leastCovered(candidates, {width, height}, box, []);
+        // Last: just inside the canvas's top or bottom edge, over the table's end.
+        candidates.push({left: end, top: box.top + gap, side: "inside"}, {left: end, top: box.bottom - height - gap, side: "inside"});
+        const chosen = this.freeSpot(candidates, {width, height}, box, []) ?? this.leastCovered(candidates, {width, height}, box, []);
+        // Never out of the canvas, whichever spot won.
+        const spot = {
+            ...chosen,
+            top: Math.min(Math.max(chosen.top, box.top + gap), box.bottom - height - gap),
+            left: Math.min(Math.max(chosen.left, box.left + gap), box.right - width - gap),
+        };
         Object.assign(bar.style, {
             visibility: "visible",
             insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
