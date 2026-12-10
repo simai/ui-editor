@@ -109,7 +109,6 @@ export function renderEditorTemplate(component) {
                                             @pointerdown=${(event) => component.onGripDown(event)}
                                             @keydown=${(event) => component.onGripKey(event)}></sf-button-icon>
                         </div>
-                        <div class="sf-editor-gutter-hint" aria-hidden="true" hidden>${w("gutter-hint")}</div>
                         ${toolbar(component, view, w)}
                     </div>
                     ${pathBar(component, view, w)}
@@ -201,15 +200,15 @@ function bar(component, view, w) {
     `;
 }
 
-// ------------------------------------------------------------ below 75rem (phone variant 3, owner 2026-12-04)
+// ------------------------------------------------------------ below 72rem (phone variant 3, owner 2026-12-04)
 
 /** The types a phone adds below the chosen block: the short list of the study's variant 3. */
 export const PHONE_TYPES = Object.freeze(["content.paragraph", "content.heading", "content.figure", "content.list", "element.button"]);
 
 /**
- * Below 75rem the library with the structure and the parameter panel are
+ * Below 72rem the library with the structure and the parameter panel are
  * sf-drawer panels (C157): Blocks from the start edge, Parameters from the
- * end; on a phone (below 48rem) Parameters is the sheet at the bottom, and
+ * end; on a phone (below 44rem) Parameters is the sheet at the bottom, and
  * «+» opens the short list of blocks a phone adds (C157 (5)). Each drawer
  * holds one element the editor draws into, so the drawer can carry it to
  * the end of the page and the editor keeps drawing it there.
@@ -352,7 +351,7 @@ function left(component, view, w) {
         return html`
             <aside class="sf-editor-left" aria-label=${w("left-label")}>
                 <h2 class="sf-editor-heading sf-editor-left-title">${w("left-structure")}</h2>
-                <div class="sf-editor-left-body">${structure(component, view, w)}</div>
+                <div class="sf-editor-left-body"><div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">${structure(component, view, w)}</div></div>
             </aside>
         `;
     }
@@ -367,7 +366,7 @@ function left(component, view, w) {
                          component.refresh();
                      }}></sf-tabs>
             <div class="sf-editor-left-body">
-                ${component.leftTab === "structure" ? structure(component, view, w) : library(component, view, w)}
+                ${component.leftTab === "structure" ? html`<div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">${structure(component, view, w)}</div>` : library(component, view, w)}
             </div>
         </aside>
     `;
@@ -393,6 +392,7 @@ function library(component, view, w) {
                       component.libraryQuery = String(event.currentTarget.value ?? "");
                       component.refresh();
                   }}></sf-input>
+        <div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">
         ${searching ? html`
             <div class="sf-editor-found" role="region" aria-label=${w("search-results")}>
                 ${lib.found.length ? lib.found.map((section) => html`
@@ -432,6 +432,7 @@ function library(component, view, w) {
             </section>
         `}
         <p class="sf-editor-hint sf-editor-library-hint">${w("item-drag-hint")}</p>
+        </div>
     `;
 }
 
@@ -479,18 +480,15 @@ function rows(component, list, w, {note = (item) => (item.variant ? item.typeLab
                                }}></sf-button>
                     ${said ? html`<span class="sf-editor-item-note">${said}</span>` : nothing}
                 </span>
-                ${favourite ? (component.starLook?.()
-                    // The toggle look (C393): on is the soft primary plate with a
-                    // 1 px primary ring inside, the glyph kept outline; pressed
-                    // writes aria-pressed, one name says the action.
-                    ? html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="toggle" icon="star"
-                                pressed=${starred ? "true" : "false"} data-on=${starred ? "true" : "false"}
+                ${favourite
+                    // The Framework's plain toggle as it is (owner, B5 variant A):
+                    // no plate, the star filled in --sf-primary while on; one
+                    // stable name, the state said by aria-pressed.
+                    ? html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="plain" scheme="on-surface-variant" icon="star"
+                                pressed=${starred ? "" : "false"}
                                 aria-label=${w("favourite", {name: item.label})}
                                 @click=${() => component.favourite(item)}></sf-button-icon>`
-                    : html`<sf-button-icon class="sf-editor-star" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="star"
-                                ?filled=${starred} data-on=${starred ? "true" : "false"} aria-pressed=${starred ? "true" : "false"}
-                                aria-label=${w(starred ? "unfavourite" : "favourite", {name: item.label})}
-                                @click=${() => component.favourite(item)}></sf-button-icon>`) : nothing}
+                    : nothing}
                 ${toggle ? html`<sf-button-icon class="sf-editor-variants-toggle" size="1/3" appearance="ghost" scheme="on-surface-variant" icon=${toggle.open ? "expand_less" : "expand_more"}
                                 aria-expanded=${toggle.open ? "true" : "false"} aria-label=${w("variants-label", {name: item.label})}
                                 @click=${() => toggle.onToggle()}></sf-button-icon>` : nothing}
@@ -532,7 +530,7 @@ function structure(component, view, w) {
     if (!view.tree.length) return html`<p class="sf-editor-quiet">${w("structure-empty")}</p>`;
     // The Framework tree (C102): one Tab stop, the arrows, Space chooses.
     // A press chooses the block; a branch keeps whether it was closed.
-    return html`<sf-tree class="sf-editor-tree" selection="one" aria-label=${w("left-structure")}
+    return html`<sf-tree class="sf-editor-tree" size="1/2" selection="one" aria-label=${w("left-structure")}
                          .items=${component.treeItems(view)} .selected=${view.model.selected ?? ""}
                          @sf-tree-select=${(event) => component.onTreeSelect(event)}
                          @sf-tree-toggle=${(event) => component.onTreeToggle(event)}></sf-tree>
@@ -573,10 +571,15 @@ function toolbar(component, view, w) {
 // ------------------------------------------------------------ the path
 
 function pathBar(component, view, w) {
+    // Below the wide layout a notice takes the status line while it stands
+    // (desk R1, round 2): the path is not drawn then, so the notice is seen.
+    // Hidden by the stylesheet it was not: sf-button writes display: contents
+    // on its own host.
+    const crumbs = !(component.noticeShown && component.layout !== "wide");
     return html`
         <nav class="sf-editor-path" aria-label=${w("path-label")}>
-            <sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" text=${w("path-page")} @click=${() => component.choose(null)}></sf-button>
-            ${view.path.filter((node) => view.model.choosable(node)).map((node) => html`
+            ${crumbs ? html`<sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" text=${w("path-page")} @click=${() => component.choose(null)}></sf-button>` : nothing}
+            ${!crumbs ? nothing : view.path.filter((node) => view.model.choosable(node)).map((node) => html`
                 <sf-icon icon="chevron_right" size="1/3" class="sf-editor-path-sep" aria-hidden="true"></sf-icon>
                 <sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" class=${node.id === view.model.selected ? "sf-editor-path-here" : ""}
                            text=${component.typeLabel(node.type)} aria-current=${node.id === view.model.selected ? "true" : "false"}
@@ -585,7 +588,9 @@ function pathBar(component, view, w) {
             ${view.invalid ? html`<span class="sf-editor-save" data-state="invalid">${view.invalid}</span>` : nothing}
             ${view.save ? html`<span class="sf-editor-save" data-state=${view.save.state}>${view.save.text}</span>
                 ${view.save.retry ? html`<sf-button size="1/3" appearance="ghost" scheme="primary" text=${w("save-retry")} @click=${() => component.retrySave()}></sf-button>` : nothing}` : nothing}
-            <span class="sf-editor-keys">${w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>
+            ${component.noticeShown
+                ? html`<span class="sf-editor-notice" data-tone=${component.noticeShown.tone || nothing} aria-hidden="true">${component.noticeShown.text}</span>`
+                : html`<span class="sf-editor-keys" data-tip=${component.gutterTip ? "gutter" : nothing}>${component.gutterTip ? w("gutter-hint") : w(view.model.typing ? "keys-typing" : view.selected ? "keys-chosen" : "keys-page", keyWords())}</span>`}
         </nav>
     `;
 }
