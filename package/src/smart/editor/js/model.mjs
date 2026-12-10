@@ -229,6 +229,31 @@ export function withoutStarter(document) {
     return doc;
 }
 
+/**
+ * The frame every page is built of: the editor makes and needs these, so they
+ * stand whatever a host's printed types say.
+ */
+export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
+const PRINTED_ENTRY = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*(?:\.\*)?$/u;
+
+/**
+ * The types a host's site prints (printedTypes): an array of type names
+ * ("content.table") and families ("content.*"). Anything else, or no array,
+ * is no filter (null): every registered type is offered, as before. Entries
+ * that are not a type name or a family are left out.
+ */
+export function normalizePrinted(list) {
+    if (!Array.isArray(list)) return null;
+    const exact = new Set();
+    const families = [];
+    for (const entry of list) {
+        if (typeof entry !== "string" || !PRINTED_ENTRY.test(entry)) continue;
+        if (entry.endsWith(".*")) families.push(entry.slice(0, -1));
+        else exact.add(entry);
+    }
+    return {exact, families};
+}
+
 /** The rights the host gave; nothing given is the full set (a designer). */
 export function normalizeRights(rights) {
     const given = isPlainObject(rights) ? rights : {};
@@ -261,6 +286,7 @@ export class EditorModel {
         this.editorManifests = Array.isArray(options.editorManifests) ? options.editorManifests : [];
         this.rights = normalizeRights(options.rights);
         this.theme = isPlainObject(options.theme) ? options.theme : null;
+        this.printed = normalizePrinted(options.printedTypes);
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
         this.historyOpen = false;
@@ -333,6 +359,32 @@ export class EditorModel {
     setRights(rights) {
         this.rights = normalizeRights(rights);
         if (!this.rights.template) this.templateEditing = false;
+    }
+
+    /** The types the host's site prints; null or no array: no filter. */
+    setPrinted(list) {
+        this.printed = normalizePrinted(list);
+    }
+
+    /**
+     * Whether the host's site prints a type, so the editor may make a block of
+     * it: with no printedTypes every type; the page's frame always; a site
+     * block (made for this site) always; else a listed type or family.
+     */
+    prints(type) {
+        if (!this.printed || ALWAYS_PRINTED.includes(type)) return true;
+        if (isComposed(this.manifestOf(type))) return true;
+        return this.printed.exact.has(type) || this.printed.families.some((family) => String(type).startsWith(family));
+    }
+
+    /**
+     * A block already on the page whose type the site does not print: it is
+     * kept and saved as it is, edited, moved and deleted like any other, and
+     * marked so the author knows the site will not show it.
+     */
+    unprinted(id) {
+        const node = locate(this.doc.root, id)?.node;
+        return Boolean(node && this.manifestOf(node.type) && !this.prints(node.type));
     }
 
     setTheme(theme) {
@@ -956,6 +1008,7 @@ export class EditorModel {
             const rest = sliceInline(content, match[0].length, inlineLength(content));
             const made = make(match);
             const at = locate(this.doc.root, id);
+            if (!this.prints(made.type)) return refused("not-printed");
             if (!this.accepts(at.parent.id, at.slot, made.type)) return refused("place");
             this.remember();
             let fresh;
@@ -1124,6 +1177,7 @@ export class EditorModel {
     }
 
     insert(choice, place = null) {
+        if (!this.prints(choice?.type)) return refused("not-printed");
         const where = place ?? this.placeFor(choice?.type);
         if (!where) return refused("place");
         const node = this.make(choice);
@@ -1139,6 +1193,7 @@ export class EditorModel {
         const at = locate(this.doc.root, paragraphId);
         if (!at?.parent) return refused("unknown");
         const words = this.textOf(paragraphId, "content").filter((entry) => entry.type === "text").map((entry) => entry.value).join("");
+        if (!this.prints(choice?.type)) return refused("not-printed");
         const only = /^\/\S*$/u.test(words.trim()) || !words.trim();
         if (!only) return this.insert(choice, {parent: at.parent.id, slot: at.slot, index: at.index + 1});
         const node = this.make(choice);
@@ -1177,6 +1232,7 @@ export class EditorModel {
         const lock = this.placeLock(at.parent.id);
         if (lock) return refused(lock);
         if (!this.accepts(at.parent.id, at.slot, at.node.type)) return refused("place");
+        if (!this.prints(at.node.type)) return refused("not-printed");
         const copy = freshCopy(at.node, this.next);
         this.remember();
         insertAt(at.parent, at.slot, at.index + 1, copy);
@@ -1300,6 +1356,7 @@ export class EditorModel {
         if (!at?.parent) return refused("unknown");
         const lock = this.placeLock(at.parent.id) ?? (this.rights.layout ? null : "layout");
         if (lock) return refused(lock);
+        if (!this.prints("layout.columns")) return refused("not-printed");
         let target = at;
         let carried = [at.node];
         let rest = null;
@@ -1393,6 +1450,8 @@ export class EditorModel {
     /** Whether a type may stand beside a block in a column of its own (a side drop): a column is a text area. */
     standsBeside(type) {
         if (!type || ["layout.section", "layout.columns"].includes(type)) return false;
+        // Side by side is columns: a site that does not print them has none.
+        if (!this.prints("layout.columns")) return false;
         return Composition.slotAccepts(this.registry, this.manifestOf("layout.area"), "default", type);
     }
 
@@ -1424,6 +1483,7 @@ export class EditorModel {
         const lock = this.placeLock(target.parent.id) ?? (this.rights.layout ? null : "layout");
         if (lock) return refused(lock);
         if (!this.standsBeside(choice?.type)) return refused("place");
+        if (!this.prints(choice?.type)) return refused("not-printed");
         const node = this.make(choice);
         if (!node) return refused("unknown");
         const column = target.parent.type === "layout.area" ? locate(this.doc.root, target.parent.id) : null;

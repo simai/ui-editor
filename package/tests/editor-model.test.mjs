@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, emptyDocument, isolateInvalid, requiredTextKeys, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, emptyDocument, isolateInvalid, normalizePrinted, requiredTextKeys, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
@@ -1064,4 +1064,50 @@ test("1.8.1: isolateInvalid reads every spelling of a path and refuses a page-le
     }
     assert.equal(isolateInvalid(doc, [{code: "document_id_invalid", path: "$.id"}]), null);
     assert.equal(isolateInvalid(doc, [{code: "x", path: "$.root.props.x"}]), null);
+
+test("printedTypes: with none every type is offered; with a list only the listed types and families are made", () => {
+    const page = () => {
+        const doc = emptyDocument("page");
+        doc.root.slots.default[0].slots.default[0].slots.default.push({id: "t1", type: "content.table", data: {rows: [[[], []], [[], []]]}});
+        doc.root.slots.default[0].slots.default[0].slots.default[0].data.content = [{type: "text", value: "Hello"}];
+        return doc;
+    };
+    const offered = (model) => new Set(catalogueAt(model, null).items.map((item) => item.type));
+
+    // No list (and anything that is not an array): no filter, the behaviour of today.
+    const free = new EditorModel({document: page(), now: () => 0});
+    assert.equal(free.printed, null);
+    assert.equal(normalizePrinted("content.*"), null);
+    assert.ok(offered(free).has("content.table") && offered(free).has("layout.columns"));
+    assert.equal(free.unprinted("t1"), false);
+
+    // A site that prints headings, lists and pictures only.
+    const site = new EditorModel({document: page(), now: () => 0, printedTypes: ["content.heading", "content.list", "content.figure", "not a type", 7]});
+    const types = offered(site);
+    assert.ok(types.has("content.heading") && types.has("content.figure") && types.has("content.paragraph") && types.has("layout.section"));
+    assert.ok(!types.has("content.table") && !types.has("content.quote") && !types.has("layout.columns"));
+    site.select("p1");
+    assert.deepEqual(site.insert({type: "content.quote"}), {ok: false, reason: "not-printed"});
+    assert.equal(site.insert({type: "content.heading"}).ok, true);
+    assert.deepEqual(site.insertFromSlash({type: "content.code"}, "p1"), {ok: false, reason: "not-printed"});
+    assert.deepEqual(site.splitColumns("p1"), {ok: false, reason: "not-printed"});
+    assert.equal(site.standsBeside("content.heading"), false);
+    // A Markdown shortcut makes only a printed block: "> " (a quote) is not, "- " (a list) is.
+    site.setText("p1", "content", [{type: "text", value: "> quote"}]);
+    assert.deepEqual(site.markdownShortcut("p1"), {ok: false, reason: "not-printed"});
+    site.setText("p1", "content", [{type: "text", value: "- item"}]);
+    assert.equal(site.markdownShortcut("p1").ok, true);
+
+    // A block already on the page whose type the site does not print: kept, saved, marked; no copy of it.
+    assert.equal(site.unprinted("t1"), true);
+    assert.deepEqual(site.duplicate("t1"), {ok: false, reason: "not-printed"});
+    assert.ok(JSON.stringify(site.toJSON()).includes("\"t1\""));
+    assert.equal(site.remove("t1").ok, true);
+
+    // A family: content.* prints every content type; the list can change while editing.
+    site.setPrinted(["content.*", "layout.columns"]);
+    assert.equal(site.unprinted("p1"), false);
+    assert.ok(offered(site).has("content.table") && offered(site).has("layout.columns"));
+    site.setPrinted(null);
+    assert.equal(site.printed, null);
 });

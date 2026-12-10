@@ -3,6 +3,19 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.8.2
+
+The catalogue filter, agreed by the owner (option A: the name
+`printedTypes`, families with `.*`, the page's frame always stands).
+
+- `printedTypes`, an optional host property: the types the site prints,
+  as type names and `family.*`. The catalogue, the slash menu, Markdown
+  shortcuts, a copy and columns offer and make only those (`not-printed`
+  refusal); the page's frame and the site's own blocks always stand. A
+  block already on the page whose type is not listed is kept, saved as it
+  is and marked «Не на сайте» / "Not on the site". Without it nothing
+  changes.
+
 ## Unreleased — 1.8.1
 
 Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`

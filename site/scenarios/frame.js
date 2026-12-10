@@ -196,6 +196,15 @@ const run = {
   save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),
   // Larena 1.7.69: a new page (the language has no value) gets blocks above its empty line.
   starter: () => editorFor({heading: 'Новая страница в хранилище', caption: 'язык без значения: редактор начинает с пустой страницы', setup: (editor) => editor.connectPort(host(undefined))}),
+  // The catalogue filter (printedTypes, a proposal): the site prints headings, lists, pictures and columns.
+  printed: () => editorFor({heading: 'Сайт показывает не все блоки', caption: option === 'off' ? 'фильтра нет: printedTypes = null' : 'printedTypes: заголовок, список, картинка, колонки', document: {...DOC, id: 'printed', root: {id: 'root', type: 'layout.page', slots: {default: [
+    {id: 's1', type: 'layout.section', props: {width: 'normal'}, slots: {default: [{id: 'a1', type: 'layout.area', slots: {default: [
+      {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Прайс-лист')}},
+      {id: 'p1', type: 'content.paragraph', data: {content: text('Таблица ниже осталась со старой версии страницы: сайт таблицы не показывает.')}},
+      {id: 't1', type: 'content.table', data: {rows: [[text('Товар'), text('Цена')], [text('Чай'), text('100')]]}},
+      {id: 'p2', type: 'content.paragraph', data: {content: text('Откройте каталог «+» или наберите «/» в пустой строке.')}},
+    ]}}]}},
+  ]}}}, setup: (editor) => { if (option !== 'off') editor.printedTypes = ['content.heading', 'content.list', 'content.figure', 'layout.columns']; }}),
   refuse: () => editorFor({heading: 'Хост отказывает', caption: `ответ хоста: ${option || 'обычное сохранение'}`, setup: (editor) => editor.connectPort(host(short('refused'), {refuse: option}))}),
   rights: () => (option === 'port-reader'
     ? editorFor({heading: 'Читатель', caption: 'хранилище не даёт права save', setup: (editor) => editor.connectPort(host(long(), {rights: {save: false}}))})

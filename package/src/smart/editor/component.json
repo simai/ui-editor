@@ -42,6 +42,13 @@
       "x-markup": "a property: the site's composed types (defineComposedType manifests), every version a Document may still name.",
       "summary": "The site's own blocks made in the block builder; the newest version of each is offered in the catalogue."
     },
+    "printed-types": {
+      "type": "list",
+      "default": null,
+      "of": "string",
+      "x-markup": "a property: [\"content.table\", \"content.*\", ...]; null is no filter.",
+      "summary": "The types the host's site prints: type names (content.table) and families (content.*). The catalogue, the slash menu, Markdown shortcuts, copies and columns offer and make only these; the page's frame (page, regions, section, area, paragraph) and the site's own blocks always stand. A block already on the page whose type is not listed is kept, saved as it is and marked as not shown on the site. Not set (null): every type, as before."
+    },
     "words": {
       "type": "object",
       "default": null,

@@ -788,8 +788,10 @@
     cursor: default;
   }
 
-  /* A block put aside because it fails the check (1.8.1): its chip stands on it. */
-  .sf-editor-page [data-sf-editor-unfinished] {
+  /* A block put aside because it fails the check (1.8.1), and one the site
+     does not print (printedTypes): the chip stands on it. */
+  .sf-editor-page [data-sf-editor-unfinished],
+  .sf-editor-page [data-sf-editor-unprinted] {
     position: relative;
   }
 

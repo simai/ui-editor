@@ -118,7 +118,7 @@ const EditorElement = elementFromManifest(manifest, {
 class SfEditor extends EditorElement {
     constructor() {
         super();
-        for (const name of ["document", "types", "editorManifests", "siteBlocks", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
+        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
             if (Object.prototype.hasOwnProperty.call(this, name)) {
                 const early = this[name];
                 delete this[name];
@@ -214,6 +214,13 @@ class SfEditor extends EditorElement {
         if (types !== seen.types || siteBlocks !== seen.siteBlocks || renderers !== seen.renderers || editorManifests !== seen.editorManifests) {
             Object.assign(seen, {types, siteBlocks, renderers, editorManifests});
             this.main.setTypes({types, siteBlocks, renderers, editorManifests});
+            redraw = true;
+        }
+        // The types the site prints: the catalogue and every way to make a block follow them.
+        if (this.printedTypes !== seen.printedTypes) {
+            seen.printedTypes = this.printedTypes;
+            this.main.setPrinted(this.printedTypes);
+            if (this.builder) this.model.setPrinted?.(this.printedTypes);
             redraw = true;
         }
         if (this.rights !== seen.rights) {
@@ -636,6 +643,21 @@ class SfEditor extends EditorElement {
                 icon.setAttribute("size", "1/3");
                 const words = this.ownerDocument.createElement("span");
                 words.textContent = this.sfWord(unpreviewed ? "mark-unpreviewed" : "mark-unfinished");
+                mark.append(icon, words);
+                element.append(mark);
+            }
+            // A block the site does not print (printedTypes): kept and marked, the plate says why.
+            if (!lock && this.model.unprinted(id) && !element.querySelector(":scope > .sf-editor-lock-mark")) {
+                element.dataset.sfEditorUnprinted = "";
+                element.title = this.sfWord("unprinted-note");
+                const mark = this.ownerDocument.createElement("span");
+                mark.className = "sf-editor-lock-mark";
+                mark.setAttribute("aria-hidden", "true");
+                const icon = this.ownerDocument.createElement("sf-icon");
+                icon.setAttribute("icon", "visibility_off");
+                icon.setAttribute("size", "1/3");
+                const words = this.ownerDocument.createElement("span");
+                words.textContent = this.sfWord("mark-unprinted");
                 mark.append(icon, words);
                 element.append(mark);
             }
@@ -2488,7 +2510,7 @@ class SfEditor extends EditorElement {
         const builder = started.builder;
         const doc = {schema: "simai.composition.document", schema_version: 1, id: "builder", profile: "ui-layout", locale: this.main.doc.locale, root: {id: "builder-root", type: "layout.page", slots: {default: [builder.root]}}};
         this.builder = {...builder, name: type ? this.typeLabel(type) : "", diagnostics: []};
-        this.model = new EditorModel({document: doc, types: this.main.types, siteBlocks: this.main.siteBlocks, renderers: this.main.renderers, editorManifests: this.main.editorManifests, theme: this.main.theme});
+        this.model = new EditorModel({document: doc, types: this.main.types, siteBlocks: this.main.siteBlocks, renderers: this.main.renderers, editorManifests: this.main.editorManifests, theme: this.main.theme, printedTypes: this.printedTypes});
         this.model.select(builder.root.id);
         this.redraw();
         return {ok: true};
