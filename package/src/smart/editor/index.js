@@ -23,7 +23,7 @@ import {isComposed} from "../../core/js/composition/composed.mjs";
 import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "../../core/js/composition/inline-editor.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
-import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isValueProblem, refusedClasses, withoutValueProblems} from "./js/model.mjs";
+import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
@@ -386,7 +386,9 @@ class SfEditor extends EditorElement {
     /** The host learns of every change: the whole Document, the reason, and whether it was the page or the template. */
     onModelChange(event) {
         if (event.silent) return;
-        this.sent = JSON.stringify(this.main.doc);
+        // What is saved leaves out the empty page's untouched starter line once
+        // the page holds anything else (1.7.3); the canvas keeps it to type in.
+        this.sent = JSON.stringify(withoutStarter(this.main.doc));
         // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
         const valid = this.main.valid;
         this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope, valid, ...(valid ? {} : {invalid: this.invalidReason})});
@@ -2455,7 +2457,7 @@ class SfEditor extends EditorElement {
     }
 
     async outputOf(format) {
-        if (format === "json") return JSON.stringify(this.main.toJSON(), null, 2);
+        if (format === "json") return JSON.stringify(withoutStarter(this.main.toJSON()), null, 2);
         if (format === "markdown") return this.main.toMarkdown().map((area) => area.markdown).join("\n\n---\n\n");
         if (format === "html") {
             const port = this.sourcePort();

@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Composition from "../src/core/js/composition/index.mjs";
-import {EditorModel, VARIANT_EXTENSION, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
+import {EditorModel, VARIANT_EXTENSION, emptyDocument, withoutStarter, inlineToMarkdown, isValueProblem, refusedClasses, UNFILLED_MEDIA, withoutValueProblems} from "../src/smart/editor/js/model.mjs";
 import {catalogueAt, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, tabForPlace, toggleFavourite} from "../src/smart/editor/js/catalogue.mjs";
 import cardsType from "../src/core/kits/block/sample-cards/type.json" with {type: "json"};
 import cardsEditor from "../src/core/kits/block/sample-cards/editor.json" with {type: "json"};
@@ -918,4 +918,60 @@ test("A refused save points at a block (owner 2026-12-10): the three spellings o
     assert.equal(model.blockAtPortPath("/root"), null);
     assert.equal(model.blockAtPortPath("/values"), null);
     assert.equal(model.blockAtPortPath(""), null);
+});
+
+test("1.7.3: the empty page's untouched starter line is not saved once the page holds anything else", () => {
+    const fresh = () => new EditorModel({document: emptyDocument("page"), now: () => 0});
+    const ids = (document) => {
+        const seen = [];
+        const visit = (node) => { seen.push(node.id); for (const list of Object.values(node.slots ?? {})) list.forEach(visit); };
+        visit(document.root);
+        return seen;
+    };
+    // An untouched empty page is saved as it is: there is nothing else.
+    const empty = fresh();
+    assert.equal(withoutStarter(empty.doc), empty.doc);
+
+    // Larena 1.7.69: a heading, a paragraph and a figure added above the line, inside the starter area.
+    const above = fresh();
+    above.select("p1");
+    for (const type of ["content.heading", "content.paragraph", "content.figure"]) {
+        const at = above.place("p1");
+        const made = above.insert({type}, {parent: at.parent.id, slot: at.slot, index: at.index});
+        assert.equal(made.ok, true);
+        if (type === "content.figure") assert.equal(above.setParam(made.id, "src", "media:7").ok, true);
+    }
+    const kept = withoutStarter(above.doc);
+    assert.ok(!ids(kept).includes("p1"));
+    assert.ok(ids(kept).includes("a1") && ids(kept).includes("s1"));
+    assert.ok(ids(above.doc).includes("p1"), "the canvas keeps the line to type in");
+    assert.deepEqual(Composition.validate(kept).diagnostics, []);
+
+    // A new section above: the starter section, area and line all go.
+    const section = fresh();
+    assert.equal(section.insert({type: "layout.section"}, {parent: "root", slot: "default", index: 0}).ok, true);
+    const alone = withoutStarter(section.doc);
+    assert.deepEqual(ids(alone).filter((id) => ["s1", "a1", "p1"].includes(id)), []);
+    assert.equal(alone.root.slots.default.length, 1);
+    assert.deepEqual(Composition.validate(alone).diagnostics, []);
+
+    // The author changed the section: it stays, only the line and the empty area go.
+    const wide = fresh();
+    assert.equal(wide.setParam("s1", "width", "wide").ok, true);
+    assert.equal(wide.insert({type: "layout.section"}, {parent: "root", slot: "default", index: 0}).ok, true);
+    const changed = withoutStarter(wide.doc);
+    assert.ok(ids(changed).includes("s1") && !ids(changed).includes("a1") && !ids(changed).includes("p1"));
+
+    // The author typed in the line: it is not the starter any more and stays.
+    const typed = fresh();
+    typed.setText("p1", "content", [{type: "text", value: "Hello"}]);
+    assert.equal(typed.insert({type: "layout.section"}, {parent: "root", slot: "default", index: 0}).ok, true);
+    assert.equal(withoutStarter(typed.doc), typed.doc);
+
+    // An empty paragraph the author made is never taken out.
+    const own = fresh();
+    own.select("p1");
+    const made = own.insert({type: "content.paragraph"}).id;
+    const ownKept = withoutStarter(own.doc);
+    assert.ok(ids(ownKept).includes(made) && !ids(ownKept).includes("p1"));
 });
