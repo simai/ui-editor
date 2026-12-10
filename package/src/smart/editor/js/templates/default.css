@@ -512,6 +512,15 @@
     outline: none;
   }
 
+  /* One ring (desk R2, round 2): the Framework button's own focus ring is
+     drawn by a heavier selector, so it is answered by one as heavy; the row
+     draws the ring. */
+  .sf-editor-left .sf-editor-item .sf-editor-item-name > .sf-button.sf-button:not(:disabled):not(.disabled):is(:focus-visible, .focus-visible),
+  .sf-editor-left .sf-editor-section-row .sf-editor-section-name > .sf-button.sf-button:not(:disabled):not(.disabled):is(:focus-visible, .focus-visible) {
+    box-shadow: none;
+    outline: none;
+  }
+
   .sf-editor-item:has(.sf-editor-item-name > button:focus-visible),
   .sf-editor-section-row:has(.sf-editor-section-name > button:focus-visible) {
     background: var(--sf-surface-state-hover);
@@ -999,7 +1008,8 @@
     display: flex;
     gap: var(--sf-space-1\/4);
     margin-inline-end: var(--sf-editor-gutter-gap);
-    transition: inset-block-start var(--sf-editor-motion) var(--sf-ease-move);
+    /* No glide (desk R3, round 2): + and the grip stand at once where they
+       end up, so a click as they appear lands where it is aimed. */
   }
 
   .sf-editor-grip,
@@ -1612,7 +1622,10 @@
 
   /* What happened, in the status line: at the keys' place, in their small
      text, never over the page (desk return R2, 1.9.0 round 2). */
+  /* The notice keeps room of its own: never squeezed to nothing by the path. */
   .sf-editor-notice {
+    flex: 0 1 auto;
+    min-inline-size: min(100%, calc(var(--sf-space-7) * 2));
     overflow: hidden;
     color: var(--sf-on-surface);
     font-size: var(--sf-editor-small);
@@ -1720,16 +1733,10 @@
     .sf-editor--phone .sf-editor-keys {
       display: none;
     }
-
-    /* A phone: a notice takes the status line while it stands. */
-    .sf-editor--phone .sf-editor-path:has(> .sf-editor-notice) > :not(.sf-editor-notice, .sf-editor-save, .sf-editor-spacer) {
-      display: none;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sf-editor-frame,
-    .sf-editor-gutter {
+    .sf-editor-frame {
       transition: none;
     }
   }

@@ -571,10 +571,15 @@ function toolbar(component, view, w) {
 // ------------------------------------------------------------ the path
 
 function pathBar(component, view, w) {
+    // Below the wide layout a notice takes the status line while it stands
+    // (desk R1, round 2): the path is not drawn then, so the notice is seen.
+    // Hidden by the stylesheet it was not: sf-button writes display: contents
+    // on its own host.
+    const crumbs = !(component.noticeShown && component.layout !== "wide");
     return html`
         <nav class="sf-editor-path" aria-label=${w("path-label")}>
-            <sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" text=${w("path-page")} @click=${() => component.choose(null)}></sf-button>
-            ${view.path.filter((node) => view.model.choosable(node)).map((node) => html`
+            ${crumbs ? html`<sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" text=${w("path-page")} @click=${() => component.choose(null)}></sf-button>` : nothing}
+            ${!crumbs ? nothing : view.path.filter((node) => view.model.choosable(node)).map((node) => html`
                 <sf-icon icon="chevron_right" size="1/3" class="sf-editor-path-sep" aria-hidden="true"></sf-icon>
                 <sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" class=${node.id === view.model.selected ? "sf-editor-path-here" : ""}
                            text=${component.typeLabel(node.type)} aria-current=${node.id === view.model.selected ? "true" : "false"}
