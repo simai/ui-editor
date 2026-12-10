@@ -3,7 +3,12 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.8.0
+## 1.8.0 — 2026-12-10
+
+`sf-editor` 1.8.0 (head dd45375, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`); it carries the
+1.7.2 repair. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.0`.
 
 Three owner decisions of 2026-12-10 (ui-control `board/decisions.md`,
 items 2, 4 and 5). New behaviour and new look, hence a minor version.
