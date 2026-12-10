@@ -334,6 +334,7 @@ class SfEditor extends EditorElement {
         this.pageObserver?.disconnect();
         this.pageObserver = null;
         cancelAnimationFrame(this.pageFrame);
+        clearTimeout(this.gutterTimer);
         this.watchedToolbar = null;
         for (const key of Object.values(this.layerKeys ?? {})) if (key) closeLayer(key, {restoreFocus: false});
         this.layerKeys = null;
@@ -1170,18 +1171,17 @@ class SfEditor extends EditorElement {
         // the block under the pointer, else to the chosen one -- never stays
         // hidden until the pointer crosses into another block (1.9.0).
         if (!this.drag && this.gutterId && !this.blockElement(this.gutterId)) {
-            const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
-            let under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
-            // Over the gap the block left the pointer is over the area that
-            // held it: the gutter goes to the area's block nearest the pointer,
-            // never to the area whose start may be out of sight or over text
-            // (desk return R1, 1.9.0 round 2).
-            if (under) under = this.nearestInside(under, this.pointerAt) || under;
-            if (under) this.hoverId = under;
-            const usable = (id) => id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "")
-                && this.gutterSpot(this.blockElement(id), box);
-            // The block under the pointer, else the chosen one, where its gutter has room.
-            this.gutterId = [under && this.gutterFor(under), this.model.selected].find(usable) || "";
+            this.gutterAtPointer(box);
+            // The page settles after a delete (its parts draw, the blocks
+            // below move up): asked again a moment later, so the gutter ends
+            // at the block that is under the pointer then.
+            clearTimeout(this.gutterTimer);
+            this.gutterTimer = setTimeout(() => {
+                if (this.drag || !this.canvasElement) return;
+                const before = this.gutterId;
+                this.gutterAtPointer(this.canvasElement.getBoundingClientRect());
+                if (this.gutterId !== before) this.placeOverlays();
+            }, 160);
         }
         // The grip stays where it was pressed while it is held.
         const gutterTarget = this.blockElement(this.gutterId);
@@ -1302,6 +1302,23 @@ class SfEditor extends EditorElement {
         clearTimeout(this.toolbarTimer);
         this.toolbarFrame = requestAnimationFrame(check);
         this.toolbarTimer = setTimeout(check, 100);
+    }
+
+    /**
+     * The gutter after its block left the page: the block under the pointer;
+     * over the gap the block left (the pointer is then over the area that
+     * held it) the area's block nearest the pointer, never the area whose
+     * start may be out of sight or over text (desk return R1, 1.9.0 round
+     * 2); else the chosen one -- each only where its gutter has room.
+     */
+    gutterAtPointer(box) {
+        const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
+        let under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
+        if (under) under = this.nearestInside(under, this.pointerAt) || under;
+        if (under) this.hoverId = under;
+        const usable = (id) => id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "")
+            && this.gutterSpot(this.blockElement(id), box);
+        this.gutterId = [under && this.gutterFor(under), this.model.selected].find(usable) || "";
     }
 
     /** Where a block's gutter can stand: beside its start, else above or below it, never over text; null when nowhere. */
