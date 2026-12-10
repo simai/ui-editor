@@ -12,7 +12,12 @@ Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
   test: a Formula inserted from the catalogue made the page read-only,
   `schema_required` at `data.source`). A required text value the type gives
   no default for (a Formula's or a diagram's source, raw HTML's markup)
-  starts empty, and the parameter panel has a field for it. A stored block
+  starts empty, and the parameter panel has a field for it, a type with no
+  editor manifest (raw HTML) too. Required means filled for saving (owner's
+  decision): while such a value is empty the block stays editable and the
+  page drawn, but the page is not saved and the save line names the block
+  and the field, as for a picture with no file (an empty alt stays a
+  decorative picture). A stored block
   that still fails is put aside on the canvas as a plate with the same id
   and place, marked «Не заполнен»: it can be chosen, filled, moved or
   removed, the rest of the page is drawn and editable, and the page is not
