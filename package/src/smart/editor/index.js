@@ -31,6 +31,7 @@ import {breakpointQuery} from "../../core/js/breakpoints.js";
 import {closeLayer, openLayer} from "../../core/js/layer-stack.js";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
 import {DocumentSession, isDocumentPort} from "./js/document-port.mjs";
+import {KEYMAP, pressed, pressedStep} from "./js/keymap.mjs";
 import manifest from "./component.json";
 import en from "./lang/en.json";
 import ru from "./lang/ru.json";
@@ -2133,20 +2134,20 @@ class SfEditor extends EditorElement {
             this.querySelector(".sf-editor-help-open button")?.focus();
             return;
         }
-        if (mod && key.toLowerCase() === "z" && !inPanel) {
+        if (pressed(event, KEYMAP.undo) && !inPanel) {
             event.preventDefault();
             event.stopPropagation();
-            this.history(event.shiftKey ? "redo" : "undo");
+            this.history(pressed(event, KEYMAP.redo) ? "redo" : "undo");
             return;
         }
         // ⌘\ or Ctrl+\: both side panels closed or opened (a wide screen; elsewhere they are drawers).
-        if (mod && (key === "\\" || event.code === "Backslash") && this.layout === "wide") {
+        if (pressed(event, KEYMAP.panels) && this.layout === "wide") {
             event.preventDefault();
             event.stopPropagation();
             this.togglePanels();
             return;
         }
-        if (mod && key.toLowerCase() === "y" && !inPanel) {
+        if (pressed(event, KEYMAP.redoOther) && !inPanel) {
             event.preventDefault();
             event.stopPropagation();
             this.history("redo");
@@ -2186,14 +2187,16 @@ class SfEditor extends EditorElement {
             this.choose(this.model.selected);
             return;
         }
-        if (mod && event.shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+        const step = pressedStep(event, KEYMAP.stepUp, KEYMAP.stepDown);
+        if (step) {
             event.preventDefault();
-            this.stepMove(id, key === "ArrowUp" ? -1 : 1);
+            this.stepMove(id, step);
             return;
         }
-        if (event.altKey && (key === "ArrowUp" || key === "ArrowDown")) {
+        const move = pressedStep(event, KEYMAP.up, KEYMAP.down);
+        if (move) {
             event.preventDefault();
-            this.moveBy(id, key === "ArrowUp" ? -1 : 1);
+            this.moveBy(id, move);
             return;
         }
         if (key === "ArrowUp" || key === "ArrowDown") {
@@ -2201,12 +2204,12 @@ class SfEditor extends EditorElement {
             this.chooseNeighbour(id, key === "ArrowUp" ? -1 : 1);
             return;
         }
-        if (key === "Backspace" || key === "Delete") {
+        if (pressed(event, KEYMAP.remove) || pressed(event, KEYMAP.removeOther)) {
             event.preventDefault();
             this.run(this.model.remove(id), "removed-text");
             return;
         }
-        if (mod && key.toLowerCase() === "d") {
+        if (pressed(event, KEYMAP.duplicate)) {
             event.preventDefault();
             this.run(this.model.duplicate(id), "duplicated-text");
         }
@@ -2232,7 +2235,7 @@ class SfEditor extends EditorElement {
             this.canvasElement?.focus({preventScroll: true});
             return;
         }
-        if (event.altKey && event.shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+        if (pressedStep(event, KEYMAP.upTyping, KEYMAP.downTyping)) {
             event.preventDefault();
             event.stopPropagation();
             this.moveBy(id, key === "ArrowUp" ? -1 : 1);
@@ -2535,11 +2538,11 @@ class SfEditor extends EditorElement {
             event.stopPropagation();
             this.hintUsed();
             this.openGripMenu(id, event.currentTarget);
-        } else if ((event.metaKey || event.ctrlKey) && event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        } else if (pressedStep(event, KEYMAP.stepUp, KEYMAP.stepDown)) {
             event.preventDefault();
             event.stopPropagation();
             this.stepMove(id, event.key === "ArrowUp" ? -1 : 1);
-        } else if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        } else if (pressedStep(event, KEYMAP.up, KEYMAP.down)) {
             event.preventDefault();
             event.stopPropagation();
             this.moveBy(id, event.key === "ArrowUp" ? -1 : 1);
@@ -2999,13 +3002,13 @@ class SfEditor extends EditorElement {
         const phone = this.layout === "phone";
         const wideOnly = phone ? {disabled: true, caption: this.sfWord("wide-only")} : {};
         const entries = [
-            {id: "up", text: this.sfWord("menu-up"), icon: "arrow_upward", shortcut: "alt+up", disabled: !at || at.index === 0},
-            {id: "down", text: this.sfWord("menu-down"), icon: "arrow_downward", shortcut: "alt+down", disabled: !at?.parent || at.index >= at.parent.slots[at.slot].length - 1},
-            {id: "move-to", text: this.sfWord("move-to"), icon: "move_down", shortcut: "shift+mod+down", disabled: !at?.parent},
-            {id: "duplicate", text: this.sfWord("menu-duplicate"), icon: "content_copy", shortcut: "mod+d"},
+            {id: "up", text: this.sfWord("menu-up"), icon: "arrow_upward", shortcut: KEYMAP.up, disabled: !at || at.index === 0},
+            {id: "down", text: this.sfWord("menu-down"), icon: "arrow_downward", shortcut: KEYMAP.down, disabled: !at?.parent || at.index >= at.parent.slots[at.slot].length - 1},
+            {id: "move-to", text: this.sfWord("move-to"), icon: "move_down", shortcut: KEYMAP.stepDown, disabled: !at?.parent},
+            {id: "duplicate", text: this.sfWord("menu-duplicate"), icon: "content_copy", shortcut: KEYMAP.duplicate},
             ...(this.model.rights.layout ? [{id: "columns", text: this.sfWord(columns ? "menu-add-column" : "menu-columns"), icon: "view_column", disabled: phone || (columns && node.slots?.columns?.length >= MAX_COLUMNS), ...wideOnly}] : []),
             ...(this.model.rights.builder && !this.builder ? [{id: "build", text: this.sfWord(isComposed(this.model.manifestOf(node?.type)) ? "menu-change-block" : "menu-make-block"), icon: "dashboard_customize", ...wideOnly}] : []),
-            {id: "remove", text: this.sfWord("menu-remove"), icon: "delete", danger: true, shortcut: "backspace"},
+            {id: "remove", text: this.sfWord("menu-remove"), icon: "delete", danger: true, shortcut: KEYMAP.remove},
         ];
         menu.entries = entries;
         menu.dataset.for = id;
@@ -3033,7 +3036,7 @@ class SfEditor extends EditorElement {
         const builder = phone && this.model.rights.builder && !this.builder && !this.isReadOnly;
         const editing = this.model.templateEditing;
         const own = [
-            ...(phone && !(this.isReadOnly && !this.main.historyOpen) ? [{id: "bar:redo", text: this.sfWord("redo-label"), icon: "redo", shortcut: "shift+mod+z", disabled: !this.model.canRedo}] : []),
+            ...(phone && !(this.isReadOnly && !this.main.historyOpen) ? [{id: "bar:redo", text: this.sfWord("redo-label"), icon: "redo", shortcut: KEYMAP.redo, disabled: !this.model.canRedo}] : []),
             ...(phone ? [{id: "bar:structure", text: this.sfWord("menu-structure"), icon: "account_tree"}] : []),
             ...(template && !editing ? [{id: "bar:template", text: this.sfWord("template-edit"), icon: "web", ...(phone ? wideOnly : {})}] : []),
             ...(builder ? [{id: "bar:builder", text: this.sfWord("menu-builder"), icon: "dashboard_customize", ...wideOnly}] : []),

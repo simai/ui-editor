@@ -3,6 +3,7 @@ import {repeat} from "lit/directives/repeat.js";
 import "./default.css";
 import {groupWordKey} from "../catalogue.mjs";
 import {shortcutView} from "../../../../component/kbd/js/shortcut";
+import {KEYMAP} from "../keymap.mjs";
 
 // The editor's frame: the bar (screens, undo, the template, output), the
 // library and the structure on the left, the page in the middle with what
@@ -49,13 +50,13 @@ export function keysText(value, last) {
 /** The keys the editor's words name, in this platform's marks. */
 export function keyWords() {
     return {
-        alt: keysText("alt+up", "").replace(/\+$/u, ""),
-        altShift: keysText("alt+shift+up", "").replace(/\+$/u, ""),
-        undo: keysText("mod+z"),
-        move: keysText("alt+up", "↑↓"),
-        moveTyping: keysText("alt+shift+up", "↑↓"),
-        remove: keysText("backspace"),
-        panels: keysText("mod+\\"),
+        alt: keysText(KEYMAP.up, "").replace(/\+$/u, ""),
+        altShift: keysText(KEYMAP.upTyping, "").replace(/\+$/u, ""),
+        undo: keysText(KEYMAP.undo),
+        move: keysText(KEYMAP.up, "↑↓"),
+        moveTyping: keysText(KEYMAP.upTyping, "↑↓"),
+        remove: keysText(KEYMAP.remove),
+        panels: keysText(KEYMAP.panels),
     };
 }
 
@@ -137,7 +138,7 @@ function panelToggle(component, side, w) {
     const closed = component.closedPanels?.[side] === true;
     const label = w(closed ? `panel-open-${side}` : `panel-close-${side}`);
     return html`<sf-button-icon class="sf-editor-panel-toggle" data-side=${side} size="1/2" appearance="ghost" scheme="on-surface-variant"
-                    icon=${`${side}_panel_${closed ? "open" : "close"}`} aria-label=${label} title=${`${label} (${keysText("mod+\\")})`}
+                    icon=${`${side}_panel_${closed ? "open" : "close"}`} aria-label=${label} title=${`${label} (${keysText(KEYMAP.panels)})`}
                     aria-pressed=${closed ? "false" : "true"}
                     @click=${() => component.togglePanels(side)}></sf-button-icon>`;
 }
@@ -163,9 +164,9 @@ function bar(component, view, w) {
                 ${view.heading ? html`<span class="sf-editor-title"><strong class="sf-editor-title-name">${view.heading}</strong>${view.caption ? html`<span class="sf-editor-title-caption">${view.caption}</span>` : nothing}</span>` : nothing}
                 ${view.readOnly ? html`<span class="sf-editor-readonly-mark"><sf-icon icon="visibility" size="1/3" aria-hidden="true"></sf-icon><span>${w("read-only")}</span></span>` : nothing}
                 ${view.readOnly && !view.historyOpen ? nothing : html`
-                <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="undo" aria-label=${w("undo-label")} title=${`${w("undo-label")} (${keysText("mod+z")})`}
+                <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="undo" aria-label=${w("undo-label")} title=${`${w("undo-label")} (${keysText(KEYMAP.undo)})`}
                                 ?disabled=${!model.canUndo} @click=${() => component.history("undo")}></sf-button-icon>
-                <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText("shift+mod+z")})`}
+                <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText(KEYMAP.redo)})`}
                                 ?disabled=${!model.canRedo} @click=${() => component.history("redo")}></sf-button-icon>`}
                 ${template && !view.readOnly && (view.layout === "wide" || model.templateEditing) ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
                         icon-start=${model.templateEditing ? "check" : ""} text=${w(model.templateEditing ? "template-done" : "template-edit")}
@@ -557,11 +558,11 @@ function toolbar(component, view, w) {
                                 aria-label=${w("grip-label")} title=${w("grip-label")} aria-haspopup="menu"
                                 @pointerdown=${(event) => component.onToolbarGrip(event)}
                                 @keydown=${(event) => component.onGripKey(event, node.id)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_upward" aria-label=${w("menu-up")} title=${`${w("menu-up")} (${keysText("alt+up")})`}
+                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_upward" aria-label=${w("menu-up")} title=${`${w("menu-up")} (${keysText(KEYMAP.up)})`}
                                 ?disabled=${!at || at.first} @click=${() => component.moveBy(node.id, -1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_downward" aria-label=${w("menu-down")} title=${`${w("menu-down")} (${keysText("alt+down")})`}
+                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_downward" aria-label=${w("menu-down")} title=${`${w("menu-down")} (${keysText(KEYMAP.down)})`}
                                 ?disabled=${!at || at.last} @click=${() => component.moveBy(node.id, 1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="content_copy" aria-label=${w("menu-duplicate")} title=${`${w("menu-duplicate")} (${keysText("mod+d")})`}
+                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="content_copy" aria-label=${w("menu-duplicate")} title=${`${w("menu-duplicate")} (${keysText(KEYMAP.duplicate)})`}
                                 @click=${() => component.run(component.model.duplicate(node.id), "duplicated-text")}></sf-button-icon>
                 <sf-button-icon class="sf-editor-toolbar-more" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="more_horiz" aria-label=${w("menu-more")} title=${w("menu-more")} aria-haspopup="menu"
                                 @click=${(event) => component.openGripMenu(node.id, event.currentTarget)}></sf-button-icon></div>` : nothing}

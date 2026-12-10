@@ -9,6 +9,15 @@ The block standard on the canvas (E1-E6, E8 of the block standard plan),
 built against the SIMAI Framework candidate ui-source 0efe6945d
 (core.runtime 1.81.0); released after the Framework releases it.
 
+- The editor's keys in one table (owner decision 2026-12-10): `js/keymap.mjs`
+  holds every combination once; the menus, the titles, the status line's
+  words and the key handler read it, so no key is written twice. The keys
+  themselves do not change. It moves to the Framework's SF.shortcuts
+  registry when that lands.
+- The browser probes load the built files by URL: a Framework core whose
+  entry needs its script's address (SF.Composition) did not start when
+  inlined.
+- Merged 1.9.0 round 2 and its desk return (2fc92d1..dd86f86).
 - Fields edited in place (E1): the editor reads a block's editor manifest
   (a text, a list, a table) and the marks its renderer draws for editing
   (`data-sf-composition-field`, `-table`, `-slot`), and knows no block.
