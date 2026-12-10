@@ -20,17 +20,24 @@
 # import Playwright, which Node resolves from the overlay's parent folders up
 # to the repository's node_modules (playwright in devDependencies, npm ci). Each gate's output lands in <workspace>/logs/; the summary in
 # <workspace>/gates.json. Long: start it with nohup and read the log.
+#
+# --free DIR: a candidate mode, for a set built against a Framework candidate
+# not released yet (the lock pins its ui-source revision): the free side is
+# that built candidate (the builder's output, each wave in its own folder),
+# and the receipt, written only against a released pair, is skipped and said
+# so in gates.json. Never for a release: a release takes the released pair.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
 workspace=${1:?usage: gates.sh <new workspace> [--ui-source DIR] [--ui DIR] [--builder DIR]}
 shift
-ui_source="$repo/../ui-source"; ui="$repo/../ui"; builder="$repo/../ui-builder"
+ui_source="$repo/../ui-source"; ui="$repo/../ui"; builder="$repo/../ui-builder"; candidate=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ui-source) ui_source=$2; shift 2 ;;
     --ui) ui=$2; shift 2 ;;
     --builder) builder=$2; shift 2 ;;
+    --free) candidate=$2; shift 2 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -44,11 +51,19 @@ source_revision=$(node -e "console.log(require('$here/framework.lock.json').sour
 
 # The released pair built from the pinned source: the newest release lock whose
 # build_inputs.source is that revision.
-lock=$(cd "$ui" && grep -l "\"commit\": \"$source_revision\"" contracts/releases/ui-*.lock.json | grep -v smart | head -1)
-[ -n "$lock" ] || { echo "no release of $source_revision in $ui contracts/releases" >&2; exit 2; }
-pair_commit=$(node -e "console.log(require('$ui/$lock').runtime_sources.core.commit)")
 mkdir -p "$workspace/free"
-git -C "$ui" archive --format=tar "$pair_commit" distr | tar -x -C "$workspace/free"
+if [ -n "$candidate" ]; then
+  lock="candidate-$(basename "$candidate")"
+  mkdir -p "$workspace/free/distr"
+  for wave in core component smart utility; do
+    if [ -d "$candidate/$wave/$wave" ]; then cp -R "$candidate/$wave"/* "$workspace/free/distr/"; else cp -R "$candidate/$wave" "$workspace/free/distr/"; fi
+  done
+else
+  lock=$(cd "$ui" && grep -l "\"commit\": \"$source_revision\"" contracts/releases/ui-*.lock.json | grep -v smart | head -1)
+  [ -n "$lock" ] || { echo "no release of $source_revision in $ui contracts/releases" >&2; exit 2; }
+  pair_commit=$(node -e "console.log(require('$ui/$lock').runtime_sources.core.commit)")
+  git -C "$ui" archive --format=tar "$pair_commit" distr | tar -x -C "$workspace/free"
+fi
 free="$workspace/free/distr"
 build="$workspace/build"
 output="$build/wave-1/output/package/editor"
@@ -65,7 +80,11 @@ node "$builder/scripts/verify-package-reproducibility.cjs" "$ui_source" "$build"
   --package-source "$repo" --package-path package --package-revision "$revision" > "$logs/build.json"
 step receipt
 curl -fsS https://raw.githubusercontent.com/simai/ui-source/main/contracts/registry/names.json -o "$workspace/names-main.json"
-python3 "$builder/scripts/write-package-receipt.py" --report "$build/report.json" --ui "$ui" --registry "$workspace/names-main.json" > "$logs/receipt.json"
+if [ -n "$candidate" ]; then
+  echo '{"skipped": "candidate mode: a receipt is written only against a released pair"}' > "$logs/receipt.json"
+else
+  python3 "$builder/scripts/write-package-receipt.py" --report "$build/report.json" --ui "$ui" --registry "$workspace/names-main.json" > "$logs/receipt.json"
+fi
 step unit
 (cd "$here" && node scripts/test.mjs --committed --ui-source "$ui_source") > "$logs/unit.log" 2>&1
 step registry
