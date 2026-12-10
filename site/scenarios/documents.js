@@ -552,31 +552,43 @@ export const losses = {
  "docara": [
   {
    "code": "not_expressible",
+   "pointer": "/root/slots/default/0",
+   "node": "m1",
    "path": "$.root.slots.default[0]",
    "what": "kept as content.foreign: directive hero"
   },
   {
    "code": "form_normalized",
+   "pointer": "/root/slots/default/2",
+   "node": "m3",
    "path": "$.root.slots.default[2]",
    "what": "Markdown form"
   },
   {
    "code": "not_expressible",
+   "pointer": "/root/slots/default/3",
+   "node": "m4",
    "path": "$.root.slots.default[3]",
    "what": "kept as content.foreign: directive features"
   },
   {
    "code": "form_normalized",
+   "pointer": "/root/slots/default/4",
+   "node": "m5",
    "path": "$.root.slots.default[4]",
    "what": "Markdown form"
   },
   {
    "code": "not_expressible",
+   "pointer": "/root/slots/default/7",
+   "node": "m9",
    "path": "$.root.slots.default[7]",
    "what": "kept as content.foreign: directive example"
   },
   {
    "code": "form_normalized",
+   "pointer": "/root/slots/default/8",
+   "node": "m10",
    "path": "$.root.slots.default[8]",
    "what": "Markdown form"
   }

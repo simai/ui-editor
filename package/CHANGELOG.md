@@ -23,7 +23,7 @@ Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
   no renderer registered here) was left out of the canvas silently: it now
   stands as a plate marked «Нет предпросмотра», so it can be chosen.
 - The left and right panels can be hidden on a wide screen: buttons at the
-  ends of the bar, and mod+\\ for both. The choice is kept for this browser
+  ends of the bar, and mod+\ for both. The choice is kept for this browser
   (`SF.Preferences` key `sf-editor/panels`). Tablet and phone keep their
   drawers.
 
