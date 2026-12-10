@@ -1142,6 +1142,13 @@ class SfEditor extends EditorElement {
         const hover = this.hoverId && this.hoverId !== this.model.selected ? this.blockElement(this.hoverId) : null;
         place(this.querySelector(".sf-editor-hover"), hover, 2);
         const gutter = this.querySelector(".sf-editor-gutter");
+        // The gutter's block was deleted (or moved away): the gutter goes to
+        // the block under the pointer, else to the chosen one -- never stays
+        // hidden until the pointer crosses into another block (1.9.0).
+        if (!this.drag && this.gutterId && !this.blockElement(this.gutterId)) {
+            const next = this.gutterFor(this.hoverId) || this.model.selected || "";
+            this.gutterId = next && this.blockElement(next) && !this.model.placeLock(this.model.place(next)?.parent?.id ?? "") ? next : "";
+        }
         // The grip stays where it was pressed while it is held.
         const gutterTarget = this.blockElement(this.gutterId);
         if (gutter) {
