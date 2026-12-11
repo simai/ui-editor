@@ -1151,3 +1151,22 @@ test("printedTypes, desk return R2: a part (a list's item, a tab) follows its pa
         console.warn = warn;
     }
 });
+
+test("a press chooses as in Figma (S4): the outermost content block, then one level deeper, layout passed over", () => {
+    const model = editor();
+    const quote = model.insert({type: "content.quote"}, model.placeAfter("p2"));
+    assert.equal(quote.ok, true);
+    model.finishTyping?.();
+    model.typing = null;
+    const inner = model.node(quote.id).slots.default[0].id;
+    model.select(null);
+    assert.equal(model.pressTarget("p1"), "p1", "a paragraph in an area: the paragraph itself");
+    assert.equal(model.pressTarget(inner), quote.id, "a paragraph in a quote: the quote first");
+    model.select(quote.id);
+    assert.equal(model.pressTarget(inner), inner, "inside the chosen quote: one level deeper");
+    model.select(inner);
+    assert.equal(model.pressTarget(inner), inner, "the chosen block stays; the caller puts the caret");
+    model.select("p1");
+    assert.equal(model.pressTarget(inner), quote.id, "a press elsewhere starts again from the outermost");
+    assert.equal(model.pressTarget("s1"), "s1", "a press on layout alone chooses the layout");
+});

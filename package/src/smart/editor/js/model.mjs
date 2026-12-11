@@ -234,6 +234,9 @@ export function withoutStarter(document) {
  * The frame every page is built of: the editor makes and needs these, so they
  * stand whatever a host's printed types say.
  */
+/** Layout a press on the page passes over to the content in it (S4). */
+const PRESS_PASSES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
+
 export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
 const PRINTED_ENTRY = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*(?:\.\*)?$/u;
 
@@ -612,6 +615,23 @@ export class EditorModel {
 
     choosable(node) {
         return node !== this.doc.root && !["layout.regions", "layout.region"].includes(node.type);
+    }
+
+    /**
+     * The block a press on the page chooses (S4, owner 2026-12-11, as in
+     * Figma): the outermost content block under the pointer first, then one
+     * level deeper with each press inside the chosen one. Layout (the page,
+     * sections, areas, columns, regions) is passed over: it is chosen only
+     * where the press meets no content block. The caller puts the caret
+     * when the press lands on the chosen block itself.
+     */
+    pressTarget(id) {
+        const at = this.place(id);
+        if (!at) return null;
+        const line = [...at.ancestors, at.node].filter((node) => this.choosable(node) && !PRESS_PASSES.has(node.type));
+        if (!line.length) return this.choosable(at.node) ? at.node.id : null;
+        const chosen = line.findIndex((node) => node.id === this.selected);
+        return (chosen >= 0 ? line[chosen + 1] ?? line[chosen] : line[0]).id;
     }
 
     /** Esc: one level up -- text to its block, a block to its container, up to the section. */

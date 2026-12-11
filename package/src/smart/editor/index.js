@@ -1639,9 +1639,22 @@ class SfEditor extends EditorElement {
             this.openCatalogue(empty, place, "plus");
             return;
         }
-        // A field typed in place (a table cell, code, a list item's text): the
-        // browser puts the caret; focus chooses the block.
-        if (event.target.closest?.("[data-sf-editor-field]")) return;
+        // S4 (owner 2026-12-11, as in Figma): the first press chooses the
+        // outermost content block, each next press goes one level deeper; a
+        // press on the chosen block, on the one being typed in, or a double
+        // press puts the caret at once.
+        const direct = (id) => event.detail > 1 || id === this.model.selected;
+        // A field typed in place (a table cell, code, a list item's text): on
+        // its chosen block the browser puts the caret and focus keeps it.
+        const field = event.target.closest?.("[data-sf-editor-field]");
+        if (field) {
+            const owner = field.dataset.sfEditorOwner;
+            if (direct(owner) || this.fieldFocus?.id === owner) return;
+            event.preventDefault();
+            this.choose(this.model.pressTarget(owner) ?? owner);
+            this.canvasElement?.focus({preventScroll: true});
+            return;
+        }
         const raw = event.target.closest?.(`[${ID}]`);
         if (!raw) {
             this.choose(null);
@@ -1659,8 +1672,16 @@ class SfEditor extends EditorElement {
             return;
         }
         this.lockNote = null;
-        if (textNode && TEXT_TAGS.has(textNode.type) && (raw === event.target || raw.contains(event.target)) && !event.target.closest?.(".sf-editor-empty")) {
-            if (this.textElement(rawId) === this.sessionElement) return;
+        const press = this.blockAt(raw);
+        const inText = textNode && TEXT_TAGS.has(textNode.type) && (raw === event.target || raw.contains(event.target)) && !event.target.closest?.(".sf-editor-empty");
+        if (inText && this.textElement(rawId) === this.sessionElement) return;
+        if (press && !direct(press.id)) {
+            event.preventDefault();
+            this.choose(this.model.pressTarget(press.id) ?? press.id);
+            this.canvasElement?.focus({preventScroll: true});
+            return;
+        }
+        if (inText) {
             const at = caretAt(this.ownerDocument, this.textElement(rawId) ?? raw, event.clientX, event.clientY);
             const started = this.model.startTyping(rawId);
             if (started.ok) {
@@ -1670,7 +1691,7 @@ class SfEditor extends EditorElement {
             }
         }
         event.preventDefault();
-        const block = this.blockAt(raw);
+        const block = press;
         // A site block's instance is closed: its texts are typed in place.
         // A press on the chosen instance away from its texts types in the
         // nearest one (G-40); the first press only chooses it.
@@ -1840,6 +1861,15 @@ class SfEditor extends EditorElement {
         if (!element) return false;
         element.focus({preventScroll: true});
         setCaret(element, at);
+        return true;
+    }
+
+    /** The caret in a block's first field typed in place; false when it draws none. */
+    focusFirstField(id) {
+        const element = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find((entry) => entry.dataset.sfEditorOwner === id);
+        if (!element) return false;
+        element.focus({preventScroll: true});
+        setCaret(element, "end");
         return true;
     }
 
@@ -2184,6 +2214,10 @@ class SfEditor extends EditorElement {
             }
             // Enter on a site block's instance goes into its first text (G-40).
             if (result.reason === "closed" && this.typeInInstance(id)) return;
+            // Enter on a block typed in its fields (a table, code, a list)
+            // puts the caret in its first field, as Enter on a paragraph
+            // puts it in the text (S4: a table follows the paragraph's rule).
+            if (!result.ok && this.focusFirstField(id)) return;
             this.choose(this.model.selected);
             return;
         }
