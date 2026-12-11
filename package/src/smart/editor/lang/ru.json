@@ -381,8 +381,10 @@
     "refused-list-min": "Меньше пунктов здесь быть не может.",
     "refused-list-max": "Больше пунктов здесь быть не может.",
     "convert-lossy": "часть пропадёт",
-    "convert-confirm": "Преобразовать в «{type}»: пропадёт {losses}",
+    "convert-confirm": "Преобразовать в «{type}»? Будет потеряно: {losses}",
     "convert-loss-formatting": "оформление текста",
+    "convert-loss-title": "заголовок",
+    "convert-loss-other": "другие поля",
     "convert-loss-children": "блоки после первого"
   }
 }

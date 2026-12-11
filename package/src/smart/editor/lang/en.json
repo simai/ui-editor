@@ -381,8 +381,10 @@
     "refused-list-min": "There can be no fewer items here.",
     "refused-list-max": "There can be no more items here.",
     "convert-lossy": "some is lost",
-    "convert-confirm": "Convert to “{type}”: {losses} will be lost",
+    "convert-confirm": "Convert to “{type}”? This loses: {losses}",
     "convert-loss-formatting": "text formatting",
+    "convert-loss-title": "title",
+    "convert-loss-other": "other fields",
     "convert-loss-children": "blocks after the first"
   }
 }

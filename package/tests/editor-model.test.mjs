@@ -1240,3 +1240,20 @@ test("S3: a block's variant is chosen after the insert while it is untouched; a 
     assert.equal(bare.node(started.id).type, "content.paragraph");
     assert.equal(bare.typing?.id, started.id, "the caret is in the new line at once");
 });
+
+test("every declared conversion loss is named in words, never by its bare key (desk 1.11.0 R1)", async () => {
+    const {readFile} = await import("node:fs/promises");
+    for (const lang of ["ru", "en"]) {
+        const words = JSON.parse(await readFile(new URL(`../src/smart/editor/lang/${lang}.json`, import.meta.url), "utf8")).runtime;
+        assert.ok(words["convert-loss-other"], `${lang}: a loss with no word and no label is "other fields"`);
+        assert.ok(!/\{losses\}$/u.test(words["convert-confirm"]) || /:\s*\{losses\}$/u.test(words["convert-confirm"]), `${lang}: the losses follow a colon, so one or many read alike`);
+        for (const manifest of Composition.BUILTIN_EDITOR_MANIFESTS) {
+            for (const entry of manifest.converts_to ?? []) {
+                for (const loss of entry.losses ?? []) {
+                    const field = (manifest.fields ?? []).find((item) => item?.key === loss || item?.target === loss);
+                    assert.ok(words[`convert-loss-${loss}`] || field?.label_key, `${lang}: ${manifest.type} → ${entry.type} loses "${loss}" with no word; it falls back to "other fields"`);
+                }
+            }
+        }
+    }
+});

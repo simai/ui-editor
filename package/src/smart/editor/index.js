@@ -3056,11 +3056,14 @@ class SfEditor extends EditorElement {
         const kind = this.model.conversions(id).find((entry) => entry.type === type);
         if (!menu || !kind) return;
         const fields = this.model.editorManifest(this.model.node(id)?.type)?.fields ?? [];
-        const losses = (kind.entry.losses ?? []).map((loss) => {
-            if (loss === "formatting" || loss === "children") return this.sfWord(`convert-loss-${loss}`);
+        // A loss is named by the editor's own word for it, else the field's label; a
+        // loss with neither is "other fields", never the bare key (desk 1.11.0 R1).
+        const losses = [...new Set((kind.entry.losses ?? []).map((loss) => {
+            const own = this.sfWord(`convert-loss-${loss}`);
+            if (own !== `convert-loss-${loss}`) return own;
             const field = fields.find((entry) => entry?.key === loss || entry?.target === loss);
-            return field?.label_key ? this.word(field.label_key) : loss;
-        });
+            return field?.label_key ? this.word(field.label_key) : this.sfWord("convert-loss-other");
+        }))];
         menu.entries = [
             {id: `convert-yes:${type}`, text: this.sfWord("convert-confirm", {vars: {type: this.typeLabel(type), losses: losses.join(", ")}}), icon: "warning"},
             {id: "convert-no", text: this.sfWord("cancel"), icon: "close"},
