@@ -9,6 +9,13 @@ The block standard on the canvas (E1-E6, E8 of the block standard plan),
 built against the SIMAI Framework candidate ui-source 0efe6945d
 (core.runtime 1.81.0); released after the Framework releases it.
 
+- The set needs core.runtime 1.81.0 or newer (`set.json`, was 1.43.0): the
+  canvas takes Composition and the block standard from the runtime.
+- Catalogue names (a section, a type, a variant card) are one line cut
+  with an ellipsis by the Framework's own `overflow="truncate"`, the whole
+  name in its tooltip: over buttons 1.24.0 (GB30, D + B) a long label had
+  drawn past its 108 px card button (the GB31 train's editor-parity red).
+
 - The editor's keys in one table (owner decision 2026-12-10): `js/keymap.mjs`
   holds every combination once; the menus, the titles, the status line's
   words and the key handler read it, so no key is written twice. The keys

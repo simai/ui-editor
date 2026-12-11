@@ -14,7 +14,7 @@
     "spdx": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "framework": {
-    "core_runtime": ">=1.43.0",
+    "core_runtime": ">=1.81.0",
     "source_revision": "0efe6945dda961e284ee7ba620fbafa890bdb2de"
   },
   "requires_sets": [],
