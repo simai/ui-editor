@@ -791,7 +791,10 @@
     --sf-editor-device-inset: var(--sf-space-1);
     box-sizing: border-box;
     padding-inline: var(--sf-editor-device-inset);
-    outline: var(--sf-border--width) dashed var(--sf-outline-variant);
+    /* The border system's own hairline step (its .outline, .border and
+       .divider draw with --sf-px); --sf-border--width is the context
+       variable, 0 by default (desk return, round 4). */
+    outline: var(--sf-px) dashed var(--sf-outline-variant);
   }
 
   .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, calc(var(--sf-h2) + var(--sf-editor-device-inset) * 2)); }
@@ -1442,12 +1445,13 @@
   .sf-editor-field-label {
     flex: 1 1 auto;
     min-inline-size: 0;
-    overflow: hidden;
     color: var(--sf-on-surface);
     font-size: var(--sf-text-size-1\/2);
     line-height: var(--sf-text-height-1\/2);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* The whole name of the setting reads: a long one goes on a second line
+       instead of being cut (desk return, round 4). */
+    overflow-wrap: break-word;
+    white-space: normal;
   }
 
   @media not all and (min-width: 60rem) {

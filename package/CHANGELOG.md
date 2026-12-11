@@ -38,6 +38,10 @@ core.runtime 1.84.0); released after the Framework releases it (GB31).
   - developer mode (`developer` attribute or property, off by default): a
     field's Framework classes, the parameter sets card, the classes field and
     the JSON and HTML tabs show only there; an author sees none of them.
+- Round 4 (desk return): the device edge of the tablet and phone preview
+  is drawn with the border system's hairline step (`--sf-px`, as its
+  `.outline` and `.border`), not the context width that is 0; the gear's
+  and the panel's field labels go on a second line instead of being cut.
 
 ## Unreleased — 1.10.0
 

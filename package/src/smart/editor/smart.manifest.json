@@ -642,7 +642,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "18beb20f4b7fe2dcc77d6a7d47a952e594734c594ece2bfe4914b5dbb8b2f9c8"
+        "sha256": "9acd0bcc7982e7a0e590259558bd8b437482ab47f9c469f78114796a8d54fba0"
       },
       {
         "path": "src/smart/editor/rule.js",
