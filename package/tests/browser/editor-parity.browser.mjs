@@ -319,7 +319,8 @@ try {
     });
     check('4: the header: the block\'s icon in a 32 square, its name and section', panel.icon === 'crop_landscape' && panel.iconBox === 32 && panel.title === 'Секция' && /Макет/u.test(panel.sub ?? ''), panel);
     check('4: tabs Параметры, JSON, HTML', ['Параметры', 'JSON', 'HTML'].every((word) => panel.tabs.includes(word)), panel.tabs);
-    check('4: field groups under Содержимое / Расположение / Дополнительно', panel.groups.includes('Расположение') && panel.groups.includes('Дополнительно') && panel.groups.every((word) => ['Содержимое', 'Расположение', 'Дополнительно'].includes(word)), panel.groups);
+    // A type with variants opens with its variant (S3: chosen after the insert), then the field groups.
+    check('4: field groups under Содержимое / Расположение / Дополнительно', panel.groups.includes('Расположение') && panel.groups.includes('Дополнительно') && panel.groups.every((word, index) => ['Содержимое', 'Расположение', 'Дополнительно'].includes(word) || (word === 'Вариант' && index === 0)), panel.groups);
     check('4: every field has its origin dot', panel.fields.length > 3 && panel.fields.every((field) => field.dot), panel.fields);
     check('4: a utility field names its SIMAI Framework binding in monospace', panel.fields.some((field) => /^SIMAI Framework: /u.test(field.binding) && /mono/iu.test(field.bindingFont)), panel.fields.map((field) => [field.key, field.binding, field.bindingFont]));
     check('4: the type\'s effective value: width normal and padding 8 from parameter_defaults, origin type', String(panel.width) === 'normal' && String(panel.padding) === '8' && panel.fields.find((field) => field.key === 'width')?.origin === 'type', {width: panel.width, padding: panel.padding, origin: panel.fields.find((field) => field.key === 'width')});
