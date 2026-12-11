@@ -833,9 +833,14 @@
   }
 
   /* An empty section or column: the start line, quiet, no box (S3). */
+  /* Its words stand where the typed paragraph's will (owner 2026-12-11,
+     1.11.0 round 3): no inset, so nothing moves when the line becomes one;
+     the line keeps its height to be pressed. */
   .sf-editor-empty[data-sf-editor-start] {
+    align-items: flex-start;
     justify-content: flex-start;
-    border-color: transparent;
+    padding: 0;
+    border-width: 0;
     cursor: text;
   }
 

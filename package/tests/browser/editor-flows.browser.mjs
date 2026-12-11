@@ -483,8 +483,8 @@ try {
   // 1.11.0 round 3 (owner review 2026-12-11), by real presses.
   // R3-1: the empty page's start line becomes just a paragraph where it stands.
   page = await open({source: {...DOCUMENT, root: {id: 'root', type: 'layout.page', slots: {default: []}}}});
-  const line = page.locator('#editor .sf-editor-empty[data-sf-editor-start="page"]').first();
-  const lineBox = await line.boundingBox();
+  const startLine = page.locator('#editor .sf-editor-empty[data-sf-editor-start="page"]').first();
+  const lineBox = await startLine.boundingBox();
   await page.mouse.click(lineBox.x + 20, lineBox.y + lineBox.height / 2);
   await page.waitForTimeout(250);
   await page.keyboard.type('Hi');

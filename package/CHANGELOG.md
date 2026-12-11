@@ -21,6 +21,23 @@ core.runtime 1.84.0); released after the Framework releases it (GB31).
   five; a site block's first five exposed parameters; none, and the gear
   opens the panel. The editor's own pick of fields is gone.
 - S4: the block frame, Figma-like choice by depth, the status line chain.
+- Enter in the middle of a line drops the collapsible white space at the cut
+  (the browser draws neither block's edge space); the loss question reads
+  in words ("Будет потеряно: …", desk R1).
+- Round 3 (owner review 2026-12-11):
+  - the empty page's start line becomes just a paragraph where it stands:
+    no section the author did not add, no inset, nothing moves;
+  - the gear's sheet is opaque (the popup surface), so the chosen block's
+    frame never shows through it;
+  - «All settings» opens the docked right panel on Parameters, opened if it
+    was closed (a drawer on a narrower screen);
+  - +, the grip and the gear stand at the top of the frame, one level, with
+    no plate on hover or press (the ink changes, the focus ring stays);
+  - the tablet and phone previews stand on the same white sheet as the
+    desktop, the device's width a thin line, its content off the edge;
+  - developer mode (`developer` attribute or property, off by default): a
+    field's Framework classes, the parameter sets card, the classes field and
+    the JSON and HTML tabs show only there; an author sees none of them.
 
 ## Unreleased — 1.10.0
 

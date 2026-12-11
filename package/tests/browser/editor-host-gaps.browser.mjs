@@ -144,6 +144,8 @@ async function open({doc = HOME, lang = 'en', viewport = {width: 1400, height: 9
     const editor = document.createElement('sf-editor');
     editor.id = 'editor';
     editor.addEventListener('change', (event) => window.changes.push({reason: event.detail.reason, scope: event.detail.scope, document: event.detail.document}));
+    // The classes field this probe checks (G-29) shows in developer mode only (owner, 1.11.0 round 3).
+    editor.developer = true;
     if (host) {
       editor.types = host.types;
       editor.words = host.words;

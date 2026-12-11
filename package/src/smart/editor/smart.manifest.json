@@ -642,7 +642,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "02d43109b764f09b35dddf87e14bc6dce8e91938708cbac04f9e02e191b39937"
+        "sha256": "18beb20f4b7fe2dcc77d6a7d47a952e594734c594ece2bfe4914b5dbb8b2f9c8"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -650,7 +650,7 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "64a79caa475b210ee1faa7ea73483021a0fea9e846bca83fc6aef3dc28e5e14e"
+        "sha256": "dd0223d9e25ef7b28d5df78b331dd273d9d1deb2f0817a02d623634e2eb88db2"
       },
       {
         "path": "src/smart/editor/component.json",
