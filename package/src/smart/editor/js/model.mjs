@@ -1947,6 +1947,7 @@ export class EditorModel {
         const screens = responsive && isBreakpointValue(own) ? Object.keys(own).filter((key) => key !== "xs") : [];
         return {
             key: field.key,
+            quick: field.quick === true,
             target: field.target,
             plane: field.plane,
             kind,

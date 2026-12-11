@@ -1213,6 +1213,9 @@ test("S3: a block's variant is chosen after the insert while it is untouched; a 
     assert.equal(model.convert(at.id, "content.paragraph").ok, false, "a block does not become its own type");
     model.undo();
     assert.equal(model.node(at.id).type, "content.code", "one undo returns the block before the conversion");
+    // The gear's fields are the ones the editor manifest marks quick (F5).
+    assert.equal(model.node("s1").type, "layout.section");
+    assert.deepEqual(model.fields("s1").filter((field) => field.quick).map((field) => field.key).sort(), ["background", "padding_y", "width"]);
     const bare = editor({document: {...emptyDocument("bare"), root: {id: "root", type: "layout.page", slots: {default: []}}}});
     const started = bare.startPage();
     assert.equal(started.ok, true);
