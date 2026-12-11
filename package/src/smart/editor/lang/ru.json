@@ -184,13 +184,6 @@
     "menu-convert": "Преобразовать в…",
     "converted-text": "Блок преобразован.",
     "refused-convert": "Этот блок так не преобразовать.",
-    "convert-paragraph": "Абзац",
-    "convert-heading-2": "Заголовок 2",
-    "convert-heading-3": "Заголовок 3",
-    "convert-heading-4": "Заголовок 4",
-    "convert-list": "Маркированный список",
-    "convert-list-ordered": "Нумерованный список",
-    "convert-quote": "Цитата",
     "quick-label": "Главные настройки блока",
     "quick-all": "Все настройки",
     "refused-unknown": "Такого блока на странице нет.",
@@ -386,6 +379,10 @@
     "refused-table-min_columns": "В таблице должен остаться хотя бы один столбец.",
     "refused-table-max_columns": "Больше столбцов в этой таблице быть не может.",
     "refused-list-min": "Меньше пунктов здесь быть не может.",
-    "refused-list-max": "Больше пунктов здесь быть не может."
+    "refused-list-max": "Больше пунктов здесь быть не может.",
+    "convert-lossy": "часть пропадёт",
+    "convert-confirm": "Преобразовать в «{type}»: пропадёт {losses}",
+    "convert-loss-formatting": "оформление текста",
+    "convert-loss-children": "блоки после первого"
   }
 }

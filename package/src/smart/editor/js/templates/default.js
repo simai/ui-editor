@@ -538,10 +538,9 @@ function toolbar(component, view, w) {
 }
 
 /**
- * The gear's quick fields (S3, owner 2026-12-11): the block's 3-5 main
- * fields beside it, the rest in the panel. The fields the type marks
- * quick: true; until a type marks any, its first fields of content, then
- * layout (component.quickFields).
+ * The gear's quick fields (S3, owner 2026-12-11; block standard F5): the
+ * block's 3-5 main fields beside it, the rest in the panel; the fields the
+ * editor manifest marks quick: true (component.quickFields).
  */
 function quickFields(component, view, w) {
     const fields = component.quickFields(view);

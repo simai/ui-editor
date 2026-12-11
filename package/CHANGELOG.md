@@ -3,6 +3,25 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.11.0
+
+The study S3 and S4 decisions (owner 2026-12-11), built against the SIMAI
+Framework block standard candidate F1-F5 (ui-source b5d72f235,
+core.runtime 1.84.0); released after the Framework releases it (GB31).
+
+- Start line: an empty page and an empty place offer a line to type in.
+- Catalogue: one row per type; the variant is chosen in the panel while the
+  block is untouched.
+- Conversion (F5 `converts_to`): the grip's menu and the block's name in the
+  panel offer the targets the block declares; one whose `content_lost` is
+  true says what goes and asks first. The same id in the same place, one
+  undo step, unmapped target fields start by kind. The editor's own list of
+  text kinds is gone.
+- The gear (F5 `quick`): the fields the editor manifest marks quick, at most
+  five; a site block's first five exposed parameters; none, and the gear
+  opens the panel. The editor's own pick of fields is gone.
+- S4: the block frame, Figma-like choice by depth, the status line chain.
+
 ## Unreleased — 1.10.0
 
 The block standard on the canvas (E1-E6, E8 of the block standard plan),

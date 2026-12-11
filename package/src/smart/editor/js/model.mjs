@@ -150,6 +150,18 @@ const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnosti
 
 const text = (value) => (value ? [{type: "text", value}] : []);
 const refused = (reason) => ({ok: false, reason});
+/** Inline content as plain text (F5: rich to plain keeps the words, a line break becomes sep). */
+function inlinePlain(content, sep = " ") {
+    const walk = (list) => (Array.isArray(list) ? list : []).map((entry) => (entry?.type === "text" ? String(entry.value ?? "")
+        : entry?.type === "break" ? sep : Array.isArray(entry?.children) ? walk(entry.children) : "")).join("");
+    return walk(content);
+}
+
+/** Plain text as inline content: one run, a new line a line break. */
+function plainInline(value) {
+    return normalizeInline(String(value ?? "").split("\n").flatMap((line, index) => [...(index ? [{type: "break"}] : []), ...(line ? [{type: "text", value: line}] : [])]));
+}
+
 const done = (extra = {}) => ({ok: true, ...extra});
 
 /** An empty page: one section with one text area and one line to type in. */
@@ -1173,89 +1185,98 @@ export class EditorModel {
     }
 
     /**
-     * The text family's lines (S3 conversion, both ways): a paragraph's or
-     * a heading's one line, a list's items, a quote's paragraphs; null when
-     * the block holds anything a line cannot carry (a nested block, a
-     * quote's source), so a conversion never throws away what was written.
+     * What a block may become (block standard F5): the converts_to entries of
+     * its editor manifest whose target is registered, printed and taken where
+     * the block stands: [{type, entry, lost}], lost when content may go.
      */
-    textLines(node) {
-        const bare = (entry, keys) => Object.keys(entry).every((key) => keys.includes(key));
-        const empty = (value) => !value || !Object.keys(value).length;
-        const lineOf = (entry) => normalizeInline(entry.data?.content ?? []);
-        switch (node?.type) {
-        case "content.paragraph": return [lineOf(node)];
-        case "content.heading": return [lineOf(node)];
-        case "content.list": {
-            const items = node.slots?.items ?? [];
-            if (!items.every((item) => item.type === "content.list-item" && !Object.values(item.slots ?? {}).some((list) => list?.length))) return null;
-            return items.map(lineOf);
-        }
-        case "content.quote": {
-            const lines = node.slots?.default ?? [];
-            if (!empty(node.data) || !empty(node.props) || !lines.every((line) => line.type === "content.paragraph" && bare(line, ["id", "type", "data"]))) return null;
-            return lines.map(lineOf);
-        }
-        default: return null;
-        }
-    }
-
-    /** What a text block may become: [{key, type, level?, ordered?}], its own kind left out. */
     conversions(id) {
         const node = this.node(id);
-        const lines = this.textLines(node);
-        if (!lines) return [];
+        const entries = node ? this.editorManifest(node.type)?.converts_to : null;
+        if (!Array.isArray(entries) || !entries.length || this.isForeign(id)) return [];
         const at = locate(this.doc.root, id);
         if (!at?.parent || this.placeLock(at.parent.id) || this.lockOf(id)) return [];
-        const kinds = [
-            {key: "paragraph", type: "content.paragraph"},
-            {key: "heading-2", type: "content.heading", level: 2},
-            {key: "heading-3", type: "content.heading", level: 3},
-            {key: "heading-4", type: "content.heading", level: 4},
-            {key: "list", type: "content.list", ordered: false},
-            {key: "list-ordered", type: "content.list", ordered: true},
-            {key: "quote", type: "content.quote"},
-        ];
-        const own = node.type === "content.heading" ? `heading-${node.data?.level ?? 2}`
-            : node.type === "content.list" ? (node.props?.ordered ? "list-ordered" : "list")
-            : node.type === "content.paragraph" ? "paragraph" : node.type === "content.quote" ? "quote" : "";
-        return kinds.filter((kind) => kind.key !== own && this.prints(kind.type) && this.accepts(at.parent.id, at.slot, kind.type)
-            && (kind.type !== "content.paragraph" || lines.length <= 1 || this.accepts(at.parent.id, at.slot, "content.paragraph")));
+        const seen = new Set();
+        return entries.filter((entry) => isPlainObject(entry) && typeof entry.type === "string" && entry.type !== node.type && !seen.has(entry.type)
+            && seen.add(entry.type) && this.manifestOf(entry.type) && this.prints(entry.type) && this.accepts(at.parent.id, at.slot, entry.type))
+            .map((entry) => ({type: entry.type, entry, lost: entry.content_lost === true}));
     }
 
     /**
-     * A text block becomes another of its family (S3): the words stay, line
-     * by line; several lines to a paragraph make one paragraph each, to a
-     * heading one heading. One undo returns it.
+     * A block becomes another by its converts_to entry (F5 rules): the same
+     * id in the same place, mapped values copied (text onto text, text into
+     * a place's first block, a place's first block's text into text, a
+     * place's blocks into a place), every other target field as a new block
+     * starts. One undo returns it. The editor asks first when content_lost.
      */
-    convert(id, key) {
-        const kind = this.conversions(id).find((entry) => entry.key === key);
+    convert(id, type) {
+        const kind = this.conversions(id).find((entry) => entry.type === type);
         if (!kind) return refused("convert");
         const at = locate(this.doc.root, id);
-        const lines = this.textLines(at.node);
-        const joined = () => normalizeInline(lines.flatMap((line, index) => (index ? [{type: "text", value: " "}, ...line] : line)));
-        this.remember();
-        let made;
-        let caret;
-        if (kind.type === "content.paragraph") {
-            made = (lines.length ? lines : [[]]).map((line, index) => ({id: index ? this.next() : id, type: "content.paragraph", data: {content: line}}));
-            caret = id;
-        } else if (kind.type === "content.heading") {
-            made = [{id, type: "content.heading", data: {level: kind.level, content: joined()}}];
-            caret = id;
-        } else if (kind.type === "content.list") {
-            const items = (lines.length ? lines : [[]]).map((line) => ({id: this.next(), type: "content.list-item", data: {content: line}}));
-            made = [{id, type: "content.list", ...(kind.ordered ? {props: {ordered: true}} : {}), slots: {items}}];
-            caret = items[0].id;
-        } else {
-            const paragraphs = (lines.length ? lines : [[]]).map((line) => ({id: this.next(), type: "content.paragraph", data: {content: line}}));
-            made = [{id, type: "content.quote", slots: {default: paragraphs}}];
-            caret = paragraphs[0].id;
+        const source = at.node;
+        const from = this.manifestOf(source.type);
+        const to = this.manifestOf(type);
+        const toFields = inPlaceFields(this.editorManifest(type));
+        const made = this.blank(type);
+        made.id = id;
+        let caret = id;
+        const planeOf = (manifest, key) => (manifest?.data_schema?.properties?.[key] ? "data" : manifest?.props_schema?.properties?.[key] ? "props" : null);
+        const slotOf = (address) => (/^slot:/u.test(address) ? address.slice(5) : null);
+        const read = (address) => {
+            const slot = slotOf(address);
+            if (slot) return {blocks: clone(source.slots?.[slot] ?? [])};
+            const plane = planeOf(from, address);
+            return plane ? {value: clone(source[plane]?.[address])} : null;
+        };
+        const firstText = (block) => {
+            const key = block ? textFields(this.manifestOf(block.type))[0] : null;
+            return key ? block.data?.[key] : undefined;
+        };
+        const asText = (value, plain, newline) => {
+            if (plain) return typeof value === "string" ? value : inlinePlain(value, newline ? "\n" : " ");
+            return typeof value === "string" ? plainInline(value) : normalizeInline(Array.isArray(value) ? value : []);
+        };
+        for (const [sourceAddress, targetAddress] of Object.entries(kind.entry.map ?? {})) {
+            const got = read(sourceAddress);
+            if (!got) continue;
+            const slot = slotOf(targetAddress);
+            if (slot) {
+                const place = to?.slots?.[slot] ?? {};
+                if (got.blocks) {
+                    const types = Array.isArray(place.types) && place.types.length ? place.types : null;
+                    const blocks = got.blocks.filter((block) => !types || types.includes(block.type));
+                    made.slots = {...(made.slots ?? {}), [slot]: Number.isInteger(place.max) ? blocks.slice(0, place.max) : blocks};
+                } else {
+                    const blockType = Array.isArray(place.types) && place.types.length === 1 ? place.types[0] : "content.paragraph";
+                    const block = this.blank(blockType);
+                    const key = textFields(this.manifestOf(blockType))[0];
+                    if (key) {
+                        const field = inPlaceFields(this.editorManifest(blockType)).get(key);
+                        const plain = field ? field.constraints?.inline === "plain" : typeof block.data?.[key] === "string";
+                        block.data = {...(block.data ?? {}), [key]: asText(got.value, plain, field?.constraints?.enter === "newline")};
+                    }
+                    made.slots = {...(made.slots ?? {}), [slot]: [block]};
+                }
+                caret = made.slots[slot][0]?.id ?? id;
+                continue;
+            }
+            const plane = planeOf(to, targetAddress);
+            if (!plane) continue;
+            const field = toFields.get(targetAddress);
+            const isText = got.blocks || Array.isArray(got.value) || (typeof got.value === "string" && field);
+            let value = got.blocks ? firstText(got.blocks[0]) ?? [] : got.value;
+            if (value === undefined) continue;
+            if (isText) value = asText(value, field ? field.constraints?.inline === "plain" : typeof made[plane]?.[targetAddress] === "string", field?.constraints?.enter === "newline");
+            made[plane] = {...(made[plane] ?? {}), [targetAddress]: value};
         }
-        at.parent.slots[at.slot].splice(at.index, 1, ...made);
+        const extensions = {...(source.extensions ?? {})};
+        delete extensions[VARIANT_EXTENSION];
+        if (Object.keys(extensions).length) made.extensions = extensions;
+        this.remember();
+        at.parent.slots[at.slot][at.index] = made;
         this.selected = id;
         this.typing = null;
         this.changed("convert", {id});
-        return done({id, caret});
+        return done({id, caret, lost: kind.lost});
     }
 
     // ------------------------------------------------------------ places and insert

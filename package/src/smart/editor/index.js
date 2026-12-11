@@ -54,11 +54,9 @@ function boxOf(element) {
 }
 const INLINE_EVENTS = ["sf-editor-inline-input", "sf-editor-inline-change", "sf-editor-inline-cancel", "sf-inline-editor-input", "sf-inline-editor-change", "sf-inline-editor-cancel", "sf-inline-edit-input", "sf-inline-edit-commit", "sf-inline-edit-cancel"];
 const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list-item"]);
-/** The gear's quick fields (S3): at most five marked, four when the editor picks them. */
+/** The gear's quick fields (block standard F5): at most five. */
 const QUICK_MAX = 5;
-const QUICK_FALLBACK = 4;
 /** The icons of «Convert to…» (S3). */
-const CONVERT_ICONS = {"paragraph": "notes", "heading-2": "title", "heading-3": "title", "heading-4": "title", "list": "format_list_bulleted", "list-ordered": "format_list_numbered", "quote": "format_quote"};
 // The part of a block's width a drop near its side counts as a side drop.
 const SIDE_ZONE = 0.18;
 const DRAG_THRESHOLD = 4;
@@ -2506,7 +2504,7 @@ class SfEditor extends EditorElement {
     /** The gear (S3): its quick fields beside the block; with none, the panel. */
     onGear(id) {
         if (this.quickFor === id) return this.closeQuick(true);
-        const fields = this.quickFields({form: this.model.isForeign(id) ? [] : this.formOf(id)});
+        const fields = this.quickFields({selected: this.model.node(id), form: this.model.isForeign(id) ? [] : this.formOf(id)});
         if (!fields.length) return this.openPanel("right");
         this.quickFor = id;
         this.refresh();
@@ -2520,13 +2518,15 @@ class SfEditor extends EditorElement {
         if (focusGear) this.afterDraw(() => this.querySelector(".sf-editor-gear button")?.focus({preventScroll: true}));
     }
 
-    /** The 3-5 main fields: those the type marks quick, else its first of content, then layout. */
+    /**
+     * The gear's fields (block standard F5): those the editor manifest marks
+     * quick, at most five; a site block's first five exposed parameters.
+     * Hidden fields are skipped; none, and the gear opens the panel.
+     */
     quickFields(view) {
-        const form = view.form ?? [];
-        const marked = form.filter((field) => field.quick === true);
-        if (marked.length) return marked.slice(0, QUICK_MAX);
-        const ordered = [...form.filter((field) => field.section === "content"), ...form.filter((field) => field.section === "layout")];
-        return ordered.slice(0, QUICK_FALLBACK);
+        const form = (view.form ?? []).filter((field) => field.visibility !== "hidden");
+        const site = isComposed(this.model.manifestOf(view.selected?.type));
+        return (site ? form : form.filter((field) => field.quick === true)).slice(0, QUICK_MAX);
     }
 
     /** The catalogue's second step: the chosen block becomes another variant of its type (S3). */
@@ -3034,23 +3034,56 @@ class SfEditor extends EditorElement {
     }
 
     /**
-     * «Convert to…» (S3, both ways): the grip's menu and the block's name in
-     * the panel open the same list of what the text block may become.
+     * «Convert to…» (block standard F5): the grip's menu and the block's name
+     * in the panel open the targets the block's converts_to declares; one
+     * that may lose content says so and asks first.
      */
     openConvertMenu(id, anchor) {
         const menu = this.querySelector(".sf-editor-menu");
         const kinds = this.model.conversions(id);
         if (!menu || !kinds.length) return;
-        menu.entries = kinds.map((kind) => ({id: `convert:${kind.key}`, text: this.sfWord(`convert-${kind.key}`), icon: CONVERT_ICONS[kind.key] ?? "text_fields"}));
+        menu.entries = kinds.map((kind) => {
+            const manifest = this.model.manifestOf(kind.type);
+            return {id: `convert:${kind.type}`, text: this.typeLabel(kind.type) + (kind.lost ? ` · ${this.sfWord("convert-lossy")}` : ""),
+                icon: (manifest ? catalogueEntry(manifest)?.icon : null) ?? "text_fields"};
+        });
+        this.openMenuAt(menu, id, anchor);
+    }
+
+    /** The second step of a conversion that may lose content: say what goes and ask. */
+    askConvert(id, type, anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        const kind = this.model.conversions(id).find((entry) => entry.type === type);
+        if (!menu || !kind) return;
+        const fields = this.model.editorManifest(this.model.node(id)?.type)?.fields ?? [];
+        const losses = (kind.entry.losses ?? []).map((loss) => {
+            if (loss === "formatting" || loss === "children") return this.sfWord(`convert-loss-${loss}`);
+            const field = fields.find((entry) => entry?.key === loss || entry?.target === loss);
+            return field?.label_key ? this.word(field.label_key) : loss;
+        });
+        menu.entries = [
+            {id: `convert-yes:${type}`, text: this.sfWord("convert-confirm", {vars: {type: this.typeLabel(type), losses: losses.join(", ")}}), icon: "warning"},
+            {id: "convert-no", text: this.sfWord("cancel"), icon: "close"},
+        ];
+        this.openMenuAt(menu, id, anchor);
+    }
+
+    openMenuAt(menu, id, anchor) {
         menu.dataset.for = id;
         this.convertAnchor = anchor;
         const button = anchor?.closest?.("sf-button-icon, sf-button")?.querySelector(":scope > button, button") ?? anchor;
         menu.openFor?.(button, {side: "block-end", align: "start"});
     }
 
-    convert(id, key) {
+    convert(id, type, confirmed = false) {
+        const kind = this.model.conversions(id).find((entry) => entry.type === type);
+        if (kind?.lost && !confirmed) {
+            const anchor = this.convertAnchor?.isConnected ? this.convertAnchor : this.querySelector(".sf-editor-grip");
+            queueMicrotask(() => this.askConvert(id, type, anchor));
+            return {ok: false, reason: "ask"};
+        }
         this.finishSession(false);
-        const result = this.run(this.model.convert(id, key), "converted-text");
+        const result = this.run(this.model.convert(id, type), "converted-text");
         if (result.ok) this.afterDraw(() => this.choose(id));
         return result;
     }
@@ -3121,11 +3154,16 @@ class SfEditor extends EditorElement {
             });
             return;
         }
-        if (typeof action === "string" && action.startsWith("convert:")) {
+        if (typeof action === "string" && (action.startsWith("convert:") || action.startsWith("convert-yes:"))) {
+            const confirmed = action.startsWith("convert-yes:");
             queueMicrotask(() => {
-                this.canvasElement?.focus({preventScroll: true});
-                this.convert(id, action.slice(8));
+                if (confirmed) this.canvasElement?.focus({preventScroll: true});
+                this.convert(id, action.slice(action.indexOf(":") + 1), confirmed);
             });
+            return;
+        }
+        if (action === "convert-no") {
+            queueMicrotask(() => this.canvasElement?.focus({preventScroll: true}));
             return;
         }
         if (action === "convert-to") {
