@@ -617,6 +617,48 @@ try {
   const pictureDrawn = await page.evaluate((id) => document.querySelector(`#editor [data-sf-composition-id="${id}"] img`)?.getAttribute('src') ?? '', pictureId);
   check('the chosen file fills the picture: its reference in the Document, drawn on the canvas', filled === 'media:probe-1' && /^blob:/u.test(pictureDrawn), {filled, pictureDrawn});
   await page.close();
+
+  // 1.12.0 usability pass: a block that draws nothing says so, a file link
+  // hides its media reference, a form is never taken for empty; the keys
+  // stay on the canvas after a catalogue insert and undo works after the gear.
+  page = await open();
+  const blanks = await page.evaluate(async () => {
+    const editor = document.getElementById('editor');
+    const made = {};
+    for (const type of ['content.html', 'content.file', 'form.form']) made[type] = editor.model.insert({type}, editor.model.placeAfter('p2')).id;
+    editor.redraw();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const at = (id) => document.querySelector(`#editor [data-sf-composition-id="${id}"]`);
+    return {html: at(made['content.html'])?.dataset.sfEditorBlank ?? null, htmlHeight: at(made['content.html'])?.offsetHeight ?? 0,
+      file: at(made['content.file'])?.querySelector('.sf-editor-media-empty')?.textContent.trim() ?? null, fileText: at(made['content.file'])?.innerText ?? '',
+      form: at(made['form.form'])?.dataset.sfEditorBlank ?? null, formHeight: at(made['form.form'])?.offsetHeight ?? 0};
+  });
+  check('an empty HTML block says its name and how to fill it, and is seen', /HTML/u.test(blanks.html ?? '') && blanks.htmlHeight >= 16, blanks);
+  check('an empty file link says to give the file, not its media reference', Boolean(blanks.file) && !/media:/u.test(blanks.fileText), blanks);
+  check('a form is never marked blank', blanks.form === null && blanks.formHeight > 40, blanks);
+  await page.close();
+
+  page = await open();
+  await page.locator('#editor [data-sf-composition-id="p2"]').click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.locator('#editor .sf-editor-gutter .sf-editor-plus button').click();
+  await page.waitForTimeout(300);
+  await page.locator('#editor .sf-editor-pop input').first().fill('Divider');
+  await page.waitForTimeout(300);
+  await page.locator('#editor .sf-editor-pop .sf-editor-pop-list > li').first().click();
+  await page.waitForTimeout(400);
+  const afterInsert = await page.evaluate(() => ({focus: document.activeElement?.className?.toString() ?? '', count: document.getElementById('editor').model.doc.root.slots.default.length}));
+  check('a block inserted from the catalogue keeps the keys on the canvas', /sf-editor-canvas/u.test(afterInsert.focus), afterInsert);
+  await page.locator('#editor .sf-editor-gear button').click();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  await page.keyboard.press(`${MOD}+z`);
+  await page.waitForTimeout(300);
+  const afterUndo = await page.evaluate(() => document.getElementById('editor').model.doc.root.slots.default.length);
+  check('undo works with the focus on the chosen block\'s gear', afterUndo === afterInsert.count - 1, {afterInsert, afterUndo});
+  await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));
   await browser.close();

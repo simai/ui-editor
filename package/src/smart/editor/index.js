@@ -1161,17 +1161,19 @@ class SfEditor extends EditorElement {
         const figure = [...element.querySelectorAll('[data-sf-media-unresolved="media:unfilled"]'), ...(element.matches('[data-sf-media-unresolved="media:unfilled"]') ? [element] : [])]
             .find((candidate) => candidate.closest(`[${ID}]`) === element);
         if (!figure || figure.querySelector(":scope > .sf-editor-media-empty")) return;
-        const field = this.formOf(id).find((entry) => entry.media);
-        if (!field) return;
-        const upload = Boolean(this.mediaHost) && !this.isReadOnly;
+        // No field declared to take media (a file link's address is a plain
+        // link in its manifest): the plate still hides the renderer's
+        // reference and a press opens the settings.
+        const field = this.formOf(id).find((entry) => entry.media) ?? null;
+        const upload = Boolean(field && this.mediaHost) && !this.isReadOnly;
         // A picture takes an image; a file link takes any file and is a line,
         // so its plate stands in its words instead of over a frame.
-        const image = field.key === "src";
+        const image = field?.key === "src";
         if (!image) figure.dataset.sfEditorMediaLine = "";
         const plate = this.ownerDocument.createElement(image ? "div" : "span");
         plate.className = "sf-editor-media-empty";
         plate.dataset.sfEditorMedia = id;
-        plate.dataset.sfEditorMediaField = field.key;
+        plate.dataset.sfEditorMediaField = field?.key ?? "";
         const icon = this.ownerDocument.createElement("sf-icon");
         icon.setAttribute("icon", image ? "add_photo_alternate" : "upload_file");
         icon.setAttribute("size", image ? "1" : "1/2");
