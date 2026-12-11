@@ -614,7 +614,7 @@
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "3358d717df275fd48e7248d436370fc825a1acb584ed820316db922a0b3f31c0"
+        "sha256": "1cd25573c1f3a6b61f000156c91344f24716a858bd07038feda9dcbe049258a7"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",

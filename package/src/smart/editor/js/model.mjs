@@ -162,6 +162,34 @@ function plainInline(value) {
     return normalizeInline(String(value ?? "").split("\n").flatMap((line, index) => [...(index ? [{type: "break"}] : []), ...(line ? [{type: "text", value: line}] : [])]));
 }
 
+/**
+ * How many collapsible white-space characters (space, tab, line feed; not a
+ * no-break space) the content starts with (fromEnd: ends with). The browser
+ * draws none of them at a block's edge, so a split drops them: the next
+ * letter typed is never glued to a word the author sees apart.
+ */
+function edgeSpace(content, fromEnd = false) {
+    let count = 0;
+    const walk = (list) => {
+        const entries = Array.isArray(list) ? [...list] : [];
+        if (fromEnd) entries.reverse();
+        for (const entry of entries) {
+            if (entry?.type === "link" && Array.isArray(entry.children)) {
+                if (!walk(entry.children)) return false;
+                continue;
+            }
+            if (entry?.type !== "text") return false;
+            const value = String(entry.value ?? "");
+            const match = (fromEnd ? /[ \t\n\r\f]*$/u : /^[ \t\n\r\f]*/u).exec(value)[0].length;
+            count += match;
+            if (match < value.length) return false;
+        }
+        return true;
+    };
+    walk(content);
+    return count;
+}
+
 const done = (extra = {}) => ({ok: true, ...extra});
 
 /** An empty page: one section with one text area and one line to type in. */
@@ -1087,8 +1115,12 @@ export class EditorModel {
         }
         if (!["content.paragraph", "content.heading", "content.list-item"].includes(node.type)) return refused("not-text");
         this.remember();
-        const before = sliceInline(content, 0, offset);
-        const after = sliceInline(content, offset, inlineLength(content));
+        const cut = Math.min(offset, inlineLength(content));
+        let before = sliceInline(content, 0, cut);
+        let after = sliceInline(content, cut, inlineLength(content));
+        // The white space at the cut is drawn by neither block: it goes.
+        before = sliceInline(before, 0, inlineLength(before) - edgeSpace(before, true));
+        after = sliceInline(after, edgeSpace(after), inlineLength(after));
         node.data = {...(node.data ?? {}), content: normalizeInline(before)};
         const type = node.type === "content.list-item" ? "content.list-item" : "content.paragraph";
         const fresh = {id: this.next(), type, data: {content: normalizeInline(after)}};

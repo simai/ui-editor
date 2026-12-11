@@ -100,14 +100,32 @@ test("Enter splits a paragraph at the caret, Backspace at its start joins it bac
     const split = model.splitText("p1", 5);
     assert.equal(split.ok, true);
     assert.equal(model.node("p1").data.content[0].value, "Hello");
-    assert.equal(model.node(split.id).data.content[0].value, " world");
+    // The space at the cut is drawn by neither block, so it is not kept: what the author sees.
+    assert.equal(model.node(split.id).data.content[0].value, "world");
     assert.deepEqual(model.typing, {id: split.id, key: "content"});
     const joined = model.joinBack(split.id);
     assert.deepEqual({id: joined.id, offset: joined.offset}, {id: "p1", offset: 5});
+    assert.equal(model.node("p1").data.content[0].value, "Helloworld");
+    model.undo();
+    assert.equal(model.node("p1").data.content[0].value, "Hello");
+    model.undo();
     assert.equal(model.node("p1").data.content[0].value, "Hello world");
-    model.undo();
-    model.undo();
     assert.equal(model.node("a1").slots.default.length, 3);
+    valid(model);
+});
+
+test("Enter drops the collapsible white space at the cut on both sides, never a no-break space or the marks", () => {
+    const model = editor();
+    model.setText("p1", "content", [{type: "text", value: "Hello  "}, {type: "text", value: " \tworld", marks: ["strong"]}]);
+    const split = model.splitText("p1", 6);
+    assert.deepEqual(model.node("p1").data.content, [{type: "text", value: "Hello"}]);
+    assert.deepEqual(model.node(split.id).data.content, [{type: "text", value: "world", marks: ["strong"]}]);
+    model.setText(split.id, "content", [{type: "text", value: "a\u00a0b"}]);
+    const kept = model.splitText(split.id, 1);
+    assert.equal(model.node(kept.id).data.content[0].value, "\u00a0b");
+    const spaces = model.splitText(kept.id, 0);
+    assert.equal(model.node(kept.id).data.content.length, 0);
+    assert.equal(model.node(spaces.id).data.content[0].value, "\u00a0b");
     valid(model);
 });
 

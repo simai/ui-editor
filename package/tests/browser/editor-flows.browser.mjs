@@ -200,6 +200,31 @@ try {
   now = await doc(page);
   check('undo goes back through typing and structure in one history', childIds(now, 'a1').length === 3 && textOf(find(now.root, 'p1')) === 'First paragraph of the page', {ids: childIds(now, 'a1'), text: textOf(find(now.root, 'p1'))});
 
+  // 3b. Enter in the middle of a line, before a space: the space at the cut
+  // is drawn by neither block, so it goes; the next letter starts the word.
+  at = await box(page, 'p2');
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(100);
+  await page.keyboard.press(END);
+  for (let step = 0; step < 'Second paragraph of the page'.length - 'Second'.length; step += 1) await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+  await page.keyboard.type('X');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  list = childIds(now, 'a1');
+  const seen = await page.evaluate((id) => document.querySelector(`#editor [data-sf-composition-id="${id}"]`)?.innerText ?? null, list[3]);
+  check('Enter before a space drops it: the typed letter starts the next word, in the Document and on the screen',
+    list.length === 4 && textOf(find(now.root, 'p2')) === 'Second' && textOf(find(now.root, list[3])) === 'Xparagraph of the page' && seen?.trim() === 'Xparagraph of the page',
+    {ids: list, left: textOf(find(now.root, 'p2')), right: textOf(find(now.root, list[3])), seen});
+  await page.keyboard.press(`${MOD}+z`);
+  await page.keyboard.press(`${MOD}+z`);
+  await page.waitForTimeout(250);
+  now = await doc(page);
+  check('two undos bring the line back whole', childIds(now, 'a1').length === 3 && textOf(find(now.root, 'p2')) === 'Second paragraph of the page', {ids: childIds(now, 'a1'), text: textOf(find(now.root, 'p2'))});
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
   // 4. Alt+arrows move a chosen block; Alt+Shift+arrows while typing.
   await page.evaluate(() => document.getElementById('editor').choose('p2'));
   await page.locator('#editor .sf-editor-canvas').focus();
