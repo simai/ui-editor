@@ -94,7 +94,7 @@ const chooseAt = async (page, x, y) => {
   await page.waitForTimeout(120);
 };
 try {
-  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT} = {}) => {
+  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT, ready = '#editor [data-sf-composition-id="p1"]'} = {}) => {
     const page = await browser.newPage({viewport: {width: 1400, height: 900}, reducedMotion});
     page.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) errors.push(error.message); });
     // A secure page: the renderers hash with crypto.subtle, which a blank page lacks.
@@ -120,7 +120,7 @@ try {
       editor.theme = {name: 'brand', label: 'Brand', defaults: {}};
       document.getElementById('box').append(editor);
     }, {doc: source, rights});
-    await page.waitForSelector('#editor [data-sf-composition-id="p1"]', {timeout: 10000});
+    await page.waitForSelector(ready, {timeout: 10000});
     await page.waitForTimeout(300);
     return page;
   };
@@ -350,7 +350,8 @@ try {
   await page.waitForTimeout(400);
   const phone = await page.evaluate(() => ({
     screen: document.getElementById('editor').screenName,
-    width: Math.round(document.querySelector('#editor .sf-editor-frame').getBoundingClientRect().width),
+    // The page inside the device's inner margin (round 3) is drawn at the phone's width.
+    width: Math.round(document.querySelector('#editor .sf-editor-frame > .sf-editor-page').getBoundingClientRect().width),
     origin: document.querySelector('#editor .sf-editor-field[data-key="padding_y"]')?.dataset.origin,
   }));
   check('the screen switch draws the phone width; a desktop value is not the phone\'s', phone.screen === 'phone' && phone.width <= 390 && phone.origin !== 'screen', phone);
@@ -482,7 +483,7 @@ try {
 
   // 1.11.0 round 3 (owner review 2026-12-11), by real presses.
   // R3-1: the empty page's start line becomes just a paragraph where it stands.
-  page = await open({source: {...DOCUMENT, root: {id: 'root', type: 'layout.page', slots: {default: []}}}});
+  page = await open({source: {...DOCUMENT, root: {id: 'root', type: 'layout.page', slots: {default: []}}}, ready: '#editor .sf-editor-empty[data-sf-editor-start="page"]'});
   const startLine = page.locator('#editor .sf-editor-empty[data-sf-editor-start="page"]').first();
   const lineBox = await startLine.boundingBox();
   await page.mouse.click(lineBox.x + 20, lineBox.y + lineBox.height / 2);
