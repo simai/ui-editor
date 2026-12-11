@@ -1840,7 +1840,17 @@ class SfEditor extends EditorElement {
         const View = this.ownerDocument.defaultView;
         this.fieldCaretWatch = new View.MutationObserver(() => {
             const typed = this.fieldTyped;
-            if (!typed?.element?.isConnected || performance.now() > typed.until || this.ownerDocument.activeElement?.closest?.("[data-sf-editor-field]") !== typed.element) return;
+            if (!typed?.element?.isConnected || performance.now() > typed.until) return;
+            const active = this.ownerDocument.activeElement;
+            // The highlighter's first pass over a code block that was empty
+            // moves its <pre> into its own frame, and the field loses the
+            // focus to the page (desk return R3): it gets it back, caret kept.
+            if (!active || active === this.ownerDocument.body) {
+                typed.element.focus({preventScroll: true});
+                setCaret(typed.element, typed.at);
+                return;
+            }
+            if (active.closest?.("[data-sf-editor-field]") !== typed.element) return;
             const now = this.fieldCaret()?.at;
             if (now !== typed.at) setCaret(typed.element, typed.at);
         });
@@ -2210,6 +2220,15 @@ class SfEditor extends EditorElement {
             }
             // Enter on a site block's instance goes into its first text (G-40).
             if (result.reason === "closed" && this.typeInInstance(id)) return;
+            // Enter on a block with nothing inside but a field typed in place
+            // (a code block) puts the caret in it (desk return R3).
+            const field = result.reason === "leaf" ? [...(this.blockElement(id)?.querySelectorAll("[data-sf-editor-field]") ?? [])]
+                .find((candidate) => candidate.dataset.sfEditorOwner === id) : null;
+            if (field) {
+                field.focus({preventScroll: true});
+                setCaret(field, "end");
+                return;
+            }
             this.choose(this.model.selected);
             return;
         }

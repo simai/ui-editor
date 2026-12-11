@@ -805,6 +805,14 @@
     cursor: text;
   }
 
+  /* A code field fills its block's line, so an empty one takes a press and
+     the caret (desk return R3, 1.10.0: a new code block's field was 0 wide). */
+  .sf-editor-page pre > code[data-sf-editor-field] {
+    display: block;
+    min-block-size: 1lh;
+    cursor: text;
+  }
+
   .sf-editor-page [data-placeholder]:empty::before {
     content: attr(data-placeholder);
     color: var(--sf-on-surface-variant);
