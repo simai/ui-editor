@@ -728,6 +728,7 @@ class SfEditor extends EditorElement {
                 element.append(mark);
             }
             if (this.offending?.includes(id)) element.classList.add("sf-editor-offending");
+            if (!lock && !this.model.isForeign(id)) this.markEmptyMedia(element, id);
             if (hidden.has(id)) {
                 element.classList.add("sf-editor-hidden-here");
                 element.dataset.sfEditorHidden = this.sfWord("hidden-here");
@@ -1145,10 +1146,69 @@ class SfEditor extends EditorElement {
         }
     }
 
+    /**
+     * An empty picture says what to do (owner 2026-12-11, 1.12.0 remark 5):
+     * drop a file on it or press to choose one, through the host's upload;
+     * with no upload, a press opens the block's settings for its address.
+     */
+    markEmptyMedia(element, id) {
+        const figure = [...element.querySelectorAll('[data-sf-media-unresolved="media:unfilled"]'), ...(element.matches('[data-sf-media-unresolved="media:unfilled"]') ? [element] : [])]
+            .find((candidate) => candidate.closest(`[${ID}]`) === element);
+        if (!figure || figure.querySelector(":scope > .sf-editor-media-empty")) return;
+        const field = this.formOf(id).find((entry) => entry.media);
+        if (!field) return;
+        const upload = Boolean(this.mediaHost) && !this.isReadOnly;
+        const plate = this.ownerDocument.createElement("div");
+        plate.className = "sf-editor-media-empty";
+        plate.dataset.sfEditorMedia = id;
+        plate.dataset.sfEditorMediaField = field.key;
+        const icon = this.ownerDocument.createElement("sf-icon");
+        icon.setAttribute("icon", "add_photo_alternate");
+        icon.setAttribute("size", "1");
+        icon.setAttribute("aria-hidden", "true");
+        const words = this.ownerDocument.createElement("span");
+        words.textContent = this.sfWord(upload ? "media-empty-drop" : "media-empty-address");
+        plate.append(icon, words);
+        if (upload) {
+            plate.addEventListener("dragover", (event) => {
+                if (![...(event.dataTransfer?.types ?? [])].includes("Files")) return;
+                event.preventDefault();
+                plate.dataset.over = "";
+            });
+            plate.addEventListener("dragleave", () => delete plate.dataset.over);
+            plate.addEventListener("drop", (event) => {
+                const file = [...(event.dataTransfer?.files ?? [])].find((entry) => /^image\//u.test(entry.type));
+                if (!file) return;
+                event.preventDefault();
+                delete plate.dataset.over;
+                this.choose(id);
+                this.uploadInto(field, file, id);
+            });
+        }
+        figure.append(plate);
+    }
+
+    /** A press on an empty picture: the file picker through the host's upload, else the block's settings. */
+    pickMedia(id, key) {
+        this.choose(id);
+        const field = this.formOf(id).find((entry) => entry.key === key);
+        if (!field || !this.mediaHost || this.isReadOnly) return this.showSettings();
+        const input = this.ownerDocument.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.hidden = true;
+        input.addEventListener("change", () => {
+            const file = input.files?.[0];
+            input.remove();
+            if (file) this.uploadInto(field, file, id);
+        });
+        this.append(input);
+        input.click();
+    }
+
     /** Uploads a chosen file through the host and puts its media reference into the field. */
-    async uploadInto(field, file) {
+    async uploadInto(field, file, id = this.model.selected) {
         const media = this.mediaHost;
-        const id = this.model.selected;
         if (!media || !file || !id || this.isReadOnly) return;
         this.uploading = field.key;
         this.say(this.sfWord("upload-busy"));
@@ -1539,6 +1599,12 @@ class SfEditor extends EditorElement {
 
     onPagePointerDown(event) {
         if (event.button !== 0 || !this.pageElement?.contains(event.target)) return;
+        const media = event.target.closest?.("[data-sf-editor-media]");
+        if (media) {
+            event.preventDefault();
+            this.pickMedia(media.dataset.sfEditorMedia, media.dataset.sfEditorMediaField);
+            return;
+        }
         const empty = event.target.closest?.("[data-sf-editor-empty]");
         if (empty) {
             event.preventDefault();

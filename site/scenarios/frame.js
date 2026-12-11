@@ -155,6 +155,19 @@ async function editorFor({heading, caption, document: page, setup}) {
   editor.addEventListener('sf-editor-page-action', (event) => say(`sf-editor-page-action · ${JSON.stringify(event.detail)}`));
   editor.addEventListener('sf-editor-page-change', (event) => say(`sf-editor-page-change · ${JSON.stringify(event.detail)}`));
   editor.rights = {layout: true, template: false, builder: false};
+  // The stand's picture upload: a chosen or dropped file stays in this
+  // browser tab (an object URL), never sent anywhere; the Document keeps its
+  // media:stand-N reference.
+  const pictures = new Map();
+  editor.media = {
+    async upload(file) {
+      const ref = `media:stand-${pictures.size + 1}`;
+      pictures.set(ref, URL.createObjectURL(file));
+      say(`media.upload · ${file.name} → ${ref}`);
+      return {answer: 'applied', data: {ref}};
+    },
+    url: (ref) => pictures.get(ref) ?? null,
+  };
   setup?.(editor);
   if (page) editor.document = page;
   window.editor = editor;

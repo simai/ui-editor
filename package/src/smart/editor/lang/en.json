@@ -380,6 +380,8 @@
     "refused-table-max_columns": "This table can have no more columns.",
     "refused-list-min": "There can be no fewer items here.",
     "refused-list-max": "There can be no more items here.",
+    "media-empty-drop": "Drop an image here or press to choose one",
+    "media-empty-address": "Press to give the image address",
     "convert-lossy": "some is lost",
     "convert-confirm": "Convert to “{type}”? This loses: {losses}",
     "convert-loss-formatting": "text formatting",

@@ -848,6 +848,38 @@
     cursor: text;
   }
 
+  /* An empty picture says what to do (1.12.0, owner remark 5): drop a file
+     or press to choose one; it fills the picture's frame. */
+  .sf-editor-page [data-sf-media-unresolved="media:unfilled"] {
+    position: relative;
+  }
+
+  .sf-editor-media-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/2);
+    border: var(--sf-border--width) dashed var(--sf-outline);
+    border-radius: inherit;
+    color: var(--sf-on-surface-variant);
+    font-family: var(--sf-text--family);
+    font-size: var(--sf-text--size-1\/2);
+    line-height: var(--sf-text--height-1\/2);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .sf-editor-media-empty:hover,
+  .sf-editor-media-empty[data-over] {
+    border-color: var(--sf-editor-accent);
+    color: var(--sf-on-surface);
+    background: var(--sf-primary-50--alfa-4);
+  }
+
   /* A part the author may not change: dimmed, with a lock chip in its
      corner; the reason is shown on a press. */
   .sf-editor-page .sf-editor-locked {
