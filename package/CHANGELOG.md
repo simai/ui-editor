@@ -3,11 +3,17 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.10.0
+## 1.10.0 — 2026-12-11
 
-The block standard on the canvas (E1-E6, E8 of the block standard plan),
-built against the SIMAI Framework candidate ui-source 0efe6945d
-(core.runtime 1.81.0); released after the Framework releases it.
+`sf-editor` 1.10.0 (head f287476: 985d217, accepted by the acceptance
+desk in round 3, and the catalogue-name fix bdbde73 accepted on GB31),
+released over the SIMAI Framework pair `ui-a5e1e66db743` (group
+build 31; ui-source `a56fc2a18`; npm `@simai-studio/ui@5.20261211.1513`;
+core.runtime 1.85.0), the first pair that carries the block standard it
+was built against (candidate ui-source 0efe6945d, core.runtime 1.81.0).
+Evidence: ui-control `control/evidence/2026-12-11-editor-1.10.0`.
+
+The block standard on the canvas (E1-E6, E8 of the block standard plan).
 
 - The set needs core.runtime 1.81.0 or newer (`set.json`, was 1.43.0): the
   canvas takes Composition and the block standard from the runtime.
@@ -51,6 +57,16 @@ built against the SIMAI Framework candidate ui-source 0efe6945d
   with `enter: split` yet.
 - The guide: «Стандарт блоков» (E8).
 - The scenario stand takes a built Framework candidate (`FW_DISTR`).
+
+Desk returns (rounds 1 and 2):
+
+- Code keeps its caret when the page's highlighter draws it again (R1).
+- A text block offers no optional empty place, so a list is not drawn
+  three times as tall (R2).
+- A new code block can be typed into (R3): its empty field fills its
+  line, so a press puts the caret there; Enter on a chosen code block
+  puts the caret in its field; the field takes the focus back when the
+  page's highlighter first frames the block.
 
 ## 1.9.0 — 2026-12-11
 

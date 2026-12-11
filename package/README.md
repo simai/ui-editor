@@ -30,7 +30,7 @@ Paid sets publish on the public npm registry (owner, 2026-11-05); nothing here
 is published by this repository's own hand. One line connects it:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261210.611/distr/core/js/core.min.js" data-sf-sets="editor@1.9.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261211.1513/distr/core/js/core.min.js" data-sf-sets="editor@1.10.0"></script>
 ```
 
 The page links the Core stylesheet itself, in its head; the Loader brings the
@@ -38,7 +38,7 @@ components' styles, but the theme variables and the system classes are in the
 Core file, and without it the editor works unstyled:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261210.611/distr/core/css/core.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261211.1513/distr/core/css/core.min.css">
 ```
 
 ## A Russian page needs the Russian language file
@@ -67,8 +67,9 @@ ui-source at the revision `framework.lock.json` pins (from git, never a
 working tree), with this folder's `src/` and `tests/` laid over it. A file
 here may not replace a ui-source file.
 
-The pin is `17d034ea843e`, the source of the released pair
-`ui-3d3993ba74b4` (group build 29: core.runtime 1.79.1); `ui-8c775096829b`
+The pin is `a56fc2a18791`, the source of the released pair
+`ui-a5e1e66db743` (group build 31: core.runtime 1.85.0, the block standard F1-F5); `ui-3d3993ba74b4`
+(group build 29, `17d034ea843e`: core.runtime 1.79.1) carried 1.8.0-1.9.0; `ui-8c775096829b`
 (group build 27, `ff9e7e1b5afc`: core.runtime 1.77.0) carried 1.7.1 and 1.7.2; `ui-1528362d8563`
 (group build 26, `b11f57eed8f5`: composition contract 1.1, core.runtime
 1.76.0) carried 1.7.0; `ui-4f5678e8c0ed` (group build 20, `1b1b9ea75610`) was the first whose Composition render takes
