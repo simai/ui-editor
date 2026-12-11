@@ -3,6 +3,29 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.12.0
+
+The owner's remarks 4 and 5 of 2026-12-11, on 1.11.0.
+
+- The arrows go across text blocks while typing: up on the first line and
+  down on the last to the text block before or after at the same horizontal
+  place; left at the start and right at the end to its end or start.
+- An empty picture says what to do: drop an image on it or press to choose
+  one through the host's upload (`media.upload`); with no upload a press
+  opens its settings for the address.
+- A usability pass over every catalogue block with real presses (insert,
+  fill, change, convert, delete, empty state; the owner's page in
+  `docs/studies/scenarios-1.12/README.ru.md`), and what it found:
+  - an empty file link hides the renderer's media reference behind a plate
+    that opens the settings;
+  - a block that draws nothing (an empty HTML block, an empty container)
+    says its name and how to fill it;
+  - a block inserted from the catalogue keeps the keys on the canvas;
+  - the gear focuses its first field at once (it was held for the next page
+    draw and jumped to the gear at a later delete); undo works on the chosen
+    block's bar;
+  - a file field's own change event never reaches the host as the editor's.
+
 ## Unreleased — 1.11.0
 
 The study S3 and S4 decisions (owner 2026-12-11), built against the SIMAI
