@@ -333,6 +333,8 @@ class SfEditor extends EditorElement {
         this.listening = null;
         this.toolbarObserver?.disconnect();
         this.toolbarObserver = null;
+        this.fieldCaretWatch?.disconnect();
+        this.fieldCaretWatch = null;
         this.pageObserver?.disconnect();
         this.pageObserver = null;
         cancelAnimationFrame(this.pageFrame);
@@ -746,6 +748,11 @@ class SfEditor extends EditorElement {
                 .find((candidate) => candidate.closest(`[${ID}]`) === element);
             // Nested places (E4): a place the renderer marks where it stands is offered there, empty_key or not.
             if (!container && !rule?.empty_key && !marked) continue;
+            // A text block's optional place (a list item's nested blocks) is
+            // not offered: what goes inside a text is added from the text, and
+            // a place under every item made a list three times as tall and
+            // took the press that chooses it (desk return R2, 1.10.0).
+            if (!container && !rule?.empty_key && !(Number(rule?.min) > 0) && this.model.typesOnCanvas(node.id)) continue;
             const holder = marked ?? element;
             const place = this.ownerDocument.createElement("div");
             place.className = "sf-editor-empty";
@@ -1819,6 +1826,25 @@ class SfEditor extends EditorElement {
         const own = field.label_key ? this.word(field.label_key) : "";
         const word = own && own !== field.label_key ? own : field.key;
         return type ? `${type}: ${word}` : word;
+    }
+
+    /**
+     * Keeps the caret of the field being typed in where the typing left it
+     * when a page script draws the field's text again after the change (the
+     * Framework's highlighter rewrites a code block on every change of its
+     * text). The watcher is made after the page's own, so it hears their
+     * rewrite in the same turn and puts the caret back before the next key.
+     */
+    watchFieldCaret() {
+        if (this.fieldCaretWatch || !this.pageElement) return;
+        const View = this.ownerDocument.defaultView;
+        this.fieldCaretWatch = new View.MutationObserver(() => {
+            const typed = this.fieldTyped;
+            if (!typed?.element?.isConnected || performance.now() > typed.until || this.ownerDocument.activeElement?.closest?.("[data-sf-editor-field]") !== typed.element) return;
+            const now = this.fieldCaret()?.at;
+            if (now !== typed.at) setCaret(typed.element, typed.at);
+        });
+        this.fieldCaretWatch.observe(this.pageElement, {childList: true, subtree: true, characterData: true});
     }
 
     /** The field the caret is in, and where: {id, path, at}, or null. */
@@ -3478,7 +3504,14 @@ class SfEditor extends EditorElement {
         // Fields typed in place (the block standard): what is typed goes into the Document by path.
         this.addEventListener("input", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
-            if (element && this.pageElement?.contains(element)) this.onFieldInput(element);
+            if (!element || !this.pageElement?.contains(element)) return;
+            // Where the caret is after the typing: a page script may draw the
+            // field's text again (the Framework's highlighter redraws a code
+            // block on every change of its text), and the caret comes back
+            // here (desk return R1, 1.10.0).
+            this.fieldTyped = {element, at: this.fieldCaret()?.at ?? "end", until: performance.now() + 400};
+            this.watchFieldCaret();
+            this.onFieldInput(element);
         }, {...signal, capture: true});
         this.addEventListener("focusin", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
