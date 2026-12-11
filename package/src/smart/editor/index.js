@@ -1261,6 +1261,14 @@ class SfEditor extends EditorElement {
         const ref = answer?.answer === "applied" ? answer.data?.ref : null;
         if (typeof ref === "string" && ref) {
             const result = this.model.setParam(id, field.key, ref, this.breakpoint);
+            // A picture the page brought without its other required fields
+            // (no alt) gets them as a new one starts, empty, so the chosen
+            // file is drawn at once; the person fills them after (1.12.0).
+            const node = this.model.node(id);
+            const start = node ? this.model.sample({type: node.type})?.data ?? {} : {};
+            for (const [key, value] of Object.entries(start)) {
+                if (key !== field.key && node.data?.[key] === undefined && typeof value === "string") this.model.setParam(id, key, value, this.breakpoint);
+            }
             this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "upload-done"));
         } else {
             const reason = answer?.reason ? this.sfWord(`reason-${answer.reason}`) : "";
