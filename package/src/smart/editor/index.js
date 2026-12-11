@@ -2202,7 +2202,9 @@ class SfEditor extends EditorElement {
             this.closeQuick(true);
             return;
         }
-        if (pressed(event, KEYMAP.undo) && !inPanel) {
+        // The chosen block's own bar (the gear, +, the grip) is no field: undo works there.
+        const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
+        if (pressed(event, KEYMAP.undo) && !inField) {
             event.preventDefault();
             event.stopPropagation();
             this.history(pressed(event, KEYMAP.redo) ? "redo" : "undo");
@@ -2215,7 +2217,7 @@ class SfEditor extends EditorElement {
             this.togglePanels();
             return;
         }
-        if (pressed(event, KEYMAP.redoOther) && !inPanel) {
+        if (pressed(event, KEYMAP.redoOther) && !inField) {
             event.preventDefault();
             event.stopPropagation();
             this.history("redo");
@@ -2675,7 +2677,13 @@ class SfEditor extends EditorElement {
         this.finishSession(false);
         const result = this.model.insert(choice, place);
         if (result.ok) this.remember(item ?? choice);
-        return this.run(result, "inserted-text");
+        const done = this.run(result, "inserted-text");
+        // A block not typed in keeps the keys on the canvas: the catalogue's
+        // item that had the focus is gone (1.12.0 usability pass).
+        if (result.ok && !this.model.typing) requestAnimationFrame(() => {
+            if (!this.session && !this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
+        });
+        return done;
     }
 
     /** The gear (S3): its quick fields beside the block; with none, the panel. */
@@ -2685,14 +2693,17 @@ class SfEditor extends EditorElement {
         if (!fields.length) return this.showSettings();
         this.quickFor = id;
         this.refresh();
-        this.afterDraw(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({preventScroll: true}));
+        // The quick fields are the template's, not the page's: focused once
+        // the template has drawn, never held for the next page draw (that
+        // put the focus on the gear at a later delete, 1.12.0 usability pass).
+        requestAnimationFrame(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({preventScroll: true}));
     }
 
     closeQuick(focusGear) {
         if (!this.quickFor) return;
         this.quickFor = null;
         this.refresh();
-        if (focusGear) this.afterDraw(() => this.querySelector(".sf-editor-gear button")?.focus({preventScroll: true}));
+        if (focusGear) requestAnimationFrame(() => this.querySelector(".sf-editor-gear button")?.focus({preventScroll: true}));
     }
 
     /**
