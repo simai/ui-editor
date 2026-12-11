@@ -2008,6 +2008,23 @@ export class EditorModel {
      * breakpoint, and only where it changes (mobile first); a value equal to
      * what it inherits is not written at all.
      */
+    /**
+     * The data fields a block lacks given as a new one of its type starts
+     * them (a picture the page brought with no alt gets an empty alt), one
+     * undo step; the fields it has are kept (1.12.0).
+     */
+    completeStart(id) {
+        const node = this.node(id);
+        if (!node || this.lockOf(node.id)) return refused("unknown");
+        const start = this.sample({type: node.type})?.data ?? {};
+        const missing = Object.entries(start).filter(([key]) => node.data?.[key] === undefined);
+        if (!missing.length) return done({same: true});
+        this.remember();
+        node.data = {...(node.data ?? {}), ...Object.fromEntries(missing.map(([key, value]) => [key, clone(value)]))};
+        this.changed("parameter", {id: node.id, key: missing[0][0]});
+        return done();
+    }
+
     setParam(id, key, value, screen = "xs") {
         const node = this.node(id);
         if (!node) return refused("unknown");

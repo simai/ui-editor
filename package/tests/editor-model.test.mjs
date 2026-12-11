@@ -1258,3 +1258,12 @@ test("every declared conversion loss is named in words, never by its bare key (d
         }
     }
 });
+
+test("completeStart gives a block the data fields it lacks as a new one starts them, one undo step", () => {
+    const model = new EditorModel({document: {...page(), root: {id: "root", type: "layout.page", slots: {default: [{id: "f1", type: "content.figure", data: {src: "media:x"}}]}}}});
+    const before = model.undoStack.length;
+    assert.equal(model.completeStart("f1").ok, true);
+    assert.deepEqual(model.node("f1").data, {src: "media:x", alt: ""});
+    assert.equal(model.undoStack.length, before + 1);
+    assert.equal(model.completeStart("f1").same, true);
+});
