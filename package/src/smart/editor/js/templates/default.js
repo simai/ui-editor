@@ -425,7 +425,7 @@ function library(component, view, w) {
                         component.openSection(section.id);
                     }}>
                         <sf-icon icon=${section.icon} size="1/2" aria-hidden="true"></sf-icon>
-                        <sf-button class="sf-editor-section-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" text=${component.word(section.labelKey)}
+                        <sf-button class="sf-editor-section-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" overflow="truncate" text=${component.word(section.labelKey)}
                                    aria-label=${w("section-open", {name: component.word(section.labelKey), count: String(section.count)})}
                                    @click=${() => component.openSection(section.id)}></sf-button>
                         <span class="sf-editor-count" aria-hidden="true">${section.count}</span>
@@ -457,7 +457,7 @@ function rows(component, list, w, {note = (item) => (item.variant ? item.typeLab
                 }}>
                 <sf-icon class="sf-editor-item-icon" icon=${item.icon ?? "widgets"} size="1/2" aria-hidden="true"></sf-icon>
                 <span class="sf-editor-item-text">
-                    <sf-button class="sf-editor-item-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" text=${item.label}
+                    <sf-button class="sf-editor-item-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" overflow="truncate" text=${item.label}
                                @click=${(event) => {
                                    if (event.detail === 0) component.insertChoice({type: item.type, ...(item.variant ? {variant: item.variant} : {})}, null, item);
                                }}></sf-button>
