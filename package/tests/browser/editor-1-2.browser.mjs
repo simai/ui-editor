@@ -176,11 +176,16 @@ const scenario = async (name, run) => {
     failures.push({case: `${name}: the scenario finished`, got: String(error.stack ?? error).split('\n').slice(0, 3).join(' ')});
   }
 };
-/** Hover a block: its gutter (+ and grip) stands beside it. */
+/** A block chosen: its frame carries + and the grip (1.11.0 S4 frame a; hover draws only an outline). */
 const hover = async (tab, id) => {
-  const at = await box(tab, id);
-  await tab.mouse.move(at.x + at.width / 2, at.y + Math.min(10, at.height / 2), {steps: 3});
+  await tab.evaluate((id) => document.getElementById('editor').choose(id), id);
   await settle(tab, 150);
+};
+/** A press meant to type: pressed again where the first one only chose the block (1.11.0 S4, as in Figma). */
+const pressText = async (tab, x, y) => {
+  await tab.mouse.click(x, y);
+  await tab.waitForTimeout(60);
+  if (!(await tab.evaluate(() => Boolean(document.getElementById('editor').model.typing)))) await tab.mouse.click(x, y);
 };
 /** Pull a library card onto a block's left or right edge and let go. */
 const libraryDrag = async (tab, query, item, target, side) => {
@@ -317,7 +322,7 @@ try {
     // / in an empty line: Text first, its first block a paragraph.
     const slash = await open({doc: EMPTY_LINE});
     const at = await box(slash, 'we');
-    await slash.mouse.click(at.x + 8, at.y + at.height / 2);
+    await pressText(slash, at.x + 8, at.y + at.height / 2);
     await settle(slash, 200);
     await slash.keyboard.type('/');
     await settle(slash, 300);

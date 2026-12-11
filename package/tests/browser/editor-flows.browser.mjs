@@ -79,6 +79,20 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 // Home and End of a line: on macOS the browser moves the caret with ⌘← and ⌘→.
 const HOME = MOD === 'Meta' ? 'Meta+ArrowLeft' : 'Home';
 const END = MOD === 'Meta' ? 'Meta+ArrowRight' : 'End';
+// 1.11.0 S4 (owner 2026-12-11, as in Figma): the first press chooses the
+// block, a press on the chosen block puts the caret. A press meant to type
+// presses again where the first one only chose.
+const pressText = async (page, x, y) => {
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(60);
+  if (!(await page.evaluate(() => Boolean(document.getElementById('editor').model.typing)))) await page.mouse.click(x, y);
+};
+// + and the grip stand at the chosen block's frame (S4 frame a): one press
+// on the block chooses it.
+const chooseAt = async (page, x, y) => {
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(120);
+};
 try {
   const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT} = {}) => {
     const page = await browser.newPage({viewport: {width: 1400, height: 900}, reducedMotion});
@@ -136,7 +150,7 @@ try {
   }));
   check('the page is drawn by the renderers, the header dimmed with a lock, the main region not', drawn.heading === 'H1' && drawn.lockedHeader && drawn.lockMark && drawn.mainOpen && drawn.page, drawn);
   let at = await box(page, 'logo');
-  await page.mouse.click(at.x + 10, at.y + at.height / 2);
+  await pressText(page, at.x + 10, at.y + at.height / 2);
   await page.waitForTimeout(150);
   const lockNote = await page.evaluate(() => document.querySelector('#editor .sf-editor-lock-note')?.textContent.trim() ?? '');
   check('a press on the template says why it is locked', /template/iu.test(lockNote), lockNote);
@@ -144,7 +158,7 @@ try {
 
   // 2. Depth: a press on text types; Esc goes up; Enter goes down.
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press(END);
   await page.keyboard.type(' typed');
@@ -193,7 +207,7 @@ try {
   await page.waitForTimeout(250);
   check('Alt+↑ moves the chosen block up', JSON.stringify(childIds(await doc(page), 'a1')) === JSON.stringify(['h1', 'p2', 'p1']), childIds(await doc(page), 'a1'));
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + 20, at.y + at.height / 2);
+  await pressText(page, at.x + 20, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press('Alt+Shift+ArrowUp');
   await page.waitForTimeout(300);
@@ -204,8 +218,8 @@ try {
   // 5. The grip drags a block with a drop line; a side drop makes columns.
   const dragGrip = async (id, to, {hold} = {}) => {
     const block = await box(page, id);
-    await page.mouse.move(block.x + 30, block.y + block.height / 2);
-    await page.waitForTimeout(120);
+    await page.evaluate(() => document.getElementById('editor').choose(null));
+    await chooseAt(page, block.x + block.width - 4, block.y + block.height / 2);
     const grip = await page.locator('#editor .sf-editor-grip button').boundingBox();
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
@@ -236,8 +250,8 @@ try {
 
   // 6. Insert: + between blocks, / in an empty line, a library card dragged.
   at = await box(page, 'h1');
-  await page.mouse.move(at.x + 30, at.y + at.height / 2);
-  await page.waitForTimeout(120);
+  await page.evaluate(() => document.getElementById('editor').choose(null));
+  await chooseAt(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.locator('#editor .sf-editor-plus button').click();
   await page.waitForTimeout(200);
   const pop = await page.evaluate(() => ({
@@ -255,7 +269,7 @@ try {
   await page.keyboard.press('Escape');
   await page.evaluate(() => document.getElementById('editor').choose(null));
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(250);
@@ -360,7 +374,7 @@ try {
   await page.locator('#editor .sf-editor-bar-start sf-button button').first().click();
   await page.waitForTimeout(400);
   at = await box(page, 'logo');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.type('!');
   await page.waitForTimeout(200);
@@ -383,7 +397,7 @@ try {
   check('an author: the section locked, the text in the area open and not dimmed, no template or builder buttons', author.section && author.text === null && !author.dimmed && author.templateButton === 0 && !author.make, author);
   check('the words follow the page language', /Блоки/u.test(author.words), author.words);
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.type('!');
   await page.waitForTimeout(200);
@@ -393,8 +407,7 @@ try {
   // 12. RTL and reduced motion.
   page = await open({dir: 'rtl', reducedMotion: 'reduce'});
   at = await box(page, 'p1');
-  await page.mouse.move(at.x + at.width - 30, at.y + at.height / 2);
-  await page.waitForTimeout(150);
+  await chooseAt(page, at.x + 4, at.y + at.height / 2);
   const rtl = await page.evaluate(() => {
     const gutter = document.querySelector('#editor .sf-editor-gutter').getBoundingClientRect();
     const block = document.querySelector('#editor [data-sf-composition-id="p1"]').getBoundingClientRect();
@@ -407,13 +420,13 @@ try {
   // is chosen (it showed the text of before the typing until a redraw).
   page = await open();
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press(END);
   await page.keyboard.type(' kept');
   await page.waitForTimeout(150);
   at = await box(page, 'p2');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(200);
   const kept = await page.evaluate(() => document.querySelector('#editor [data-sf-composition-id="p1"]')?.textContent ?? null);
   check('1.7.1: typed text stays on the canvas when another block is chosen', kept === 'First paragraph of the page kept' && textOf(find((await doc(page)).root, 'p1')) === kept, kept);
@@ -431,7 +444,7 @@ try {
   });
   const before13 = await cells();
   at = await box(page, 'p2');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
   await page.keyboard.press('ArrowDown');

@@ -183,11 +183,16 @@ const scenario = async (name, run) => {
     failures.push({case: `${name}: the scenario finished`, got: String(error.stack ?? error).split('\n').slice(0, 3).join(' ')});
   }
 };
-/** Hover a block: its gutter (+ and grip) stands beside it. */
+/** A block chosen: its frame carries + and the grip (1.11.0 S4 frame a; hover draws only an outline). */
 const hover = async (tab, id) => {
-  const at = await box(tab, id);
-  await tab.mouse.move(at.x + at.width / 2, at.y + Math.min(10, at.height / 2), {steps: 3});
+  await tab.evaluate((id) => document.getElementById('editor').choose(id), id);
   await settle(tab, 150);
+};
+/** A press meant to type: pressed again where the first one only chose the block (1.11.0 S4, as in Figma). */
+const pressText = async (tab, x, y) => {
+  await tab.mouse.click(x, y);
+  await tab.waitForTimeout(60);
+  if (!(await tab.evaluate(() => Boolean(document.getElementById('editor').model.typing)))) await tab.mouse.click(x, y);
 };
 /** Pull a library card onto a block's left or right edge and let go. */
 const libraryDrag = async (tab, query, item, target, side) => {
@@ -236,7 +241,7 @@ try {
     await tab.locator('#editor .sf-editor-bar-start sf-button button').first().click();
     await settle(tab, 400);
     const at = await box(tab, 'copy');
-    await tab.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+    await pressText(tab, at.x + at.width - 4, at.y + at.height / 2);
     await tab.keyboard.press(END);
     await tab.keyboard.type(' Shared');
     await settle(tab, 300);
@@ -348,7 +353,7 @@ try {
     await settle(tab, 300);
     await axe(tab, 'a block chosen');
     const at = await box(tab, 'h1');
-    await tab.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+    await pressText(tab, at.x + at.width - 4, at.y + at.height / 2);
     await settle(tab, 300);
     const typing = await tab.evaluate(() => {
       const heading = document.querySelector('#editor [data-sf-composition-id="h1"]');
@@ -503,7 +508,8 @@ try {
     for (const width of [1400, 1000, 700]) {
       const tab = await open({doc: EDGE, viewport: {width, height: 800}});
       const at = await box(tab, 'ep');
-      await tab.mouse.move(at.x + 4, at.y + Math.min(10, at.height / 2), {steps: 3});
+      // The line chosen by a press away from its text: its frame carries the gutter.
+      await tab.mouse.click(at.x + at.width - 4, at.y + Math.min(10, at.height / 2));
       await settle(tab, 200);
       const room = await tab.evaluate(() => {
         const gutter = document.querySelector('#editor .sf-editor-gutter');
@@ -639,7 +645,10 @@ try {
     });
     await tab.evaluate(() => document.getElementById('editor').choose('x1'));
     await settle(tab, 300);
-    await hover(tab, 'hero');
+    // The pointer over the hero inside it: hover draws only an outline (S4).
+    const heroAt = await box(tab, 'hero');
+    await tab.mouse.move(heroAt.x + heroAt.width / 2, heroAt.y + Math.min(10, heroAt.height / 2), {steps: 3});
+    await settle(tab, 150);
     const gutter = await tab.evaluate(() => document.getElementById('editor').gutterId);
     check('G-38: inside the chosen section the gutter stays the section\'s', gutter === 'x1', gutter);
     await tab.locator('#editor .sf-editor-grip button').click();
