@@ -531,6 +531,8 @@ class SfEditor extends EditorElement {
         const hidden = canvas.hidden;
         const document = canvas.document;
         let result;
+        let unfinished = this.unfinished ?? [];
+        let unpreviewed = this.unpreviewed ?? [];
         try {
             // The canvas stands inside the editor's own page, which has its own
             // main landmark: the Document's layout.page and a main region are
@@ -568,12 +570,12 @@ class SfEditor extends EditorElement {
             // Still refused: each block the check points into is put aside as an
             // unfinished plate, the rest of the page drawn and editable (1.8.1).
             // A few rounds, since a block put aside can let the check reach the next.
-            this.unfinished = [];
+            unfinished = [];
             let current = lenient ?? document;
             for (let round = 0; !result.html && round < 5; round += 1) {
                 const isolated = isolateInvalid(current, result.diagnostics);
                 if (!isolated) break;
-                this.unfinished.push(...isolated.ids);
+                unfinished.push(...isolated.ids);
                 current = isolated.document;
                 const again = await draw(current);
                 if (again.html) {
@@ -588,18 +590,22 @@ class SfEditor extends EditorElement {
             // can still be chosen, moved and removed.
             const missing = result.html ? (result.diagnostics ?? []).filter((entry) => entry.code === "renderer_unavailable" && entry.node && !result.html.includes(`data-sf-composition-id="${entry.node}"`)) : [];
             const aside = missing.length ? isolateInvalid(current, missing.map((entry) => ({...entry, path: `node:${entry.node}`}))) : null;
-            this.unpreviewed = [];
+            unpreviewed = [];
             if (aside) {
                 const again = await draw(aside.document);
                 if (again.html) {
                     result = again;
-                    this.unpreviewed = aside.ids;
+                    unpreviewed = aside.ids;
                 }
             }
         } catch (error) {
             result = {html: "", diagnostics: [{code: "render_failed", message: String(error?.message ?? error)}]};
         }
         if (token !== this.drawToken || !page.isConnected) return;
+        // Kept only by the draw that lands: a later draw overtaken here would
+        // otherwise clear the plates the landing one put aside (1.12.0).
+        this.unfinished = unfinished;
+        this.unpreviewed = unpreviewed;
         page.innerHTML = result.html;
         page.dataset.sfEditorDrawn = "true";
         for (const [name, value] of Object.entries(isPlainObject(this.model.theme?.attributes) ? this.model.theme.attributes : {})) {
@@ -1158,7 +1164,10 @@ class SfEditor extends EditorElement {
      * with no upload, a press opens the block's settings for its address.
      */
     markEmptyMedia(element, id) {
-        const figure = [...element.querySelectorAll('[data-sf-media-unresolved="media:unfilled"]'), ...(element.matches('[data-sf-media-unresolved="media:unfilled"]') ? [element] : [])]
+        // A picture the page brought with no address is put aside as an
+        // unfinished plate: the plate itself offers the file (1.12.0).
+        const aside = element.hasAttribute("data-sf-editor-unfinished") && this.formOf(id).some((entry) => entry.media && entry.key === "src");
+        const figure = aside ? element : [...element.querySelectorAll('[data-sf-media-unresolved="media:unfilled"]'), ...(element.matches('[data-sf-media-unresolved="media:unfilled"]') ? [element] : [])]
             .find((candidate) => candidate.closest(`[${ID}]`) === element);
         if (!figure || figure.querySelector(":scope > .sf-editor-media-empty")) return;
         // No field declared to take media (a file link's address is a plain

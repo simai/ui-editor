@@ -857,6 +857,12 @@
     position: relative;
   }
 
+  /* A picture put aside with no address: the plate holds the offer. */
+  .sf-editor-page [data-sf-editor-unfinished]:has(> .sf-editor-media-empty) {
+    position: relative;
+    min-block-size: calc(var(--sf-space-6) * 2);
+  }
+
   .sf-editor-media-empty {
     position: absolute;
     inset: 0;
