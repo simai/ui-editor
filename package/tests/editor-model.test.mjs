@@ -1267,3 +1267,12 @@ test("completeStart gives a block the data fields it lacks as a new one starts t
     assert.equal(model.undoStack.length, before + 1);
     assert.equal(model.completeStart("f1").same, true);
 });
+
+test("search puts the block whose own name holds the words before one its keywords name", () => {
+    const items = [
+        {type: "form.select", group: "forms", label: "Выпадающий список", keywords: {ru: ["список", "выбор"]}},
+        {type: "content.code", group: "text", label: "Код", keywords: {ru: ["список строк"]}},
+        {type: "content.list", group: "text", label: "Список", keywords: {}},
+    ];
+    assert.deepEqual(searchItems(items, "список").map((item) => item.type), ["content.list", "form.select", "content.code"]);
+});
