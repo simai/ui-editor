@@ -1197,12 +1197,13 @@ class SfEditor extends EditorElement {
         input.type = "file";
         input.accept = "image/*";
         input.hidden = true;
-        input.addEventListener("change", () => {
+        // Never inside the editor: its own change event would reach the host
+        // as if it were the editor's (the Document changed).
+        input.addEventListener("change", (event) => {
+            event.stopPropagation();
             const file = input.files?.[0];
-            input.remove();
             if (file) this.uploadInto(field, file, id);
         });
-        this.append(input);
         input.click();
     }
 

@@ -585,6 +585,35 @@ try {
   now = await doc(page);
   check('→ at a text\'s end goes to the start of the block after', (await state(page)).typing === 'p1' && textOf(find(now.root, 'p1')).startsWith('<'), {state: await state(page), p1: textOf(find(now.root, 'p1'))});
   await page.close();
+
+  // 1.12.0 (owner remark 5): an empty picture offers a file; a press opens the picker.
+  page = await open();
+  const pictureId = await page.evaluate(() => {
+    const editor = document.getElementById('editor');
+    const urls = new Map();
+    editor.media = {
+      async upload(file) { const ref = `media:probe-${urls.size + 1}`; urls.set(ref, URL.createObjectURL(file)); return {answer: 'applied', data: {ref}}; },
+      url: (ref) => urls.get(ref) ?? null,
+    };
+    const made = editor.model.insert({type: 'content.figure'}, editor.model.placeAfter('p2'));
+    editor.redraw();
+    return made.id;
+  });
+  await page.waitForTimeout(400);
+  const emptyPicture = page.locator(`#editor [data-sf-editor-media="${pictureId}"]`);
+  const pictureWords = (await emptyPicture.textContent())?.trim() ?? '';
+  check('an empty picture says to drop a file or press to choose one', /drop an image/iu.test(pictureWords), pictureWords);
+  const chooser = page.waitForEvent('filechooser', {timeout: 5000});
+  await emptyPicture.click();
+  const picker = await chooser;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await picker.setFiles({name: 'probe.png', mimeType: 'image/png', buffer: png});
+  await page.waitForTimeout(600);
+  now = await doc(page);
+  const filled = find(now.root, pictureId)?.data?.src ?? '';
+  const pictureDrawn = await page.evaluate((id) => document.querySelector(`#editor [data-sf-composition-id="${id}"] img`)?.getAttribute('src') ?? '', pictureId);
+  check('the chosen file fills the picture: its reference in the Document, drawn on the canvas', filled === 'media:probe-1' && /^blob:/u.test(pictureDrawn), {filled, pictureDrawn});
+  await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));
   await browser.close();

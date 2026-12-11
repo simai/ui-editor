@@ -971,6 +971,8 @@ function fieldRow(component, field, w) {
 function uploadRow(component, field, control, w) {
     const pick = (event) => event.currentTarget.parentElement.querySelector("input[type=file]")?.click();
     const chosen = (event) => {
+        // The file field's own change never reaches the host as the editor's.
+        event.stopPropagation();
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
         if (file) component.uploadInto(field, file);
