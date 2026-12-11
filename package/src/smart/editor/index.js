@@ -196,6 +196,16 @@ class SfEditor extends EditorElement {
      * hiding, simple blocks), and columns, the template and the block
      * builder say they are for a tablet or a computer.
      */
+    /**
+     * Developer mode (owner 2026-12-11, 1.11.0 round 3): the editor's
+     * technical parts -- a field's Framework classes, the parameter sets
+     * card, the classes field, the JSON and HTML tabs -- show only with the
+     * developer attribute (or property); an author never sees them.
+     */
+    get developerMode() {
+        return this.developer === true || this.hasAttribute("developer");
+    }
+
     get layout() {
         const media = globalThis.matchMedia;
         // The Framework's ladder (core/js/breakpoints.js): wide from xl (72rem,
@@ -1321,10 +1331,10 @@ class SfEditor extends EditorElement {
         const height = gutter.offsetHeight;
         const startX = this.isRtl ? rect.right : rect.left - width;
         const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap;
-        // Beside the block, centred on its first line of text, so + and the
-        // grip stand level with what they act on (owner B1, 1.9.0 round 2).
-        const line = this.firstLine(target);
-        const level = line && line.top < rect.top + height ? line.top + line.height / 2 - height / 2 : rect.top;
+        // Beside the block, level with the top of its frame, as the gear on
+        // its end: one level for all three buttons, which a tall first line
+        // or a tall block never moves (owner 2026-12-11, 1.11.0 round 3).
+        const level = rect.top;
         // Never into a block standing beside this one (the next column): its
         // gutter there would cover the column before it, and a pointer on its
         // way to the second column would take the first's (owner B3).
@@ -1337,27 +1347,10 @@ class SfEditor extends EditorElement {
         }
         return this.freeSpot([
             {left: atStart, top: level},
-            ...(level === rect.top ? [] : [{left: atStart, top: rect.top}]),
             {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
             {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
         ], {width, height}, box, beside);
     }
-
-    /** The box of a block's first line of text, or null when it shows none. */
-    firstLine(target) {
-        const walker = this.ownerDocument.createTreeWalker(target, NodeFilter.SHOW_TEXT, {
-            acceptNode: (node) => (/\S/u.test(node.data) && node.parentElement?.closest("[hidden]") == null ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
-        });
-        const text = walker.nextNode();
-        if (!text) return null;
-        const range = this.ownerDocument.createRange();
-        const at = text.data.search(/\S/u);
-        range.setStart(text, at);
-        range.setEnd(text, at + 1);
-        const box = range.getClientRects()[0];
-        return box && box.height ? box : null;
-    }
-
 
     /**
      * Two blocks one under the other in a text flow with no space between (a
@@ -2505,7 +2498,7 @@ class SfEditor extends EditorElement {
     onGear(id) {
         if (this.quickFor === id) return this.closeQuick(true);
         const fields = this.quickFields({selected: this.model.node(id), form: this.model.isForeign(id) ? [] : this.formOf(id)});
-        if (!fields.length) return this.openPanel("right");
+        if (!fields.length) return this.showSettings();
         this.quickFor = id;
         this.refresh();
         this.afterDraw(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({preventScroll: true}));
@@ -3369,6 +3362,23 @@ class SfEditor extends EditorElement {
     setScreen(name) {
         if (!SCREENS[name]) return;
         this.screen = name;
+    }
+
+    /**
+     * The chosen block's full settings (the gear's «Все настройки», owner
+     * 2026-12-11 round 3): on a wide screen the docked right panel, opened if
+     * closed, on its Parameters tab; elsewhere the right drawer.
+     */
+    showSettings() {
+        this.rightTab = "parameters";
+        if (this.layout !== "wide") return this.openPanel("right");
+        if (this.closedPanels?.right) this.togglePanels("right");
+        else this.refresh();
+        this.afterDraw(() => {
+            const panel = this.querySelector(".sf-editor-right");
+            panel?.scrollIntoView?.({block: "nearest"});
+            panel?.querySelector(":is(input, textarea, select, button, [tabindex]):not([disabled])")?.focus({preventScroll: true});
+        });
     }
 
     setRightTab(tab) {

@@ -555,7 +555,7 @@ function quickFields(component, view, w) {
             <sf-button class="sf-editor-quick-all" size="1/2" appearance="ghost" scheme="primary" text-position="start" text=${w("quick-all")}
                        @click=${() => {
                            component.closeQuick(false);
-                           component.openPanel("right");
+                           component.showSettings();
                        }}></sf-button>
         </div>
     `;
@@ -692,8 +692,7 @@ function right(component, view, w) {
     const tabs = [
         {id: "parameters", label: w("tab-parameters")},
         ...(view.hasData ? [{id: "data", label: w("tab-data")}] : []),
-        {id: "json", label: w("tab-json")},
-        {id: "html", label: w("tab-html")},
+        ...(component.developerMode ? [{id: "json", label: w("tab-json")}, {id: "html", label: w("tab-html")}] : []),
     ];
     const tab = tabs.some((entry) => entry.id === component.rightTab) ? component.rightTab : "parameters";
     // A block the site does not print: said above its fields (printedTypes).
@@ -842,7 +841,7 @@ function parameters(component, view, w) {
     // A site block's instance shows its author the exposed parameters only
     // (1.2.0, the ui-editor host's G-42): no own classes, nothing else.
     const instance = Boolean(view.typeManifest?.composed);
-    const modifiers = component.main.rights.layout && !instance;
+    const modifiers = component.main.rights.layout && !instance && component.developerMode;
     const variants = component.model.variants(view.selected.id);
     // The catalogue's second step (S3): the variant, chosen after the insert.
     const variantRow = variants.list.length ? html`
@@ -860,9 +859,9 @@ function parameters(component, view, w) {
     if (!view.form.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
     const sets = [...new Set(view.form.map((field) => /^sf\.composition\.set_([a-z_]+)\./u.exec(String(field.label_key ?? ""))?.[1]).filter(Boolean))];
     return html`
-        <p class="sf-editor-card sf-editor-sets"><sf-icon icon="link" size="1/2" aria-hidden="true"></sf-icon><span>${sets.length
+        ${component.developerMode ? html`<p class="sf-editor-card sf-editor-sets"><sf-icon icon="link" size="1/2" aria-hidden="true"></sf-icon><span>${sets.length
             ? w("sets-note", {sets: sets.map((set) => w(`set-${set.replace(/_/gu, "-")}`)).join(" · ")})
-            : w("sets-none")}</span></p>
+            : w("sets-none")}</span></p>` : nothing}
         ${variantRow}
         ${SECTIONS.map((id) => (bySection[id].length || (id === "extra" && modifiers)) ? html`
             <section class="sf-editor-group sf-editor-fields" data-sf-density="compact" aria-labelledby=${`sf-editor-h-${id}`}>
@@ -958,7 +957,7 @@ function fieldRow(component, field, w) {
             ${control}
             ${(field.min !== undefined || field.max !== undefined) && !steps(field) ? html`<span class="sf-editor-hint">${w("range-hint", {min: String(field.min ?? ""), max: String(field.max ?? "")})}</span>` : nothing}
             ${field.responsive && field.screens.length ? html`<span class="sf-editor-hint">${w("set-for", {screens: field.screensLabel})}</span>` : nothing}
-            ${field.utility ? html`<code class="sf-editor-utility" title=${w("utility-help")}>${w("binding", {classes: field.utility})}</code>` : nothing}
+            ${field.utility && component.developerMode ? html`<code class="sf-editor-utility" title=${w("utility-help")}>${w("binding", {classes: field.utility})}</code>` : nothing}
             ${builder ? html`<sf-switch class="sf-editor-expose" label=${w("expose")} .checked=${Boolean(exposed)}
                     @change=${(event) => {
                         event.stopPropagation();

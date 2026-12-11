@@ -133,6 +133,8 @@ async function open({viewport = {width: 1440, height: 900}, theme = 'light', slo
     editor.addEventListener('change', (event) => window.changes.push(event.detail.document));
     editor.document = doc;
     editor.rights = {layout: true, template: true, builder: true};
+    // The technical parts this probe checks (classes, sets, JSON, HTML) show in developer mode only (owner, 1.11.0 round 3).
+    editor.developer = true;
     editor.theme = {name: 'brand', label: 'Фирменная', defaults: {}};
     // The page's name and caption, as the host gives them.
     editor.setAttribute('heading', 'Главная');

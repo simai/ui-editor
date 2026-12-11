@@ -479,6 +479,79 @@ try {
   const after13 = await cells();
   check('1.7.1: Enter on a chosen table leaves it drawn and types nothing', onTable === 't1' && before13.cells.length === 4 && JSON.stringify(after13.cells) === JSON.stringify(before13.cells) && (await state(page)).typing === null, {onTable, before13, after13, state: await state(page)});
   await page.close();
+
+  // 1.11.0 round 3 (owner review 2026-12-11), by real presses.
+  // R3-1: the empty page's start line becomes just a paragraph where it stands.
+  page = await open({source: {...DOCUMENT, root: {id: 'root', type: 'layout.page', slots: {default: []}}}});
+  const line = page.locator('#editor .sf-editor-empty[data-sf-editor-start="page"]').first();
+  const lineBox = await line.boundingBox();
+  await page.mouse.click(lineBox.x + 20, lineBox.y + lineBox.height / 2);
+  await page.waitForTimeout(250);
+  await page.keyboard.type('Hi');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  const started = (now?.root?.slots?.default ?? []).map((node) => node.type);
+  check('R3-1: the start line types into a plain paragraph on the page, no section added', JSON.stringify(started) === '["content.paragraph"]' && textOf(now.root.slots.default[0]) === 'Hi', started);
+  await page.close();
+
+  page = await open();
+  // R3-2, R3-7, R3-8: the gear's sheet is opaque, the three buttons stand at one level, no class lines.
+  await page.evaluate(() => document.getElementById('editor').choose('p1'));
+  await page.waitForTimeout(250);
+  const level = await page.evaluate(() => {
+    const top = (selector) => document.querySelector(selector)?.getBoundingClientRect().top ?? null;
+    return {plus: top('#editor .sf-editor-gutter .sf-editor-plus button'), grip: top('#editor .sf-editor-gutter .sf-editor-grip button'), gear: top('#editor .sf-editor-gear button')};
+  });
+  check('R3-7: +, the grip and the gear stand at one level', level.plus !== null && level.gear !== null && Math.abs(level.plus - level.gear) <= 1 && Math.abs(level.grip - level.gear) <= 1, level);
+  const gearAt = await page.locator('#editor .sf-editor-gear button').boundingBox();
+  await page.mouse.move(gearAt.x + gearAt.width / 2, gearAt.y + gearAt.height / 2);
+  await page.waitForTimeout(200);
+  const plate = await page.evaluate(() => getComputedStyle(document.querySelector('#editor .sf-editor-gear button')).backgroundColor);
+  check('R3-7: no plate under the gear on hover', /rgba\(\d+, \d+, \d+, 0\)|transparent/u.test(plate), plate);
+  await page.evaluate(() => document.getElementById('editor').choose('s1'));
+  await page.waitForTimeout(200);
+  await page.locator('#editor .sf-editor-gear button').click();
+  await page.waitForTimeout(250);
+  const sheet = await page.evaluate(() => {
+    const quick = document.querySelector('#editor .sf-editor-quick');
+    return {background: quick ? getComputedStyle(quick).backgroundColor : null, classes: quick?.querySelectorAll('.sf-editor-utility').length ?? -1, text: quick?.textContent ?? ''};
+  });
+  check('R3-2: the gear\'s sheet is opaque, so the frame never shows through', sheet.background !== null && !/rgba\(\d+, \d+, \d+, 0\)|transparent/u.test(sheet.background), sheet.background);
+  check('R3-8: no Framework class lines for an author', sheet.classes === 0 && !/SIMAI Framework/u.test(sheet.text), sheet);
+  // R3-3: «All settings» opens the docked right panel even when it was closed, on Parameters.
+  await page.evaluate(() => {
+    const editor = document.getElementById('editor');
+    if (!editor.closedPanels?.right) editor.togglePanels('right');
+  });
+  await page.waitForTimeout(200);
+  const quickOpen = await page.locator('#editor .sf-editor-quick').count();
+  if (!quickOpen) {
+    await page.locator('#editor .sf-editor-gear button').click();
+    await page.waitForTimeout(250);
+  }
+  await page.locator('#editor .sf-editor-quick-all button, #editor .sf-editor-quick-all').first().click();
+  await page.waitForTimeout(400);
+  const panel = await page.evaluate(() => {
+    const right = document.querySelector('#editor .sf-editor-right');
+    const rect = right?.getBoundingClientRect();
+    const tabs = [...(right?.querySelector('.sf-editor-right-tabs')?.items ?? [])].map((entry) => entry.id);
+    return {shown: Boolean(rect && rect.width > 0 && getComputedStyle(right).visibility !== 'hidden'), closed: document.getElementById('editor').closedPanels?.right ?? null,
+      fields: right?.querySelectorAll('.sf-editor-field').length ?? 0, classes: right?.querySelectorAll('.sf-editor-utility, .sf-editor-sets, .sf-editor-modifiers').length ?? -1, tabs};
+  });
+  check('R3-3: «All settings» opens the closed right panel with the block\'s fields', panel.shown && panel.closed === false && panel.fields > 0, panel);
+  check('R3-8: the panel shows no classes, sets card, classes field or JSON and HTML tabs to an author', panel.classes === 0 && !panel.tabs.includes('json') && !panel.tabs.includes('html'), panel);
+  // R3-6: the phone preview stands on the same white sheet, its content off the edge.
+  await page.evaluate(() => { const editor = document.getElementById('editor'); editor.setScreen('phone'); editor.redraw?.(); editor.refresh?.(); });
+  await page.waitForTimeout(400);
+  const device = await page.evaluate(() => {
+    const canvas = document.querySelector('#editor .sf-editor-canvas');
+    const frame = document.querySelector('#editor .sf-editor-frame');
+    const p = document.querySelector('#editor [data-sf-composition-id="p1"]');
+    return {screen: frame?.dataset.screen, canvas: getComputedStyle(canvas).backgroundColor, frame: getComputedStyle(frame).backgroundColor,
+      inset: p ? p.getBoundingClientRect().left - frame.getBoundingClientRect().left : null};
+  });
+  check('R3-6: the phone preview is on the same white as the page, its text off the device edge', device.screen === 'phone' && device.canvas === device.frame && device.inset > 4, device);
+  await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));
   await browser.close();

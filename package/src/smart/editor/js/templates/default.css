@@ -593,8 +593,11 @@
     padding: var(--sf-space-1\/2);
     border: var(--sf-border--width) solid var(--sf-outline-variant);
     border-radius: var(--sf-radius-1);
-    background: var(--sf-surface);
+    /* The popup surface, opaque: the chosen block's frame never shows
+       through it (owner 2026-12-11, 1.11.0 round 3). */
+    background: var(--sf-surface-popup);
     box-shadow: var(--sf-shadow-overlay);
+    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
   }
 
   /* The variant, chosen after the insert (S3): one choice per row. */
@@ -765,11 +768,6 @@
     outline: 0;
   }
 
-  /* The tablet and phone previews keep the sheet's edge: there its width is
-     the point (owner, S3 A2). */
-  .sf-editor-canvas:has(> .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"])) {
-    background: var(--sf-surface-area);
-  }
 
   .sf-editor-canvas:focus-visible {
     outline: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
@@ -784,12 +782,20 @@
     transition: inline-size var(--sf-editor-motion) var(--sf-ease-move);
   }
 
+  /* The tablet and phone previews as the desktop (owner 2026-12-11, 1.11.0
+     round 3): one white sheet around them too, so +, the grip, the gear and
+     the menus never sit half on a grey canvas; the device's width is a thin
+     line, and its content keeps an inner margin, never on the edge. The
+     margin is added to the width, so the page is drawn at the device's. */
   .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"]) {
-    box-shadow: var(--sf-shadow-raised);
+    --sf-editor-device-inset: var(--sf-space-1);
+    box-sizing: border-box;
+    padding-inline: var(--sf-editor-device-inset);
+    outline: var(--sf-border--width) dashed var(--sf-outline-variant);
   }
 
-  .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, var(--sf-h2)); }
-  .sf-editor-frame[data-screen="phone"] { inline-size: min(100%, var(--sf-g2)); }
+  .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, calc(var(--sf-h2) + var(--sf-editor-device-inset) * 2)); }
+  .sf-editor-frame[data-screen="phone"] { inline-size: min(100%, calc(var(--sf-g2) + var(--sf-editor-device-inset) * 2)); }
 
   .sf-editor-page {
     position: relative;
@@ -1038,6 +1044,19 @@
   .sf-editor-grip {
     cursor: grab;
     touch-action: none;
+  }
+
+  /* + , the grip and the gear at the frame: no plate on hover or press,
+     only the ink changes, so they never cover each other or the text; the
+     keyboard's focus ring stays (owner 2026-12-11, 1.11.0 round 3). */
+  .sf-editor-gutter > sf-button-icon > .sf-icon-button.sf-icon-button--ghost,
+  .sf-editor-toolbar > .sf-editor-gear > .sf-icon-button.sf-icon-button--ghost {
+    background-color: transparent;
+  }
+
+  .sf-editor-gutter > sf-button-icon > .sf-icon-button.sf-icon-button--ghost:is(:hover, :active, [aria-expanded="true"]),
+  .sf-editor-toolbar > .sf-editor-gear > .sf-icon-button.sf-icon-button--ghost:is(:hover, :active, [aria-expanded="true"]) {
+    --sf-icon--color: var(--sf-on-surface);
   }
 
 

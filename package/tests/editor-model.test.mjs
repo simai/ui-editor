@@ -1239,6 +1239,7 @@ test("S3: a block's variant is chosen after the insert while it is untouched; a 
     assert.equal(started.ok, true);
     assert.equal(bare.node(started.id).type, "content.paragraph");
     assert.equal(bare.typing?.id, started.id, "the caret is in the new line at once");
+    assert.deepEqual(bare.doc.root.slots.default.map((node) => node.type), ["content.paragraph"], "just a paragraph on the page: no section the author did not add (owner, round 3)");
 });
 
 test("every declared conversion loss is named in words, never by its bare key (desk 1.11.0 R1)", async () => {

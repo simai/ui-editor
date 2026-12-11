@@ -1205,11 +1205,12 @@ export class EditorModel {
         const root = this.doc.root;
         if (root?.type !== "layout.page" || root.slots?.default?.length) return refused("place");
         if (this.placeLock(root.id)) return refused(this.placeLock(root.id));
+        // Just a paragraph, where the line was (owner 2026-12-11, 1.11.0 round 3):
+        // no section the author did not add, so nothing jumps and no frame appears.
         const line = {id: this.next(), type: "content.paragraph", data: {content: []}};
-        const area = {id: this.next(), type: "layout.area", slots: {default: [line]}};
-        const section = {id: this.next(), type: "layout.section", props: {width: "normal"}, slots: {default: [area]}};
+        if (!this.accepts(root.id, "default", line.type)) return refused("place");
         this.remember();
-        root.slots = {...(root.slots ?? {}), default: [section]};
+        root.slots = {...(root.slots ?? {}), default: [line]};
         this.selected = line.id;
         this.typing = this.typingTarget(line);
         this.changed("insert", {id: line.id});
