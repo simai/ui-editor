@@ -428,11 +428,10 @@
     --sf-tree--padding-bottom: var(--sf-space-1\/4);
   }
 
-  /* The library: rows of 36 (an icon, the name, a count or a star), the
-     sections that open in place, a type's variants as cards. */
+  /* The library: rows of 36 (an icon, the name, a count or a star) and the
+     sections that open in place (two levels, S3). */
   .sf-editor-items,
-  .sf-editor-sections,
-  .sf-editor-variants {
+  .sf-editor-sections {
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -579,31 +578,30 @@
     opacity: 1;
   }
 
-  .sf-editor-variants {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sf-space-1\/3);
-    padding: var(--sf-space-1\/4) var(--sf-space-1\/3) var(--sf-space-1\/2);
-  }
-
-  .sf-editor-variant {
+  /* The gear's quick fields (S3): a small sheet under the gear. */
+  .sf-editor-quick {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 3;
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: var(--sf-space-1\/4);
-    min-block-size: 0;
-    padding: 0;
+    gap: var(--sf-space-1\/3);
+    inline-size: calc(var(--sf-space-6) * 5);
+    max-inline-size: 80vw;
+    margin-block-start: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/2);
+    border: var(--sf-border--width) solid var(--sf-outline-variant);
+    border-radius: var(--sf-radius-1);
+    background: var(--sf-surface);
+    box-shadow: var(--sf-shadow-overlay);
   }
 
-  .sf-editor-variant:hover {
-    background: transparent;
-  }
-
-  .sf-editor-variant:hover .sf-editor-preview {
-    border-color: var(--sf-editor-accent);
-  }
-
-  .sf-editor-variant .sf-editor-item-name > button * {
-    font-size: var(--sf-editor-small);
+  /* The variant, chosen after the insert (S3): one choice per row. */
+  .sf-editor-variant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
   }
 
   /* «Make your own block»: a quiet link under the search, not a box. */
@@ -616,7 +614,7 @@
     padding-inline: var(--sf-space-1\/3);
   }
 
-  /* A variant's picture, drawn from its own tree. */
+  /* A block's picture, drawn from its own tree (its first variant's). */
   .sf-editor-preview {
     display: flex;
     flex-direction: column;
@@ -809,6 +807,22 @@
     content: attr(data-placeholder);
     color: var(--sf-on-surface-variant);
     pointer-events: none;
+  }
+
+  /* An empty paragraph not typed in: the start line (S3, owner 2026-12-11). */
+  .sf-editor-page [data-placeholder-start]:empty:not([contenteditable="true"], [contenteditable="plaintext-only"])::before {
+    content: attr(data-placeholder-start);
+  }
+
+  .sf-editor-page [data-placeholder-start]:empty:not([contenteditable="true"], [contenteditable="plaintext-only"]) {
+    cursor: text;
+  }
+
+  /* An empty section or column: the start line, quiet, no box (S3). */
+  .sf-editor-empty[data-sf-editor-start] {
+    justify-content: flex-start;
+    border-color: transparent;
+    cursor: text;
   }
 
   .sf-editor-page a {

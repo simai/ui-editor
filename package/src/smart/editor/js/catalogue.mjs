@@ -47,7 +47,7 @@ export function tabForPlace(model, place) {
 
 /**
  * The items a place takes (or, with no place, those that have some place in
- * the page): each type once, or once per variant. `word(key)` names them.
+ * the page): each type once, as its first variant. `word(key)` names them.
  */
 export function itemsFor(model, place, word = (key) => key) {
     const registry = model.registry;
@@ -62,8 +62,12 @@ export function itemsFor(model, place, word = (key) => key) {
         const base = {type: entry.type, group: entry.group, groups: [entry.group, ...(entry.also_in ?? [])], tab: entry.tab, order: entry.order, icon: entry.icon ?? groupIcon(entry.group) ?? OTHER_TYPE_ICON, keywords: entry.keywords ?? {}, site: isComposed(manifest), variants: entry.variants.length};
         const typeKey = entry.label_key ?? typeWordKey(entry.type);
         const typeLabel = word(typeKey);
+        // Two levels (S3, owner 2026-12-11): sections, then blocks. A type
+        // with variants is one row; it goes in as its first variant and the
+        // variant is chosen after the insert. Its variants' names still find it.
         if (entry.variants.length) {
-            for (const variant of entry.variants) items.push({...base, variant: variant.id, label: word(variant.label_key), labelKeys: [variant.label_key, typeKey], typeLabel, ...(variant.preview ? {preview: variant.preview} : {})});
+            const [first] = entry.variants;
+            items.push({...base, variant: first.id, label: typeLabel, labelKeys: [typeKey, ...entry.variants.map((variant) => variant.label_key)], typeLabel, ...(first.preview ? {preview: first.preview} : {})});
         } else items.push({...base, label: typeLabel, labelKeys: [typeKey], typeLabel, ...(entry.preview ? {preview: entry.preview} : {})});
     }
     return items;

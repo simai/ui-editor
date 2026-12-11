@@ -413,11 +413,13 @@ test("the catalogue: tab by place, hidden what the place cannot take, search in 
     assert.equal(between.tab, "blocks");
     assert.ok(between.items.some((item) => item.type === "layout.section"));
     const cards = searchItems(between.items, "карточки", {word});
-    assert.deepEqual(cards.map(itemKey), ["sample.cards#three-columns", "sample.cards#list"]);
-    assert.deepEqual(searchItems(between.items, "data", {word}).map((item) => item.type).filter((type) => type === "sample.cards").length, 2);
-    let recent = pushRecent([], cards[1]);
+    // Two levels (S3): a type with variants is one row, as its first variant.
+    assert.deepEqual(cards.map(itemKey), ["sample.cards#three-columns"]);
+    assert.deepEqual(searchItems(between.items, "data", {word}).map((item) => item.type).filter((type) => type === "sample.cards").length, 1);
+    const listCards = {...cards[0], variant: "list"};
+    let recent = pushRecent([], listCards);
     recent = pushRecent(recent, cards[0]);
-    recent = pushRecent(recent, cards[1]);
+    recent = pushRecent(recent, listCards);
     assert.deepEqual(recent, ["sample.cards#list", "sample.cards#three-columns"]);
     const favourites = toggleFavourite(toggleFavourite([], "content.paragraph"), "layout.section");
     assert.deepEqual(pick(inText.items, favourites).map(itemKey), ["content.paragraph"], "a favourite the place cannot take is not offered");
@@ -427,7 +429,7 @@ test("the catalogue: tab by place, hidden what the place cannot take, search in 
     const [columns] = skeletonOf(model, cards[0]);
     assert.deepEqual(columns.children.map((part) => part.kind), ["heading", "row"], "the intro, then the records");
     assert.equal(columns.children[1].children.length, 3, "three columns draw three cards");
-    const [list] = skeletonOf(model, cards[1]);
+    const [list] = skeletonOf(model, listCards);
     assert.deepEqual(list, {kind: "stack", children: [{kind: "card"}, {kind: "card"}]}, "one column draws the records one under another");
 });
 
@@ -1169,4 +1171,36 @@ test("a press chooses as in Figma (S4): the outermost content block, then one le
     model.select("p1");
     assert.equal(model.pressTarget(inner), quote.id, "a press elsewhere starts again from the outermost");
     assert.equal(model.pressTarget("s1"), "s1", "a press on layout alone chooses the layout");
+});
+
+test("S3: a block's variant is chosen after the insert while it is untouched; a text block converts both ways", () => {
+    const model = editor();
+    const cards = model.insert({type: "sample.cards", variant: "three-columns"}, model.placeAfter("s1"));
+    assert.equal(cards.ok, true);
+    const id = cards.id;
+    const variants = model.variants(id);
+    assert.equal(variants.open, true);
+    assert.equal(variants.current.id, "three-columns");
+    assert.ok(variants.list.some((variant) => variant.id === "list"));
+    assert.equal(model.setVariant(id, "list").ok, true);
+    assert.equal(model.variantOf(model.node(id)).id, "list");
+    assert.equal(model.node(id) !== null, true, "the block keeps its id");
+    model.undo();
+    assert.equal(model.variantOf(model.node(id)).id, "three-columns");
+
+    const words = (value) => [{type: "text", value}];
+    const at = model.insert({type: "content.paragraph"}, model.placeInside("a1"));
+    model.setText(at.id, "content", words("Hello"));
+    const kinds = model.conversions(at.id).map((kind) => kind.key);
+    assert.ok(kinds.includes("heading-2") && kinds.includes("list") && kinds.includes("quote") && !kinds.includes("paragraph"));
+    assert.equal(model.convert(at.id, "list-ordered").ok, true);
+    const list = model.node(at.id);
+    assert.equal(list.type, "content.list");
+    assert.equal(list.props.ordered, true);
+    assert.deepEqual(model.textLines(list).map((line) => line.map((entry) => entry.value).join("")), ["Hello"]);
+    assert.equal(model.convert(at.id, "heading-2").ok, true);
+    assert.equal(model.node(at.id).type, "content.heading");
+    assert.equal(model.convert(at.id, "paragraph").ok, true);
+    assert.equal(model.node(at.id).type, "content.paragraph");
+    assert.equal(model.convert(at.id, "paragraph").ok, false, "a block does not become its own kind");
 });

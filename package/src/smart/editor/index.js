@@ -54,6 +54,11 @@ function boxOf(element) {
 }
 const INLINE_EVENTS = ["sf-editor-inline-input", "sf-editor-inline-change", "sf-editor-inline-cancel", "sf-inline-editor-input", "sf-inline-editor-change", "sf-inline-editor-cancel", "sf-inline-edit-input", "sf-inline-edit-commit", "sf-inline-edit-cancel"];
 const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list-item"]);
+/** The gear's quick fields (S3): at most five marked, four when the editor picks them. */
+const QUICK_MAX = 5;
+const QUICK_FALLBACK = 4;
+/** The icons of «Convert to…» (S3). */
+const CONVERT_ICONS = {"paragraph": "notes", "heading-2": "title", "heading-3": "title", "heading-4": "title", "list": "format_list_bulleted", "list-ordered": "format_list_numbered", "quote": "format_quote"};
 // The part of a block's width a drop near its side counts as a side drop.
 const SIDE_ZONE = 0.18;
 const DRAG_THRESHOLD = 4;
@@ -159,7 +164,6 @@ class SfEditor extends EditorElement {
         this.pageLandmarks = false;
         this.dropped = null;
         this.librarySection = "";
-        this.libraryClosed = new Set();
         this.helpOpen = null;
         this.codeCache = new Map();
         this.hintSeen = false;
@@ -721,7 +725,13 @@ class SfEditor extends EditorElement {
                 element.dataset.sfEditorHidden = this.sfWord("hidden-here");
             }
             const node = this.model.textNode(id);
-            if (node && TEXT_TAGS.has(node.type) && !element.textContent.trim()) element.dataset.placeholder = this.sfWord(node.type === "content.heading" ? "heading-placeholder" : "text-placeholder");
+            if (node && TEXT_TAGS.has(node.type) && !element.textContent.trim()) {
+                element.dataset.placeholder = this.sfWord(node.type === "content.heading" ? "heading-placeholder" : "text-placeholder");
+                // S3 (owner 2026-12-11): an empty line not typed in says how to
+                // start; a press gives the caret at once, a paragraph whose
+                // type changes later through conversion.
+                if (node.type === "content.paragraph") element.dataset.placeholderStart = this.sfWord("start-line");
+            }
             if (id.includes(":")) element.classList.add("sf-editor-part");
             const own = locate(this.model.doc.root, id)?.node;
             if (own && !lock) this.drawEmptyPlaces(own, element);
@@ -757,13 +767,20 @@ class SfEditor extends EditorElement {
             place.className = "sf-editor-empty";
             place.dataset.sfEditorEmpty = node.id;
             place.dataset.sfEditorSlot = slot;
-            const plus = this.ownerDocument.createElement("sf-icon");
-            plus.setAttribute("icon", "add");
-            plus.setAttribute("size", "1/2");
-            plus.setAttribute("aria-hidden", "true");
             const words = this.ownerDocument.createElement("span");
-            words.textContent = this.word(rule?.empty_key ?? "empty-place");
-            place.append(plus, words);
+            if (container && !rule?.empty_key && this.model.accepts(node.id, slot, "content.paragraph")) {
+                // An empty section or column: the plain start line (S3).
+                place.dataset.sfEditorStart = "";
+                words.textContent = this.sfWord("start-line");
+                place.append(words);
+            } else {
+                const plus = this.ownerDocument.createElement("sf-icon");
+                plus.setAttribute("icon", "add");
+                plus.setAttribute("size", "1/2");
+                plus.setAttribute("aria-hidden", "true");
+                words.textContent = this.word(rule?.empty_key ?? "empty-place");
+                place.append(plus, words);
+            }
             holder.append(place);
         }
     }
@@ -1533,14 +1550,18 @@ class SfEditor extends EditorElement {
         if (empty) {
             event.preventDefault();
             const place = this.model.placeInside(empty.dataset.sfEditorEmpty, empty.dataset.sfEditorSlot || undefined);
-            this.openCatalogue(empty, place, "plus");
+            // An empty section or column: a press gives a paragraph at once
+            // (S3 start line); a named place (a picture) offers its catalogue.
+            if (empty.dataset.sfEditorStart !== undefined) this.insertChoice({type: "content.paragraph"}, place);
+            else this.openCatalogue(empty, place, "plus");
             return;
         }
         // S4 (owner 2026-12-11, as in Figma): the first press chooses the
         // outermost content block, each next press goes one level deeper; a
         // press on the chosen block, on the one being typed in, or a double
         // press puts the caret at once.
-        const direct = (id) => event.detail > 1 || id === this.model.selected;
+        // An empty line has nothing to choose: a press on it types (S3 start line).
+        const direct = (id) => event.detail > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
         // A field typed in place (a table cell, code, a list item's text): on
         // its chosen block the browser puts the caret and focus keeps it.
         const field = event.target.closest?.("[data-sf-editor-field]");
@@ -2463,6 +2484,38 @@ class SfEditor extends EditorElement {
         return this.run(result, "inserted-text");
     }
 
+    /** The gear (S3): its quick fields beside the block; with none, the panel. */
+    onGear(id) {
+        if (this.quickFor === id) return this.closeQuick(true);
+        const fields = this.quickFields({form: this.model.isForeign(id) ? [] : this.formOf(id)});
+        if (!fields.length) return this.openPanel("right");
+        this.quickFor = id;
+        this.refresh();
+        this.afterDraw(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({preventScroll: true}));
+    }
+
+    closeQuick(focusGear) {
+        if (!this.quickFor) return;
+        this.quickFor = null;
+        this.refresh();
+        if (focusGear) this.afterDraw(() => this.querySelector(".sf-editor-gear button")?.focus({preventScroll: true}));
+    }
+
+    /** The 3-5 main fields: those the type marks quick, else its first of content, then layout. */
+    quickFields(view) {
+        const form = view.form ?? [];
+        const marked = form.filter((field) => field.quick === true);
+        if (marked.length) return marked.slice(0, QUICK_MAX);
+        const ordered = [...form.filter((field) => field.section === "content"), ...form.filter((field) => field.section === "layout")];
+        return ordered.slice(0, QUICK_FALLBACK);
+    }
+
+    /** The catalogue's second step: the chosen block becomes another variant of its type (S3). */
+    chooseVariant(id, variantId) {
+        this.finishSession(false);
+        return this.run(this.model.setVariant(id, variantId), "variant-changed");
+    }
+
     remember(item) {
         this.recent = pushRecent(this.recent, itemKey(item));
         this.writePreferences();
@@ -2949,6 +3002,7 @@ class SfEditor extends EditorElement {
             {id: "down", text: this.sfWord("menu-down"), icon: "arrow_downward", shortcut: KEYMAP.down, disabled: !at?.parent || at.index >= at.parent.slots[at.slot].length - 1},
             {id: "move-to", text: this.sfWord("move-to"), icon: "move_down", shortcut: KEYMAP.stepDown, disabled: !at?.parent},
             {id: "duplicate", text: this.sfWord("menu-duplicate"), icon: "content_copy", shortcut: KEYMAP.duplicate},
+            ...(this.model.conversions(id).length ? [{id: "convert-to", text: this.sfWord("menu-convert"), icon: "swap_horiz"}] : []),
             ...(this.model.rights.layout ? [{id: "columns", text: this.sfWord(columns ? "menu-add-column" : "menu-columns"), icon: "view_column", disabled: phone || (columns && node.slots?.columns?.length >= MAX_COLUMNS), ...wideOnly}] : []),
             ...(this.model.rights.builder && !this.builder ? [{id: "build", text: this.sfWord(isComposed(this.model.manifestOf(node?.type)) ? "menu-change-block" : "menu-make-block"), icon: "dashboard_customize", ...wideOnly}] : []),
             {id: "remove", text: this.sfWord("menu-remove"), icon: "delete", danger: true, shortcut: KEYMAP.remove},
@@ -2958,6 +3012,28 @@ class SfEditor extends EditorElement {
         // sf-button-icon's host is display: contents: the menu stands by its button.
         const button = anchor?.closest?.("sf-button-icon")?.querySelector(":scope > button, button") ?? anchor;
         menu.openFor?.(button, {side: "block-end", align: "start"});
+    }
+
+    /**
+     * «Convert to…» (S3, both ways): the grip's menu and the block's name in
+     * the panel open the same list of what the text block may become.
+     */
+    openConvertMenu(id, anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        const kinds = this.model.conversions(id);
+        if (!menu || !kinds.length) return;
+        menu.entries = kinds.map((kind) => ({id: `convert:${kind.key}`, text: this.sfWord(`convert-${kind.key}`), icon: CONVERT_ICONS[kind.key] ?? "text_fields"}));
+        menu.dataset.for = id;
+        this.convertAnchor = anchor;
+        const button = anchor?.closest?.("sf-button-icon, sf-button")?.querySelector(":scope > button, button") ?? anchor;
+        menu.openFor?.(button, {side: "block-end", align: "start"});
+    }
+
+    convert(id, key) {
+        this.finishSession(false);
+        const result = this.run(this.model.convert(id, key), "converted-text");
+        if (result.ok) this.afterDraw(() => this.choose(id));
+        return result;
     }
 
     /**
@@ -3024,6 +3100,18 @@ class SfEditor extends EditorElement {
                 else if (action === "bar:output") this.openOutput("json");
                 else if (action === "bar:theme") this.showTheme();
             });
+            return;
+        }
+        if (typeof action === "string" && action.startsWith("convert:")) {
+            queueMicrotask(() => {
+                this.canvasElement?.focus({preventScroll: true});
+                this.convert(id, action.slice(8));
+            });
+            return;
+        }
+        if (action === "convert-to") {
+            const anchor = this.querySelector(".sf-editor-grip") ?? this.querySelector(".sf-editor-gear");
+            queueMicrotask(() => this.openConvertMenu(id, anchor));
             return;
         }
         if (typeof action === "string" && action.startsWith("step:")) {
@@ -3290,12 +3378,6 @@ class SfEditor extends EditorElement {
         requestAnimationFrame(() => this.querySelector(id ? ".sf-editor-back button" : `.sf-editor-section-row[data-section] sf-button button`)?.focus({preventScroll: true}));
     }
 
-    toggleVariants(type) {
-        if (this.libraryClosed.has(type)) this.libraryClosed.delete(type);
-        else this.libraryClosed.add(type);
-        this.refresh();
-    }
-
     /** The groups a site block may be filed under: the Framework's, in its order. */
     builderGroups() {
         return [...CATALOGUE_GROUPS];
@@ -3485,6 +3567,8 @@ class SfEditor extends EditorElement {
         const model = this.model;
         const selected = model.selected ? model.node(model.selected) : null;
         const lock = selected ? model.lockOf(selected.id) : null;
+        // The gear's quick fields close when another block is chosen.
+        if (this.quickFor && this.quickFor !== selected?.id) this.quickFor = null;
         const typeManifest = selected ? model.manifestOf(selected.type) : null;
         const data = selected && !lock ? model.dataOf(selected.id) : {bindings: [], runtime: []};
         const libraryAt = this.catalogue(null);

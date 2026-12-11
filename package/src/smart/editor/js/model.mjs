@@ -43,7 +43,7 @@ const HISTORY = new Set(["undo", "redo"]);
 // What writes into one block's own content or settings, its id first: never
 // into a foreign or unknown block (desk return R1, 1.8.0 round 1). Moving and
 // deleting such a block stay open.
-const OWN_WRITES = new Set(["editListField", "editTableField", "setField", "joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
+const OWN_WRITES = new Set(["convert", "setVariant", "editListField", "editTableField", "setField", "joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
 // The changes that write a value into a block that is already there. They
 // may not leave a value the block's own schema requires empty (G-31: a
 // required field cleared). Every other change (a block inserted, moved,
@@ -288,7 +288,7 @@ export function normalizeRights(rights) {
 // a change after which the Document fails Composition.validate where it did
 // not fail before is undone before anyone hears of it and refused as
 // 'invalid' (a list item dragged out of its list, a required field cleared).
-const MUTATORS = ["addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
+const MUTATORS = ["convert", "setVariant", "addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
 
 export class EditorModel {
     /**
@@ -1153,6 +1153,92 @@ export class EditorModel {
         return refused("none");
     }
 
+    /**
+     * The text family's lines (S3 conversion, both ways): a paragraph's or
+     * a heading's one line, a list's items, a quote's paragraphs; null when
+     * the block holds anything a line cannot carry (a nested block, a
+     * quote's source), so a conversion never throws away what was written.
+     */
+    textLines(node) {
+        const bare = (entry, keys) => Object.keys(entry).every((key) => keys.includes(key));
+        const empty = (value) => !value || !Object.keys(value).length;
+        const lineOf = (entry) => normalizeInline(entry.data?.content ?? []);
+        switch (node?.type) {
+        case "content.paragraph": return [lineOf(node)];
+        case "content.heading": return [lineOf(node)];
+        case "content.list": {
+            const items = node.slots?.items ?? [];
+            if (!items.every((item) => item.type === "content.list-item" && !Object.values(item.slots ?? {}).some((list) => list?.length))) return null;
+            return items.map(lineOf);
+        }
+        case "content.quote": {
+            const lines = node.slots?.default ?? [];
+            if (!empty(node.data) || !empty(node.props) || !lines.every((line) => line.type === "content.paragraph" && bare(line, ["id", "type", "data"]))) return null;
+            return lines.map(lineOf);
+        }
+        default: return null;
+        }
+    }
+
+    /** What a text block may become: [{key, type, level?, ordered?}], its own kind left out. */
+    conversions(id) {
+        const node = this.node(id);
+        const lines = this.textLines(node);
+        if (!lines) return [];
+        const at = locate(this.doc.root, id);
+        if (!at?.parent || this.placeLock(at.parent.id) || this.lockOf(id)) return [];
+        const kinds = [
+            {key: "paragraph", type: "content.paragraph"},
+            {key: "heading-2", type: "content.heading", level: 2},
+            {key: "heading-3", type: "content.heading", level: 3},
+            {key: "heading-4", type: "content.heading", level: 4},
+            {key: "list", type: "content.list", ordered: false},
+            {key: "list-ordered", type: "content.list", ordered: true},
+            {key: "quote", type: "content.quote"},
+        ];
+        const own = node.type === "content.heading" ? `heading-${node.data?.level ?? 2}`
+            : node.type === "content.list" ? (node.props?.ordered ? "list-ordered" : "list")
+            : node.type === "content.paragraph" ? "paragraph" : node.type === "content.quote" ? "quote" : "";
+        return kinds.filter((kind) => kind.key !== own && this.prints(kind.type) && this.accepts(at.parent.id, at.slot, kind.type)
+            && (kind.type !== "content.paragraph" || lines.length <= 1 || this.accepts(at.parent.id, at.slot, "content.paragraph")));
+    }
+
+    /**
+     * A text block becomes another of its family (S3): the words stay, line
+     * by line; several lines to a paragraph make one paragraph each, to a
+     * heading one heading. One undo returns it.
+     */
+    convert(id, key) {
+        const kind = this.conversions(id).find((entry) => entry.key === key);
+        if (!kind) return refused("convert");
+        const at = locate(this.doc.root, id);
+        const lines = this.textLines(at.node);
+        const joined = () => normalizeInline(lines.flatMap((line, index) => (index ? [{type: "text", value: " "}, ...line] : line)));
+        this.remember();
+        let made;
+        let caret;
+        if (kind.type === "content.paragraph") {
+            made = (lines.length ? lines : [[]]).map((line, index) => ({id: index ? this.next() : id, type: "content.paragraph", data: {content: line}}));
+            caret = id;
+        } else if (kind.type === "content.heading") {
+            made = [{id, type: "content.heading", data: {level: kind.level, content: joined()}}];
+            caret = id;
+        } else if (kind.type === "content.list") {
+            const items = (lines.length ? lines : [[]]).map((line) => ({id: this.next(), type: "content.list-item", data: {content: line}}));
+            made = [{id, type: "content.list", ...(kind.ordered ? {props: {ordered: true}} : {}), slots: {items}}];
+            caret = items[0].id;
+        } else {
+            const paragraphs = (lines.length ? lines : [[]]).map((line) => ({id: this.next(), type: "content.paragraph", data: {content: line}}));
+            made = [{id, type: "content.quote", slots: {default: paragraphs}}];
+            caret = paragraphs[0].id;
+        }
+        at.parent.slots[at.slot].splice(at.index, 1, ...made);
+        this.selected = id;
+        this.typing = null;
+        this.changed("convert", {id});
+        return done({id, caret});
+    }
+
     // ------------------------------------------------------------ places and insert
 
     /** Whether a slot of a node accepts a type, by its declaration (Part A slotAccepts). */
@@ -1331,6 +1417,42 @@ export class EditorModel {
         this.typing = this.typingTarget(node);
         this.changed("insert", {id: node.id});
         return done({id: node.id, typing: Boolean(this.typing)});
+    }
+
+    /**
+     * A block's variants as the catalogue's second step (S3, owner
+     * 2026-12-11): {list, current, open}. The catalogue inserts a type as its
+     * first variant; the variant is chosen afterwards, while the block is
+     * still as its variant made it (open); once the author changed it the
+     * variant is only named, so nothing typed is ever thrown away.
+     */
+    variants(id) {
+        const node = this.node(id);
+        const list = node ? this.manifestOf(node.type)?.variants ?? [] : [];
+        if (list.length < 2 || isComposed(this.manifestOf(node.type))) return {list: [], current: null, open: false};
+        const current = this.variantOf(node);
+        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : entry));
+        const open = Boolean(current) && shape(node) === shape(this.sample({type: node.type, variant: current.id}));
+        return {list, current, open};
+    }
+
+    /** The block becomes another of its type's variants, while it is open (variants). */
+    setVariant(id, variantId) {
+        const at = locate(this.doc.root, id);
+        if (!at?.parent) return refused("unknown");
+        const lock = this.placeLock(at.parent.id) ?? this.lockOf(id);
+        if (lock) return refused(lock);
+        const {list, open} = this.variants(id);
+        if (!open || !list.some((variant) => variant.id === variantId)) return refused("variant");
+        if (this.variantOf(at.node)?.id === variantId) return done({id});
+        const node = this.make({type: at.node.type, variant: variantId});
+        node.id = id;
+        this.remember();
+        at.parent.slots[at.slot][at.index] = node;
+        this.selected = id;
+        this.typing = null;
+        this.changed("variant", {id});
+        return done({id});
     }
 
     remove(id) {
