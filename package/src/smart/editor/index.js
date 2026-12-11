@@ -729,7 +729,6 @@ class SfEditor extends EditorElement {
             }
             if (this.offending?.includes(id)) element.classList.add("sf-editor-offending");
             if (!lock && !this.model.isForeign(id)) this.markEmptyMedia(element, id);
-            if (!lock && !putAside) this.markBlank(element, id);
             if (hidden.has(id)) {
                 element.classList.add("sf-editor-hidden-here");
                 element.dataset.sfEditorHidden = this.sfWord("hidden-here");
@@ -745,6 +744,12 @@ class SfEditor extends EditorElement {
             if (id.includes(":")) element.classList.add("sf-editor-part");
             const own = locate(this.model.doc.root, id)?.node;
             if (own && !lock) this.drawEmptyPlaces(own, element);
+        }
+        // Last, once every empty place stands: a block that still draws nothing.
+        for (const element of page.querySelectorAll(`[${ID}]`)) {
+            const id = element.getAttribute(ID);
+            if (id === this.model.doc.root.id || this.model.lockOf(id) || element.hasAttribute("data-sf-editor-unfinished")) continue;
+            this.markBlank(element, id);
         }
     }
 
@@ -1199,7 +1204,7 @@ class SfEditor extends EditorElement {
      * (1.12.0 usability pass). A divider is a line on purpose.
      */
     markBlank(element, id) {
-        if (element.tagName === "HR" || element.querySelector("hr, img, svg, video, iframe, input, textarea, select, button")) return;
+        if (element.tagName === "HR" || element.querySelector("hr, img, svg, video, iframe, input, textarea, select, button, .sf-editor-empty")) return;
         if (element.textContent.trim() || element.offsetHeight >= 8) return;
         const type = this.model.node(id)?.type;
         if (!type) return;
