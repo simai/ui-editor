@@ -626,6 +626,8 @@ try {
     const editor = document.getElementById('editor');
     const made = {};
     for (const type of ['content.html', 'content.file', 'form.form']) made[type] = editor.model.insert({type}, editor.model.placeAfter('p2')).id;
+    // A form as the catalogue gives it: with a field (an sf-input that draws itself).
+    editor.model.insert({type: 'form.input'}, {parent: made['form.form'], slot: 'default', index: 0});
     editor.redraw();
     await new Promise((resolve) => setTimeout(resolve, 600));
     const at = (id) => document.querySelector(`#editor [data-sf-composition-id="${id}"]`);
@@ -635,7 +637,7 @@ try {
   });
   check('an empty HTML block says its name and how to fill it, and is seen', /HTML/u.test(blanks.html ?? '') && blanks.htmlHeight >= 16, blanks);
   check('an empty file link says to give the file, not its media reference', Boolean(blanks.file) && !/media:/u.test(blanks.fileText), blanks);
-  check('a form is never marked blank', blanks.form === null && blanks.formHeight > 40, blanks);
+  check('a form with its field is never marked blank', blanks.form === null && blanks.formHeight > 40, blanks);
   await page.close();
 
   page = await open();
@@ -648,7 +650,7 @@ try {
   await page.waitForTimeout(300);
   await page.locator('#editor .sf-editor-pop .sf-editor-pop-list > li').first().click();
   await page.waitForTimeout(400);
-  const afterInsert = await page.evaluate(() => ({focus: document.activeElement?.className?.toString() ?? '', count: document.getElementById('editor').model.doc.root.slots.default.length}));
+  const afterInsert = await page.evaluate(() => ({focus: document.activeElement?.className?.toString() ?? '', count: (() => { let n = 0; const walk = (node) => { n += 1; for (const list of Object.values(node.slots ?? {})) list.forEach(walk); }; walk(document.getElementById('editor').model.doc.root); return n; })()}));
   check('a block inserted from the catalogue keeps the keys on the canvas', /sf-editor-canvas/u.test(afterInsert.focus), afterInsert);
   await page.locator('#editor .sf-editor-gear button').click();
   await page.waitForTimeout(250);
@@ -656,7 +658,7 @@ try {
   await page.waitForTimeout(250);
   await page.keyboard.press(`${MOD}+z`);
   await page.waitForTimeout(300);
-  const afterUndo = await page.evaluate(() => document.getElementById('editor').model.doc.root.slots.default.length);
+  const afterUndo = await page.evaluate(() => (() => { let n = 0; const walk = (node) => { n += 1; for (const list of Object.values(node.slots ?? {})) list.forEach(walk); }; walk(document.getElementById('editor').model.doc.root); return n; })());
   check('undo works with the focus on the chosen block\'s gear', afterUndo === afterInsert.count - 1, {afterInsert, afterUndo});
   await page.close();
 } finally {
