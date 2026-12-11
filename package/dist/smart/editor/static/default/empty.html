@@ -6,6 +6,12 @@
 <div aria-label="Инструменты редактора" class="sf-editor-bar" role="toolbar">
 <div class="sf-editor-bar-start">
 
+<sf-button-icon appearance="ghost" aria-label="Скрыть левую панель" aria-pressed="true" class="sf-editor-panel-toggle" data-sf-size-relative icon="left_panel_close" scheme="on-surface-variant" size="1/2" style="display: contents;" title="Скрыть левую панель (⌘\)">
+<button aria-description="Скрыть левую панель (⌘\)" aria-label="Скрыть левую панель" aria-pressed="true" class="sf-icon-button sf-icon-button--size-1/2 sf-icon-button--icon sf-icon-button--ghost flex items-cross-center sf-icon-button--on-surface-variant" data-sf-static data-side="left" tabindex="0" title type="button">
+
+<sf-icon aria-hidden="true" filled="false" icon="left_panel_close" root-class="pointer-events-none" style="display: contents;" weight="400"><i aria-hidden="true" class="sf-icon sf-icon--weight-regular pointer-events-none" data-sf-static>left_panel_close</i></sf-icon>
+</button>
+</sf-button-icon>
 
 
 
@@ -55,8 +61,14 @@
 <div class="sf-editor-bar-end">
 
 
+<sf-button-icon appearance="ghost" aria-label="Скрыть правую панель" aria-pressed="true" class="sf-editor-panel-toggle" data-sf-size-relative icon="right_panel_close" scheme="on-surface-variant" size="1/2" style="display: contents;" title="Скрыть правую панель (⌘\)">
+<button aria-description="Скрыть правую панель (⌘\)" aria-label="Скрыть правую панель" aria-pressed="true" class="sf-icon-button sf-icon-button--size-1/2 sf-icon-button--icon sf-icon-button--ghost flex items-cross-center sf-icon-button--on-surface-variant" data-sf-static data-side="right" tabindex="-1" title type="button">
+
+<sf-icon aria-hidden="true" filled="false" icon="right_panel_close" root-class="pointer-events-none" style="display: contents;" weight="400"><i aria-hidden="true" class="sf-icon sf-icon--weight-regular pointer-events-none" data-sf-static>right_panel_close</i></sf-icon>
+</button>
+</sf-button-icon>
 <sf-button-icon appearance="ghost" aria-expanded="false" aria-haspopup="dialog" aria-label="Справка" class="sf-editor-help-open" data-sf-size-relative icon="help" scheme="on-surface-variant" size="1/2" style="display: contents;" title="Справка">
-<button aria-expanded="false" aria-haspopup="dialog" aria-label="Справка" class="sf-icon-button sf-icon-button--size-1/2 sf-icon-button--icon sf-icon-button--ghost flex items-cross-center sf-icon-button--on-surface-variant" data-sf-static tabindex="0" title type="button">
+<button aria-expanded="false" aria-haspopup="dialog" aria-label="Справка" class="sf-icon-button sf-icon-button--size-1/2 sf-icon-button--icon sf-icon-button--ghost flex items-cross-center sf-icon-button--on-surface-variant" data-sf-static tabindex="-1" title type="button">
 
 <sf-icon aria-hidden="true" filled="false" icon="help" root-class="pointer-events-none" style="display: contents;" weight="400"><i aria-hidden="true" class="sf-icon sf-icon--weight-regular pointer-events-none" data-sf-static>help</i></sf-icon>
 </button>
@@ -158,6 +170,7 @@
 
 </label>
 </sf-input>
+<div class="sf-editor-left-list scrollbar-thin scrollbar-flush scrollbar-square">
 
 <section aria-labelledby="sf-editor-h-favourites" class="sf-editor-group"><h3 class="sf-editor-heading" id="sf-editor-h-favourites"><sf-icon aria-hidden="true" data-sf-size-relative icon="star" size="1/3" style="display: contents;"><i aria-hidden="true" class="sf-icon sf-icon--size-1/3" data-sf-static>star</i></sf-icon><span>Избранное</span></h3><p class="sf-editor-hint sf-editor-empty-list">Отметьте блок звёздочкой — он появится здесь.</p></section>
 
@@ -268,6 +281,7 @@
 </section>
 
 <p class="sf-editor-hint sf-editor-library-hint">Перетащите на страницу или нажмите, чтобы добавить</p>
+</div>
 
 </div>
 </aside>
@@ -284,7 +298,6 @@
 <div aria-hidden="true" class="sf-editor-allowed"></div>
 <div aria-hidden="true" class="sf-editor-drop" hidden></div>
 <div aria-label="Действия с блоком" class="sf-editor-gutter" hidden role="region"></div>
-<div aria-hidden="true" class="sf-editor-gutter-hint" hidden></div>
 
 <div aria-label="Выбранный блок" class="sf-editor-toolbar" hidden role="region" style="visibility: hidden;"></div>
 

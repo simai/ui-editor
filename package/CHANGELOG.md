@@ -52,7 +52,13 @@ built against the SIMAI Framework candidate ui-source 0efe6945d
 - The guide: «Стандарт блоков» (E8).
 - The scenario stand takes a built Framework candidate (`FW_DISTR`).
 
-## 1.9.0 (awaiting the desk)
+## 1.9.0 — 2026-12-11
+
+`sf-editor` 1.9.0 (head dd86f86, accepted by the acceptance desk after a
+narrow check of round 2's returns), released over the SIMAI Framework pair
+`ui-3d3993ba74b4` (group build 29; ui-source `17d034ea8`; npm
+`@simai-studio/ui@5.20261210.611`), the pair of 1.8.x. Evidence: ui-control
+`control/evidence/2026-12-11-editor-1.9.0`.
 
 Study S2, option A (owner 2026-12-10: the current behaviour, put in order)
 and E7 of the block standard plan.
@@ -117,8 +123,36 @@ C16):
   modes (B9); the structure is the compact tree, size 1/2 (B8); a
   catalogue row is one item — the whole row takes the hover and the focus
   ring, the name draws no plate of its own (B14).
+- The desktop screen is one white sheet; the frame is drawn only in the
+  tablet and phone previews (owner, S3 A2). The library's favourite star
+  is the Framework's plain toggle with one stable name, and a favourite's
+  star stays seen in its row.
 
-## Unreleased — 1.8.2
+Narrow check (desk return 2):
+
+- At every width below the wide layout the notice («Блок удалён», «Блок
+  перемещён», a refusal) takes the status line under the canvas; the path's
+  crumbs give way to it while it stands (2.4 s), and it is at least
+  2 × `--sf-space-7` wide.
+- A catalogue row draws one focus ring: the name's button inside it takes
+  none by its focus tokens.
+- + and the grip stand at once beside the block, with no glide (all widths,
+  reduced motion too), so a quick click on a block's first line reaches the
+  text and puts the caret there instead of opening the catalogue.
+
+## 1.8.2 — 2026-12-10
+
+`sf-editor` 1.8.2 (head e2d2cd9, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0 and 1.8.1. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.2`.
+
+For hosts: a host may pass `printedTypes` (owner option A, 2026-12-10).
+The editor then offers only the listed types; a stored block the site no
+longer prints is kept, marked «Не на сайте» and stays editable; the parts
+of a block follow their parent. The guide is `guide/connection.md` (site
+`site/content/ru/guide/connection.md`). With no `printedTypes` nothing
+changes.
 
 The catalogue filter, agreed by the owner (option A: the name
 `printedTypes`, families with `.*`, the page's frame always stands).
@@ -141,10 +175,20 @@ The catalogue filter, agreed by the owner (option A: the name
   is offered, the warning says so.
 - File versions 1.8.2.
 
-## Unreleased — 1.8.1
+## 1.8.1 — 2026-12-10
+
+`sf-editor` 1.8.1 (head be64089, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.1`.
 
 Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
 (Larena 1.7.69).
+
+For Larena: a page saved earlier with an empty code, formula, diagram or
+HTML block now refuses to save until the block is filled or removed. The
+page opens and stays editable; the block stands as a plate marked
+«Не заполнен» and the save line names the block and the field.
 
 - A block that fails the Framework's check no longer stops the page (owner
   test: a Formula inserted from the catalogue made the page read-only,

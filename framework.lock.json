@@ -3,7 +3,7 @@
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
   "pair": "ui-3d3993ba74b4",
-  "pinned_on": "2026-12-10",
+  "pinned_on": "2026-12-11",
   "ui": {
     "repository": "simai/ui",
     "commit": "3d3993ba74b48c049129ddb3ad67d694e56cfb84",
@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-04c5ff58ceb2",
-    "version": "1.8.0",
+    "release": "editor-3433c328546d",
+    "version": "1.9.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "04c5ff58ceb2d50f078a75e4d3c8cedd3ecb9ebc"
+      "commit": "3433c328546d46c22ffcfcd7b367eaa2df416247"
     },
-    "release_lock": "contracts/releases/editor-04c5ff58ceb2.lock.json",
+    "release_lock": "contracts/releases/editor-3433c328546d.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "f2127361ed3b703d9d556fdd0affdebe6ca1953ad47fc01e8a6c2781f955d43a",
+    "receipt_sha256": "3a3ea13e6da755b18f4f58859ddb8041ae0c668c80608c1fd287b7b6dc1d5803",
     "built_over": "ui-3d3993ba74b4",
     "core_runtime": ">=1.43.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,30 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-3d3993ba74b4",
+      "npm": "5.20261210.611",
+      "package": "editor-c14d901fe63b",
+      "pinned_on": "2026-12-10",
+      "replaced_on": "2026-12-11",
+      "why": "editor 1.9.0 (editor-3433c328546d) over the same pair ui-3d3993ba74b4: S2 option A canvas in order, E7 lengths from the Framework, Framework layers, the white sheet, owner remarks"
+    },
+    {
+      "pair": "ui-3d3993ba74b4",
+      "npm": "5.20261210.611",
+      "package": "editor-4a6ec166c121",
+      "pinned_on": "2026-12-10",
+      "replaced_on": "2026-12-10",
+      "why": "editor 1.8.2 (editor-c14d901fe63b) over the same pair ui-3d3993ba74b4: printedTypes, the types a host's site prints (owner option A)"
+    },
+    {
+      "pair": "ui-3d3993ba74b4",
+      "npm": "5.20261210.611",
+      "package": "editor-04c5ff58ceb2",
+      "pinned_on": "2026-12-10",
+      "replaced_on": "2026-12-10",
+      "why": "editor 1.8.1 (editor-4a6ec166c121) over the same pair ui-3d3993ba74b4: required text must be filled to save, a failing block put aside as a plate, hideable side panels; carries the 1.7.3 repair"
+    },
     {
       "pair": "ui-8c775096829b",
       "npm": "5.20261208.1129",
