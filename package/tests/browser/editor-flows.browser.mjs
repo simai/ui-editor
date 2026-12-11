@@ -553,6 +553,38 @@ try {
   });
   check('R3-6: the phone preview is on the same white as the page, its text off the device edge', device.screen === 'phone' && device.canvas === device.frame && device.inset > 4, device);
   await page.close();
+
+  // 1.12.0 (owner 2026-12-11, remark 4): the arrows go across text blocks while typing.
+  page = await open();
+  at = await box(page, 'p1');
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(100);
+  await page.keyboard.press(END);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(150);
+  check('↓ on the last line goes into the next text block', (await state(page)).typing === 'p2', await state(page));
+  await page.keyboard.type('Z');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  const zAt = textOf(find(now.root, 'p2')).indexOf('Z');
+  check('… with the caret at about the same horizontal place, not at the start', zAt > 10, textOf(find(now.root, 'p2')));
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(150);
+  check('↑ on the first line goes into the text block before', (await state(page)).typing === 'p1', await state(page));
+  await page.keyboard.press(HOME);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(150);
+  await page.keyboard.type('!');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  check('← at a text\'s start goes to the end of the block before', (await state(page)).typing === 'h1' && textOf(find(now.root, 'h1')) === 'Title of the page!', {state: await state(page), h1: textOf(find(now.root, 'h1'))});
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.type('<');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  check('→ at a text\'s end goes to the start of the block after', (await state(page)).typing === 'p1' && textOf(find(now.root, 'p1')).startsWith('<'), {state: await state(page), p1: textOf(find(now.root, 'p1'))});
+  await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));
   await browser.close();

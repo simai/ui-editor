@@ -20,7 +20,7 @@ import {elementFromManifest} from "../../core/js/element-manifest";
 import Composition, {EDITOR_FIELD_WORDS, EDITOR_WORDS_OWNER} from "./js/composition.mjs";
 import {CATALOGUE_GROUPS, catalogueEntry} from "./js/composition.mjs";
 import {isComposed} from "./js/composition.mjs";
-import {readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "./js/composition.mjs";
+import {inlineLength, readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "./js/composition.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
 import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
@@ -2229,6 +2229,12 @@ class SfEditor extends EditorElement {
             }
             return;
         }
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key) && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
+            && this.crossBlock(id, key)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         if (key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             event.stopPropagation();
@@ -2249,6 +2255,93 @@ class SfEditor extends EditorElement {
                 this.afterDraw(() => this.activate(result.id, result.offset));
             }
         }
+    }
+
+    /**
+     * The arrows across blocks while typing (owner 2026-12-11, 1.12.0): ↑ on
+     * a text's first line and ↓ on its last go to the text block before or
+     * after, the caret at the same horizontal place; ← at a text's start and
+     * → at its end go to that block's end or start. A block with no text on
+     * the way is chosen. Returns whether the key was taken.
+     */
+    crossBlock(id, key) {
+        const element = this.sessionElement;
+        const selection = this.ownerDocument.getSelection();
+        if (!element || !selection?.rangeCount || !selection.isCollapsed) return false;
+        const back = key === "ArrowUp" || key === "ArrowLeft";
+        if (key === "ArrowLeft" || key === "ArrowRight") {
+            const offset = this.caretOffset();
+            const length = inlineLength(this.model.textOf(id, "content"));
+            if (back ? offset !== 0 : offset !== "end" && offset < length) return false;
+        } else if (!this.caretOnEdgeLine(element, selection.getRangeAt(0), back)) return false;
+        const order = this.readingOrder();
+        const at = order.indexOf(id);
+        const target = at === -1 ? null : order[at + (back ? -1 : 1)];
+        if (!target) return false;
+        const caret = selection.getRangeAt(0).getClientRects()[0] ?? null;
+        const x = caret ? caret.left : null;
+        if (this.model.typesOnCanvas(target) && this.textElement(target)) {
+            this.activate(target, back ? "end" : 0);
+            if (x !== null && (key === "ArrowUp" || key === "ArrowDown")) this.caretAtX(this.textElement(target), x, back);
+            this.textElement(target)?.scrollIntoView?.({block: "nearest", inline: "nearest"});
+            return true;
+        }
+        this.finishSession();
+        this.choose(target);
+        this.canvasElement?.focus({preventScroll: true});
+        this.blockElement(target)?.scrollIntoView?.({block: "nearest", inline: "nearest"});
+        return true;
+    }
+
+    /** Whether a collapsed caret stands on its text's first line (top) or last line (else). */
+    caretOnEdgeLine(element, range, top) {
+        const caret = range.getClientRects()[0];
+        const all = this.ownerDocument.createRange();
+        all.selectNodeContents(element);
+        const lines = all.getClientRects();
+        if (!caret || !lines.length) return top ? this.caretOffset() === 0 : true;
+        const height = Number.parseFloat(getComputedStyle(element).lineHeight) || caret.height || 16;
+        return top ? caret.top < lines[0].top + height / 2 : caret.bottom > lines[lines.length - 1].bottom - height / 2;
+    }
+
+    /** The caret at x on a text's last line (last) or first line. */
+    caretAtX(element, x, last) {
+        if (!element) return;
+        const all = this.ownerDocument.createRange();
+        all.selectNodeContents(element);
+        const lines = all.getClientRects();
+        if (!lines.length) return;
+        const line = last ? lines[lines.length - 1] : lines[0];
+        const box = element.getBoundingClientRect();
+        const left = Math.min(Math.max(x, box.left + 1), box.right - 1);
+        const y = line.top + line.height / 2;
+        const document = this.ownerDocument;
+        let range = null;
+        if (typeof document.caretPositionFromPoint === "function") {
+            const position = document.caretPositionFromPoint(left, y);
+            if (position) {
+                range = document.createRange();
+                range.setStart(position.offsetNode, position.offset);
+            }
+        } else if (typeof document.caretRangeFromPoint === "function") range = document.caretRangeFromPoint(left, y);
+        if (!range || !element.contains(range.startContainer)) return;
+        range.collapse(true);
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+
+    /** The blocks the arrows step through, in reading order: content blocks with text, and content blocks with no blocks inside; none locked. */
+    readingOrder() {
+        const order = [];
+        const visit = (node) => {
+            const inside = Object.values(node.slots ?? {}).flat().filter(Boolean);
+            const content = node !== this.model.doc.root && !String(node.type).startsWith("layout.");
+            if (content && !this.model.lockOf(node.id) && (!inside.length || this.model.typesOnCanvas(node.id))) order.push(node.id);
+            inside.forEach(visit);
+        };
+        visit(this.model.doc.root);
+        return order;
     }
 
     history(direction) {
