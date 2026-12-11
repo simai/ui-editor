@@ -1205,6 +1205,8 @@ class SfEditor extends EditorElement {
      */
     markBlank(element, id) {
         if (element.tagName === "HR" || element.querySelector("hr, img, svg, video, iframe, input, textarea, select, button, .sf-editor-empty")) return;
+        // A Framework part draws itself after the page (a form's fields): not blank.
+        if ([...element.querySelectorAll("*")].some((part) => part.localName.includes("-") && part.localName !== "sf-icon")) return;
         if (element.textContent.trim() || element.offsetHeight >= 8) return;
         const type = this.model.node(id)?.type;
         if (!type) return;

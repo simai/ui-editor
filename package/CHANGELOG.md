@@ -38,6 +38,14 @@ core.runtime 1.84.0); released after the Framework releases it (GB31).
   - developer mode (`developer` attribute or property, off by default): a
     field's Framework classes, the parameter sets card, the classes field and
     the JSON and HTML tabs show only there; an author sees none of them.
+- The set needs core.runtime 1.84.0 or newer (`set.json`, was 1.43.0): the
+  F5 block standard (converts_to, quick). Catalogue names are one line cut by
+  the Framework's `overflow="truncate"`, the whole name in its tooltip (as
+  1.10.0 over buttons 1.24.0).
+- Round 4 (desk return): the device edge of the tablet and phone preview
+  is drawn with the border system's hairline step (`--sf-px`, as its
+  `.outline` and `.border`), not the context width that is 0; the gear's
+  and the panel's field labels go on a second line instead of being cut.
 
 ## Unreleased — 1.10.0
 

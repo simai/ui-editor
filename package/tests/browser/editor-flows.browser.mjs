@@ -515,8 +515,10 @@ try {
   await page.waitForTimeout(250);
   const sheet = await page.evaluate(() => {
     const quick = document.querySelector('#editor .sf-editor-quick');
-    return {background: quick ? getComputedStyle(quick).backgroundColor : null, classes: quick?.querySelectorAll('.sf-editor-utility').length ?? -1, text: quick?.textContent ?? ''};
+    const cut = [...(quick?.querySelectorAll('.sf-editor-field-label') ?? [])].filter((label) => label.scrollWidth > label.clientWidth + 1).map((label) => label.textContent.trim());
+    return {background: quick ? getComputedStyle(quick).backgroundColor : null, classes: quick?.querySelectorAll('.sf-editor-utility').length ?? -1, text: quick?.textContent ?? '', cut, labels: quick?.querySelectorAll('.sf-editor-field-label').length ?? 0};
   });
+  check('round 4: the gear\'s field labels read whole, none cut', sheet.labels > 0 && sheet.cut.length === 0, sheet.cut);
   check('R3-2: the gear\'s sheet is opaque, so the frame never shows through', sheet.background !== null && !/rgba\(\d+, \d+, \d+, 0\)|transparent/u.test(sheet.background), sheet.background);
   check('R3-8: no Framework class lines for an author', sheet.classes === 0 && !/SIMAI Framework/u.test(sheet.text), sheet);
   // R3-3: «All settings» opens the docked right panel even when it was closed, on Parameters.
@@ -548,10 +550,11 @@ try {
     const canvas = document.querySelector('#editor .sf-editor-canvas');
     const frame = document.querySelector('#editor .sf-editor-frame');
     const p = document.querySelector('#editor [data-sf-composition-id="p1"]');
-    return {screen: frame?.dataset.screen, canvas: getComputedStyle(canvas).backgroundColor, frame: getComputedStyle(frame).backgroundColor,
+    return {screen: frame?.dataset.screen, canvas: getComputedStyle(canvas).backgroundColor, frame: getComputedStyle(frame).backgroundColor, edge: parseFloat(getComputedStyle(frame).outlineWidth), edgeStyle: getComputedStyle(frame).outlineStyle,
       inset: p ? p.getBoundingClientRect().left - frame.getBoundingClientRect().left : null};
   });
   check('R3-6: the phone preview is on the same white as the page, its text off the device edge', device.screen === 'phone' && device.canvas === device.frame && device.inset > 4, device);
+  check('round 4: the device edge is drawn, a dashed line wider than 0', device.edge >= 1 && device.edgeStyle === 'dashed', device);
   await page.close();
 
   // 1.12.0 (owner 2026-12-11, remark 4): the arrows go across text blocks while typing.
