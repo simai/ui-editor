@@ -6,7 +6,7 @@ pages before products take them: the email editor (`simai/ui-mail`), Larena's
 layout editor and documentation editing in Docara.
 
 **Status: one block editor, C2**, since 2026-12-10 on Framework
-`ui-3d3993ba74b4` and the set `editor` 1.9.0 (`editor-3433c328546d`, this
+`ui-a5e1e66db743` and the set `editor` 1.10.0 (`editor-59efb6a5f55a`, this
 repository's `package/`; no Pro package): a page is one Composition Document,
 layout and text in one tree, edited by `sf-editor` (the owner's decision of
 2026-11-03). The shell gives it the page, the demo site's own blocks, the
