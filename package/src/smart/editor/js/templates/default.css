@@ -873,6 +873,41 @@
     cursor: pointer;
   }
 
+  /* A file link: the plate stands in the link's words. */
+  [data-sf-editor-media-line] > :not(.sf-editor-media-empty) {
+    display: none;
+  }
+
+  [data-sf-editor-media-line] > .sf-editor-media-empty {
+    position: static;
+    flex-direction: row;
+    display: inline-flex;
+    padding: var(--sf-space-1\/4) var(--sf-space-1\/2);
+    border-radius: var(--sf-radius-1\/2);
+  }
+
+  /* A block that draws nothing says its name and how to fill it. */
+  .sf-editor-page [data-sf-editor-blank] {
+    min-block-size: var(--sf-space-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: var(--sf-border--width) dashed var(--sf-outline);
+    border-radius: var(--sf-radius-1\/2);
+  }
+
+  .sf-editor-page [data-sf-editor-blank]::before {
+    content: attr(data-sf-editor-blank);
+    color: var(--sf-on-surface-variant);
+    font-family: var(--sf-text--family);
+    font-size: var(--sf-text--size-1\/2);
+    line-height: var(--sf-text--height-1\/2);
+  }
+
+  .sf-editor-page [data-sf-editor-blank] > * {
+    display: none;
+  }
+
   .sf-editor-media-empty:hover,
   .sf-editor-media-empty[data-over] {
     border-color: var(--sf-editor-accent);

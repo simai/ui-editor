@@ -729,6 +729,7 @@ class SfEditor extends EditorElement {
             }
             if (this.offending?.includes(id)) element.classList.add("sf-editor-offending");
             if (!lock && !this.model.isForeign(id)) this.markEmptyMedia(element, id);
+            if (!lock && !putAside) this.markBlank(element, id);
             if (hidden.has(id)) {
                 element.classList.add("sf-editor-hidden-here");
                 element.dataset.sfEditorHidden = this.sfWord("hidden-here");
@@ -1158,16 +1159,20 @@ class SfEditor extends EditorElement {
         const field = this.formOf(id).find((entry) => entry.media);
         if (!field) return;
         const upload = Boolean(this.mediaHost) && !this.isReadOnly;
-        const plate = this.ownerDocument.createElement("div");
+        // A picture takes an image; a file link takes any file and is a line,
+        // so its plate stands in its words instead of over a frame.
+        const image = field.key === "src";
+        if (!image) figure.dataset.sfEditorMediaLine = "";
+        const plate = this.ownerDocument.createElement(image ? "div" : "span");
         plate.className = "sf-editor-media-empty";
         plate.dataset.sfEditorMedia = id;
         plate.dataset.sfEditorMediaField = field.key;
         const icon = this.ownerDocument.createElement("sf-icon");
-        icon.setAttribute("icon", "add_photo_alternate");
-        icon.setAttribute("size", "1");
+        icon.setAttribute("icon", image ? "add_photo_alternate" : "upload_file");
+        icon.setAttribute("size", image ? "1" : "1/2");
         icon.setAttribute("aria-hidden", "true");
         const words = this.ownerDocument.createElement("span");
-        words.textContent = this.sfWord(upload ? "media-empty-drop" : "media-empty-address");
+        words.textContent = this.sfWord(`${image ? "media" : "file"}-empty-${upload ? "drop" : "address"}`);
         plate.append(icon, words);
         if (upload) {
             plate.addEventListener("dragover", (event) => {
@@ -1177,7 +1182,7 @@ class SfEditor extends EditorElement {
             });
             plate.addEventListener("dragleave", () => delete plate.dataset.over);
             plate.addEventListener("drop", (event) => {
-                const file = [...(event.dataTransfer?.files ?? [])].find((entry) => /^image\//u.test(entry.type));
+                const file = [...(event.dataTransfer?.files ?? [])].find((entry) => !image || /^image\//u.test(entry.type));
                 if (!file) return;
                 event.preventDefault();
                 delete plate.dataset.over;
@@ -1188,6 +1193,20 @@ class SfEditor extends EditorElement {
         figure.append(plate);
     }
 
+    /**
+     * A block that draws nothing (an empty HTML block, an empty container)
+     * would be a line no one sees: it says its name and how to fill it
+     * (1.12.0 usability pass). A divider is a line on purpose.
+     */
+    markBlank(element, id) {
+        if (element.tagName === "HR" || element.querySelector("hr, img, svg, video, iframe, input, textarea, select, button")) return;
+        if (element.textContent.trim() || element.offsetHeight >= 8) return;
+        const type = this.model.node(id)?.type;
+        if (!type) return;
+        const slots = Object.keys(this.model.manifestOf(type)?.slots ?? {}).length > 0;
+        element.dataset.sfEditorBlank = this.sfWord(slots ? "blank-slots" : "blank-fields", {vars: {type: this.typeLabel(type)}});
+    }
+
     /** A press on an empty picture: the file picker through the host's upload, else the block's settings. */
     pickMedia(id, key) {
         this.choose(id);
@@ -1195,7 +1214,7 @@ class SfEditor extends EditorElement {
         if (!field || !this.mediaHost || this.isReadOnly) return this.showSettings();
         const input = this.ownerDocument.createElement("input");
         input.type = "file";
-        input.accept = "image/*";
+        if (key === "src") input.accept = "image/*";
         input.hidden = true;
         // Never inside the editor: its own change event would reach the host
         // as if it were the editor's (the Document changed).
