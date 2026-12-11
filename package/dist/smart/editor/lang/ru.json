@@ -349,6 +349,26 @@
     "hide-phone-none": "Этот блок нельзя скрыть по экрану.",
     "hidden-phone-text": "Скрыт на телефоне",
     "shown-phone-text": "Виден везде",
-    "actions-label": "Действия с блоком"
+    "actions-label": "Действия с блоком",
+    "table-label": "Таблица",
+    "table-cell": "Ячейка: строка {row}, столбец {column}",
+    "table-row-before": "Строка выше",
+    "table-row-after": "Строка ниже",
+    "table-column-before": "Столбец слева",
+    "table-column-after": "Столбец справа",
+    "table-row-remove": "Удалить строку",
+    "table-column-remove": "Удалить столбец",
+    "table-done-row-before": "Строка добавлена.",
+    "table-done-row-after": "Строка добавлена.",
+    "table-done-column-before": "Столбец добавлен.",
+    "table-done-column-after": "Столбец добавлен.",
+    "table-done-row-remove": "Строка удалена.",
+    "table-done-column-remove": "Столбец удалён.",
+    "refused-table-min_rows": "В таблице должна остаться хотя бы одна строка.",
+    "refused-table-max_rows": "Больше строк в этой таблице быть не может.",
+    "refused-table-min_columns": "В таблице должен остаться хотя бы один столбец.",
+    "refused-table-max_columns": "Больше столбцов в этой таблице быть не может.",
+    "refused-list-min": "Меньше пунктов здесь быть не может.",
+    "refused-list-max": "Больше пунктов здесь быть не может."
   }
 }

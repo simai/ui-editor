@@ -3,6 +3,7 @@ import {repeat} from "lit/directives/repeat.js";
 import "./default.css";
 import {groupWordKey} from "../catalogue.mjs";
 import {shortcutView} from "../../../../component/kbd/js/shortcut";
+import {KEYMAP} from "../keymap.mjs";
 
 // The editor's frame: the bar (screens, undo, the template, output), the
 // library and the structure on the left, the page in the middle with what
@@ -49,13 +50,13 @@ export function keysText(value, last) {
 /** The keys the editor's words name, in this platform's marks. */
 export function keyWords() {
     return {
-        alt: keysText("alt+up", "").replace(/\+$/u, ""),
-        altShift: keysText("alt+shift+up", "").replace(/\+$/u, ""),
-        undo: keysText("mod+z"),
-        move: keysText("alt+up", "↑↓"),
-        moveTyping: keysText("alt+shift+up", "↑↓"),
-        remove: keysText("backspace"),
-        panels: keysText("mod+\\"),
+        alt: keysText(KEYMAP.up, "").replace(/\+$/u, ""),
+        altShift: keysText(KEYMAP.upTyping, "").replace(/\+$/u, ""),
+        undo: keysText(KEYMAP.undo),
+        move: keysText(KEYMAP.up, "↑↓"),
+        moveTyping: keysText(KEYMAP.upTyping, "↑↓"),
+        remove: keysText(KEYMAP.remove),
+        panels: keysText(KEYMAP.panels),
     };
 }
 
@@ -110,6 +111,7 @@ export function renderEditorTemplate(component) {
                                             @keydown=${(event) => component.onGripKey(event)}></sf-button-icon>
                         </div>
                         ${toolbar(component, view, w)}
+                        ${tableBar(component, w)}
                     </div>
                     ${pathBar(component, view, w)}
                     ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
@@ -136,7 +138,7 @@ function panelToggle(component, side, w) {
     const closed = component.closedPanels?.[side] === true;
     const label = w(closed ? `panel-open-${side}` : `panel-close-${side}`);
     return html`<sf-button-icon class="sf-editor-panel-toggle" data-side=${side} size="1/2" appearance="ghost" scheme="on-surface-variant"
-                    icon=${`${side}_panel_${closed ? "open" : "close"}`} aria-label=${label} title=${`${label} (${keysText("mod+\\")})`}
+                    icon=${`${side}_panel_${closed ? "open" : "close"}`} aria-label=${label} title=${`${label} (${keysText(KEYMAP.panels)})`}
                     aria-pressed=${closed ? "false" : "true"}
                     @click=${() => component.togglePanels(side)}></sf-button-icon>`;
 }
@@ -162,9 +164,9 @@ function bar(component, view, w) {
                 ${view.heading ? html`<span class="sf-editor-title"><strong class="sf-editor-title-name">${view.heading}</strong>${view.caption ? html`<span class="sf-editor-title-caption">${view.caption}</span>` : nothing}</span>` : nothing}
                 ${view.readOnly ? html`<span class="sf-editor-readonly-mark"><sf-icon icon="visibility" size="1/3" aria-hidden="true"></sf-icon><span>${w("read-only")}</span></span>` : nothing}
                 ${view.readOnly && !view.historyOpen ? nothing : html`
-                <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="undo" aria-label=${w("undo-label")} title=${`${w("undo-label")} (${keysText("mod+z")})`}
+                <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="undo" aria-label=${w("undo-label")} title=${`${w("undo-label")} (${keysText(KEYMAP.undo)})`}
                                 ?disabled=${!model.canUndo} @click=${() => component.history("undo")}></sf-button-icon>
-                <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText("shift+mod+z")})`}
+                <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText(KEYMAP.redo)})`}
                                 ?disabled=${!model.canRedo} @click=${() => component.history("redo")}></sf-button-icon>`}
                 ${template && !view.readOnly && (view.layout === "wide" || model.templateEditing) ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
                         icon-start=${model.templateEditing ? "check" : ""} text=${w(model.templateEditing ? "template-done" : "template-edit")}
@@ -423,7 +425,7 @@ function library(component, view, w) {
                         component.openSection(section.id);
                     }}>
                         <sf-icon icon=${section.icon} size="1/2" aria-hidden="true"></sf-icon>
-                        <sf-button class="sf-editor-section-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" text=${component.word(section.labelKey)}
+                        <sf-button class="sf-editor-section-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" overflow="truncate" text=${component.word(section.labelKey)}
                                    aria-label=${w("section-open", {name: component.word(section.labelKey), count: String(section.count)})}
                                    @click=${() => component.openSection(section.id)}></sf-button>
                         <span class="sf-editor-count" aria-hidden="true">${section.count}</span>
@@ -452,7 +454,7 @@ function typeEntry(component, type, w, from = "") {
             <li class="sf-editor-item sf-editor-variant" data-item=${`${item.type}#${item.variant}`} title=${w("item-drag-hint")}
                 @pointerdown=${(event) => component.onLibraryDown(event, item)}>
                 <div class="sf-editor-preview" aria-hidden="true">${skeleton(component.skeleton(item))}</div>
-                <sf-button class="sf-editor-item-name" size="1/3" appearance="ghost" scheme="on-surface" text-position="start" text=${item.label}
+                <sf-button class="sf-editor-item-name" size="1/3" appearance="ghost" scheme="on-surface" text-position="start" overflow="truncate" text=${item.label}
                            @click=${(event) => {
                                if (event.detail === 0) component.insertChoice({type: item.type, variant: item.variant}, null, item);
                            }}></sf-button>
@@ -474,7 +476,7 @@ function rows(component, list, w, {note = (item) => (item.variant ? item.typeLab
                 }}>
                 <sf-icon class="sf-editor-item-icon" icon=${item.icon ?? "widgets"} size="1/2" aria-hidden="true"></sf-icon>
                 <span class="sf-editor-item-text">
-                    <sf-button class="sf-editor-item-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" text=${item.label}
+                    <sf-button class="sf-editor-item-name" size="1/2" appearance="ghost" scheme="on-surface" text-position="start" overflow="truncate" text=${item.label}
                                @click=${(event) => {
                                    if (event.detail === 0) component.insertChoice({type: item.type, ...(item.variant ? {variant: item.variant} : {})}, null, item);
                                }}></sf-button>
@@ -556,16 +558,46 @@ function toolbar(component, view, w) {
                                 aria-label=${w("grip-label")} title=${w("grip-label")} aria-haspopup="menu"
                                 @pointerdown=${(event) => component.onToolbarGrip(event)}
                                 @keydown=${(event) => component.onGripKey(event, node.id)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_upward" aria-label=${w("menu-up")} title=${`${w("menu-up")} (${keysText("alt+up")})`}
+                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_upward" aria-label=${w("menu-up")} title=${`${w("menu-up")} (${keysText(KEYMAP.up)})`}
                                 ?disabled=${!at || at.first} @click=${() => component.moveBy(node.id, -1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_downward" aria-label=${w("menu-down")} title=${`${w("menu-down")} (${keysText("alt+down")})`}
+                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_downward" aria-label=${w("menu-down")} title=${`${w("menu-down")} (${keysText(KEYMAP.down)})`}
                                 ?disabled=${!at || at.last} @click=${() => component.moveBy(node.id, 1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="content_copy" aria-label=${w("menu-duplicate")} title=${`${w("menu-duplicate")} (${keysText("mod+d")})`}
+                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="content_copy" aria-label=${w("menu-duplicate")} title=${`${w("menu-duplicate")} (${keysText(KEYMAP.duplicate)})`}
                                 @click=${() => component.run(component.model.duplicate(node.id), "duplicated-text")}></sf-button-icon>
                 <sf-button-icon class="sf-editor-toolbar-more" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="more_horiz" aria-label=${w("menu-more")} title=${w("menu-more")} aria-haspopup="menu"
                                 @click=${(event) => component.openGripMenu(node.id, event.currentTarget)}></sf-button-icon></div>` : nothing}
         </div>
     `;
+}
+
+/**
+ * The bar of the table whose cell has the caret (the block standard: a
+ * table edited in place): rows above and below, columns before and after,
+ * the row or the column removed. The table's limits refuse in the status line.
+ */
+function tableBar(component, w) {
+    const focus = component.fieldFocus;
+    const parts = focus ? focus.path.split(".") : [];
+    const cell = parts.length === 3 && component.model.fieldAt(focus.id, focus.path)?.kind === "cell";
+    if (!cell) return html`<div class="sf-editor-tablebar" hidden></div>`;
+    const [key, row, column] = [parts[0], Number(parts[1]), Number(parts[2])];
+    const act = (op) => (event) => {
+        event.preventDefault();
+        component.tableAction(focus.id, key, op, row, column);
+    };
+    const keep = (event) => event.preventDefault();
+    const button = (op, icon) => html`<sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon=${icon}
+        aria-label=${w(`table-${op}`)} title=${w(`table-${op}`)} @pointerdown=${keep} @mousedown=${keep} @click=${act(op)}></sf-button-icon>`;
+    return html`
+        <div class="sf-editor-tablebar" role="toolbar" aria-label=${w("table-label")}>
+            ${button("row-before", "add_row_above")}
+            ${button("row-after", "add_row_below")}
+            ${button("column-before", "add_column_left")}
+            ${button("column-after", "add_column_right")}
+            <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
+            ${button("row-remove", "delete_sweep")}
+            ${button("column-remove", "remove_selection")}
+        </div>`;
 }
 
 // ------------------------------------------------------------ the path

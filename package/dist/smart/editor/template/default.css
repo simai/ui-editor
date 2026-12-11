@@ -806,6 +806,14 @@
     cursor: text;
   }
 
+  /* A code field fills its block's line, so an empty one takes a press and
+     the caret (desk return R3, 1.10.0: a new code block's field was 0 wide). */
+  .sf-editor-page pre > code[data-sf-editor-field] {
+    display: block;
+    min-block-size: 1lh;
+    cursor: text;
+  }
+
   .sf-editor-page [data-placeholder]:empty::before {
     content: attr(data-placeholder);
     color: var(--sf-on-surface-variant);
@@ -1040,6 +1048,54 @@
     font-size: var(--sf-editor-small);
     line-height: var(--sf-editor-small-height);
     white-space: nowrap;
+  }
+
+  /* The table's own bar while a cell has the caret (block standard, 1.10.0):
+     the floating bar's surface, never over the page's text. */
+  .sf-editor-tablebar {
+    position: absolute;
+    z-index: var(--sf-layer--sticky);
+    display: flex;
+    align-items: center;
+    gap: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/4);
+    border: var(--sf-border--width) solid var(--sf-outline-variant);
+    border-radius: var(--sf-radius-1);
+    background: var(--sf-surface-popup);
+    box-shadow: var(--sf-shadow-overlay);
+    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
+    visibility: hidden;
+  }
+
+  .sf-editor-tablebar[hidden] {
+    display: none;
+  }
+
+  .sf-editor-tablebar-sep {
+    align-self: stretch;
+    inline-size: var(--sf-border--width);
+    margin-inline: var(--sf-space-1\/4);
+    background: var(--sf-outline-variant);
+  }
+
+  /* A field typed in place: a quiet outline where the caret is, no other chrome. */
+  .sf-editor-page [data-sf-editor-field]:focus {
+    outline: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
+    outline-offset: var(--sf-focus--offset);
+  }
+
+  .sf-editor-page [data-sf-editor-field]:empty::before {
+    content: "\200b";
+  }
+
+  /* A formula or a diagram the site cannot draw here: its source, typed in place. */
+  .sf-editor-page .sf-editor-drawn > pre {
+    margin: 0;
+    padding: var(--sf-space-1\/2);
+    border-radius: var(--sf-radius-1);
+    background: var(--sf-surface-container);
+    font-family: var(--sf-code--font-family, monospace);
+    white-space: pre-wrap;
   }
 
   .sf-editor-toolbar-row {
