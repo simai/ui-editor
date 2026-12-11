@@ -752,7 +752,9 @@ class SfEditor extends EditorElement {
             if (node.slots?.[slot]?.length) continue;
             // A place that takes nothing (the block standard's accepts: "none") is never offered.
             if (rule?.accepts === "none") continue;
-            const container = ["layout.area", "layout.region"].includes(node.type) && slot === "default";
+            // An empty page (nothing at all) starts as the empty page's own line (S3).
+            const page = node.type === "layout.page" && slot === "default" && node.id === this.model.doc.root.id;
+            const container = page || (["layout.area", "layout.region"].includes(node.type) && slot === "default");
             const marked = [...element.querySelectorAll(`[data-sf-composition-slot="${cssEscape(slot)}"]`)]
                 .find((candidate) => candidate.closest(`[${ID}]`) === element);
             // Nested places (E4): a place the renderer marks where it stands is offered there, empty_key or not.
@@ -768,9 +770,9 @@ class SfEditor extends EditorElement {
             place.dataset.sfEditorEmpty = node.id;
             place.dataset.sfEditorSlot = slot;
             const words = this.ownerDocument.createElement("span");
-            if (container && !rule?.empty_key && this.model.accepts(node.id, slot, "content.paragraph")) {
+            if (container && !rule?.empty_key && (page || this.model.accepts(node.id, slot, "content.paragraph"))) {
                 // An empty section or column: the plain start line (S3).
-                place.dataset.sfEditorStart = "";
+                place.dataset.sfEditorStart = page ? "page" : "";
                 words.textContent = this.sfWord("start-line");
                 place.append(words);
             } else {
@@ -1552,7 +1554,8 @@ class SfEditor extends EditorElement {
             const place = this.model.placeInside(empty.dataset.sfEditorEmpty, empty.dataset.sfEditorSlot || undefined);
             // An empty section or column: a press gives a paragraph at once
             // (S3 start line); a named place (a picture) offers its catalogue.
-            if (empty.dataset.sfEditorStart !== undefined) this.insertChoice({type: "content.paragraph"}, place);
+            if (empty.dataset.sfEditorStart === "page") this.run(this.model.startPage(), "inserted-text");
+            else if (empty.dataset.sfEditorStart !== undefined) this.insertChoice({type: "content.paragraph"}, place);
             else this.openCatalogue(empty, place, "plus");
             return;
         }
@@ -2099,6 +2102,12 @@ class SfEditor extends EditorElement {
             this.helpOpen = null;
             this.refresh();
             this.querySelector(".sf-editor-help-open button")?.focus();
+            return;
+        }
+        // The gear's quick fields close on Escape wherever the focus is (S3).
+        if (this.quickFor && key === "Escape") {
+            event.preventDefault();
+            this.closeQuick(true);
             return;
         }
         if (pressed(event, KEYMAP.undo) && !inPanel) {

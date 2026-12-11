@@ -288,7 +288,7 @@ export function normalizeRights(rights) {
 // a change after which the Document fails Composition.validate where it did
 // not fail before is undone before anyone hears of it and refused as
 // 'invalid' (a list item dragged out of its list, a required field cleared).
-const MUTATORS = ["convert", "setVariant", "addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
+const MUTATORS = ["startPage", "convert", "setVariant", "addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
 
 export class EditorModel {
     /**
@@ -1151,6 +1151,25 @@ export class EditorModel {
             return done({id: caret, offset: 0});
         }
         return refused("none");
+    }
+
+    /**
+     * A page with nothing at all starts as the empty page does (S3 start
+     * line): a section, its area and a paragraph to type in.
+     */
+    startPage() {
+        const root = this.doc.root;
+        if (root?.type !== "layout.page" || root.slots?.default?.length) return refused("place");
+        if (this.placeLock(root.id)) return refused(this.placeLock(root.id));
+        const line = {id: this.next(), type: "content.paragraph", data: {content: []}};
+        const area = {id: this.next(), type: "layout.area", slots: {default: [line]}};
+        const section = {id: this.next(), type: "layout.section", props: {width: "normal"}, slots: {default: [area]}};
+        this.remember();
+        root.slots = {...(root.slots ?? {}), default: [section]};
+        this.selected = line.id;
+        this.typing = this.typingTarget(line);
+        this.changed("insert", {id: line.id});
+        return done({id: line.id, typing: Boolean(this.typing)});
     }
 
     /**

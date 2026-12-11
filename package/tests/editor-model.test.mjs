@@ -1203,4 +1203,11 @@ test("S3: a block's variant is chosen after the insert while it is untouched; a 
     assert.equal(model.convert(at.id, "paragraph").ok, true);
     assert.equal(model.node(at.id).type, "content.paragraph");
     assert.equal(model.convert(at.id, "paragraph").ok, false, "a block does not become its own kind");
+    model.undo();
+    assert.equal(model.node(at.id).type, "content.heading", "one undo returns the block before the conversion");
+    const bare = editor({document: {...emptyDocument("bare"), root: {id: "root", type: "layout.page", slots: {default: []}}}});
+    const started = bare.startPage();
+    assert.equal(started.ok, true);
+    assert.equal(bare.node(started.id).type, "content.paragraph");
+    assert.equal(bare.typing?.id, started.id, "the caret is in the new line at once");
 });
