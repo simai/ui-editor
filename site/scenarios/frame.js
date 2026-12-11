@@ -203,7 +203,17 @@ async function inlinePage() {
   document.addEventListener('sf-inline-editor-cancel', (event) => say(`sf-inline-editor-cancel · ${event.detail.id}`));
 }
 
+// 1.12.0, owner remarks 4 and 5: text blocks to cross with the arrows, and an empty picture.
+const remarks112 = () => pageOf('remarks-1120', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Стрелки и пустая картинка')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Поставьте каретку в этот абзац и нажмите ↓ на последней строке: каретка перейдёт в следующий абзац на том же месте по горизонтали. ↑ на первой строке — в блок выше.')}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('В начале строки ← уводит в конец блока выше, в конце строки → — в начало блока ниже. Блок без текста по пути просто выбирается.')}},
+  {id: 'f1', type: 'content.figure', data: {}},
+  {id: 'p3', type: 'content.paragraph', data: {content: text('Выше — пустая картинка: перетащите на неё файл изображения или нажмите и выберите файл. Файл остаётся только в этой вкладке.')}},
+]);
+
 const run = {
+  'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
   long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
   save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),
