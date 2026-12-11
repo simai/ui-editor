@@ -42,6 +42,7 @@
     "favourite": "Favourite: {name}",
     "favourites": "Favourites",
     "favourites-empty": "Star a block and it shows up here.",
+    "gear-label": "Block settings",
     "grip-label": "Drag to move, press for the menu",
     "gutter-hint": "Drag ⠿ to move a block · press it for the menu",
     "gutter-label": "Block actions",

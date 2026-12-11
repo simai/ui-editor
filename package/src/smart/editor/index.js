@@ -336,7 +336,6 @@ class SfEditor extends EditorElement {
         this.pageObserver?.disconnect();
         this.pageObserver = null;
         cancelAnimationFrame(this.pageFrame);
-        clearTimeout(this.gutterTimer);
         this.watchedToolbar = null;
         for (const key of Object.values(this.layerKeys ?? {})) if (key) closeLayer(key, {restoreFocus: false});
         this.layerKeys = null;
@@ -1184,22 +1183,9 @@ class SfEditor extends EditorElement {
         const hover = this.hoverId && this.hoverId !== this.model.selected ? this.blockElement(this.hoverId) : null;
         place(this.querySelector(".sf-editor-hover"), hover, 2);
         const gutter = this.querySelector(".sf-editor-gutter");
-        // The gutter's block was deleted (or moved away): the gutter goes to
-        // the block under the pointer, else to the chosen one -- never stays
-        // hidden until the pointer crosses into another block (1.9.0).
-        if (!this.drag && this.gutterId && !this.blockElement(this.gutterId)) {
-            this.gutterAtPointer(box);
-            // The page settles after a delete (its parts draw, the blocks
-            // below move up): asked again a moment later, so the gutter ends
-            // at the block that is under the pointer then.
-            clearTimeout(this.gutterTimer);
-            this.gutterTimer = setTimeout(() => {
-                if (this.drag || !this.canvasElement) return;
-                const before = this.gutterId;
-                this.gutterAtPointer(this.canvasElement.getBoundingClientRect());
-                if (this.gutterId !== before) this.placeOverlays();
-            }, 160);
-        }
+        // S4 frame a (owner 2026-12-11): + and the grip stand at the frame of
+        // the chosen block, or of the block being typed in; nowhere else.
+        if (!this.drag) this.gutterId = this.frameGutter();
         // The grip stays where it was pressed while it is held.
         const gutterTarget = this.blockElement(this.gutterId);
         if (gutter) {
@@ -1242,55 +1228,26 @@ class SfEditor extends EditorElement {
             bar.style.visibility = "hidden";
             return;
         }
-        // S2 option A (owner 2026-12-10): the bar stays above the block, at
-        // its end, as before; where that would cover text it moves to the
-        // first free side -- below, then above or below at the start, then
-        // beside the page in the canvas's margin. The gap is a space token.
+        // S4 frame a (owner 2026-12-11): the gear stands beside the block's
+        // end at its first line; where there is no room there, above the
+        // block at its end, then below it -- never over text (0 of 64 in the
+        // S4 study). The gap is a space token.
         const rect = chosen.getBoundingClientRect();
-        // Measured in its full form: the margin column is tried only when no side is free.
-        if (bar.dataset.side === "margin") delete bar.dataset.side;
         const height = bar.offsetHeight;
         const width = bar.offsetWidth;
-        const gap = this.space("--sf-space-1\\/2");
-        const frame = this.querySelector(".sf-editor-frame")?.getBoundingClientRect() ?? box;
+        const gap = this.space("--sf-space-1\\/4");
         const end = this.isRtl ? rect.left : rect.right - width;
-        const start = this.isRtl ? rect.right - width : rect.left;
-        const visibleTop = Math.max(rect.top, box.top + gap);
+        const beside = this.isRtl ? rect.left - width - gap : rect.right + gap;
+        const top = Math.max(rect.top, box.top + gap);
         const gutter = this.querySelector(".sf-editor-gutter");
         const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
         const candidates = [
+            {left: beside, top, side: "beside"},
             {left: end, top: rect.top - height - gap, side: "above"},
             {left: end, top: rect.bottom + gap, side: "below"},
-            {left: start, top: rect.top - height - gap, side: "above"},
-            {left: start, top: rect.bottom + gap, side: "below"},
-            {left: this.isRtl ? frame.left - width - gap : frame.right + gap, top: visibleTop, side: "beside"},
-            {left: this.isRtl ? frame.right + gap : frame.left - width - gap, top: visibleTop, side: "beside"},
         ];
-        // A block taller than the canvas: the bar at the top of what shows of it, at its end.
-        if (rect.top < box.top) candidates.splice(2, 0, {left: end, top: box.top + gap, side: "inside"});
-        let spot = this.freeSpot(candidates, {width, height}, box, avoid);
-        let size = {width, height};
-        if (!spot) {
-            // The column in the margin: at the start under the gutter, or at the end.
-            bar.dataset.side = "margin";
-            size = {width: bar.offsetWidth, height: bar.offsetHeight};
-            // Under the gutter, or ending above it near the window's bottom
-            // edge, kept inside what shows of the canvas.
-            const fit = (top) => Math.max(box.top + gap, Math.min(top, box.bottom - size.height - gap));
-            const atStart = this.isRtl ? frame.right + gap : frame.left - size.width - gap;
-            const atEnd = this.isRtl ? frame.left - size.width - gap : frame.right + gap;
-            const under = avoid.length ? Math.max(rect.top, avoid[0].bottom + gap) : rect.top;
-            const over = avoid.length ? avoid[0].top - gap - size.height : rect.bottom - size.height;
-            spot = this.freeSpot([
-                {left: atStart, top: fit(under), side: "margin"},
-                {left: atStart, top: fit(over), side: "margin"},
-                {left: atEnd, top: fit(rect.top), side: "margin"},
-            ], size, box, avoid);
-            if (!spot) {
-                size = {width, height};
-                spot = this.leastCovered(candidates, size, box, avoid);
-            }
-        }
+        const size = {width, height};
+        const spot = this.freeSpot(candidates, size, box, avoid) ?? this.leastCovered(candidates, size, box, avoid);
         Object.assign(bar.style, {
             visibility: "visible",
             insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
@@ -1322,22 +1279,13 @@ class SfEditor extends EditorElement {
         this.toolbarTimer = setTimeout(check, 100);
     }
 
-    /**
-     * The gutter after its block left the page: the block under the pointer;
-     * over the gap the block left (the pointer is then over the area that
-     * held it) the area's block nearest the pointer, never the area whose
-     * start may be out of sight or over text (desk return R1, 1.9.0 round
-     * 2); else the chosen one -- each only where its gutter has room.
-     */
-    gutterAtPointer(box) {
-        const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
-        let under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
-        if (under) under = this.nearestInside(under, this.pointerAt) || under;
-        if (under) this.hoverId = under;
-        const usable = (id) => id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "")
-            && this.gutterSpot(this.blockElement(id), box);
-        this.gutterId = [under && this.gutterFor(under), this.model.selected].find(usable) || "";
+    /** The block whose frame carries + and the grip: the chosen one, or the one typed in, where its place is not locked. */
+    frameGutter() {
+        const typing = this.model.typing?.id;
+        const id = typing ? this.model.place(String(typing).split(":")[0])?.node.id : this.model.selected;
+        return id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "") ? id : "";
     }
+
 
     /** Where a block's gutter can stand: beside its start, else above or below it, never over text; null when nowhere. */
     gutterSpot(target, box) {
@@ -1386,36 +1334,6 @@ class SfEditor extends EditorElement {
         return box && box.height ? box : null;
     }
 
-    /**
-     * Inside a block holding others, the innermost choosable block nearest a
-     * point (by its rows first, then across); "" when it holds none.
-     */
-    nearestInside(id, point) {
-        const element = this.blockElement(id);
-        if (!element || !point) return "";
-        let best = "";
-        let score = Infinity;
-        for (const inner of element.querySelectorAll(`[${ID}]`)) {
-            const innerId = inner.getAttribute(ID);
-            const at = this.model.place(innerId);
-            if (!at || !this.model.choosable(at.node) || innerId === id) continue;
-            const holds = [...inner.querySelectorAll(`[${ID}]`)].some((e) => {
-                const deeper = this.model.place(e.getAttribute(ID));
-                return deeper && deeper.node.id !== innerId && this.model.choosable(deeper.node);
-            });
-            if (holds) continue;
-            const r = inner.getBoundingClientRect();
-            if (!r.width && !r.height) continue;
-            const dy = point.y < r.top ? r.top - point.y : point.y > r.bottom ? point.y - r.bottom : 0;
-            const dx = point.x < r.left ? r.left - point.x : point.x > r.right ? point.x - r.right : 0;
-            const value = dy * 1000 + dx;
-            if (value < score) {
-                score = value;
-                best = innerId;
-            }
-        }
-        return best;
-    }
 
     /**
      * Two blocks one under the other in a text flow with no space between (a
@@ -1593,40 +1511,12 @@ class SfEditor extends EditorElement {
         const block = this.blockAt(event.target);
         const id = block?.id ?? "";
         if (id === this.hoverId) return;
+        // S4 frame a: hover draws only the block's outline; + and the grip
+        // stay at the chosen block's frame.
         this.hoverId = id;
-        const gutter = this.gutterFor(id);
-        if (gutter && !this.model.placeLock(this.model.place(gutter)?.parent?.id ?? "")) this.gutterId = gutter;
-        else if (!gutter) this.gutterId = this.gutterId && this.model.place(this.gutterId) ? this.gutterId : "";
         this.placeOverlays();
     }
 
-    /**
-     * The block whose gutter (+ and grip) a pointer over a block shows: the
-     * hovered one, except over a block that fills the chosen block it stands
-     * in. A section its hero fills has no point of its own, so its grip menu
-     * was the hero's, and «Make a site block» on the chosen section made a
-     * block of the hero alone (G-38); there the gutter stays the chosen
-     * block's. Enter, or a press on the block inside, goes down to it. While
-     * typing, the gutter is the hovered block's.
-     */
-    gutterFor(id) {
-        const chosen = this.model.typing ? "" : this.model.selected;
-        if (!id || !chosen || id === chosen) return id;
-        let inside = false;
-        for (let at = this.model.place(id); at?.parent; at = this.model.place(at.parent.id)) {
-            if (at.parent.id === chosen) {
-                inside = true;
-                break;
-            }
-        }
-        if (!inside) return id;
-        const outer = this.blockElement(chosen)?.getBoundingClientRect();
-        const inner = this.blockElement(id)?.getBoundingClientRect();
-        if (!outer || !inner) return id;
-        const fills = Math.abs(outer.left - inner.left) <= 4 && Math.abs(outer.right - inner.right) <= 4
-            && Math.abs(outer.top - inner.top) <= 4 && Math.abs(outer.bottom - inner.bottom) <= 4;
-        return fills ? chosen : id;
-    }
 
     // ------------------------------------------------------------ pressing on the page
 
@@ -2583,13 +2473,6 @@ class SfEditor extends EditorElement {
         }
     }
 
-    /** The floating bar's grip: a press opens the chosen block's menu, a pull moves it. */
-    onToolbarGrip(event) {
-        const id = this.model.selected;
-        if (event.button !== 0 || !id) return;
-        this.hintUsed();
-        this.startDrag(event, {kind: "move", id});
-    }
 
     onPlus(event) {
         this.hintUsed();

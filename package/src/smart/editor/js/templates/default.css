@@ -1013,32 +1013,18 @@
        end up, so a click as they appear lands where it is aimed. */
   }
 
-  .sf-editor-grip,
-  .sf-editor-toolbar-grip {
+  .sf-editor-grip {
     cursor: grab;
     touch-action: none;
   }
 
 
-  /* The chosen block's floating bar: where it stands, the grip, up, down,
-     duplicate, more. */
+  /* The chosen block's gear on the end of its frame (S4 frame a, owner
+     2026-12-11): a plain button as the gutter's + and grip, no plate. */
   .sf-editor-toolbar {
     position: absolute;
     z-index: var(--sf-layer--sticky);
     display: flex;
-    align-items: center;
-    gap: var(--sf-space-1\/4);
-    padding: var(--sf-space-1\/4);
-    border: var(--sf-border--width) solid var(--sf-outline-variant);
-    border-radius: var(--sf-radius-1);
-    background: var(--sf-surface-popup);
-    box-shadow: var(--sf-shadow-overlay);
-    /* An overlay place (C20): the popup surface and the overlay shadow; dimmed
-       ink on it keeps 4.5:1 in the dark theme. */
-    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
-    font-size: var(--sf-editor-small);
-    line-height: var(--sf-editor-small-height);
-    white-space: nowrap;
   }
 
   /* The table's own bar while a cell has the caret (block standard, 1.10.0):
@@ -1089,48 +1075,13 @@
     white-space: pre-wrap;
   }
 
-  .sf-editor-toolbar-row {
-    display: flex;
-    align-items: center;
-    gap: var(--sf-space-1\/4);
-  }
-
   .sf-editor-toolbar[hidden] {
     display: none;
   }
 
-  /* No free side above, below or beside the block (a short line between
-     close neighbours): the bar stands in the canvas's margin as a column of
-     its buttons, without the crumbs (S2 option A, 1.9.0). The status line
-     still names the block. */
-  .sf-editor-toolbar[data-side="margin"] .sf-editor-toolbar-row {
-    flex-direction: column;
-  }
-
-  .sf-editor-toolbar[data-side="margin"] .sf-editor-crumbs {
-    display: none;
-  }
-
-  .sf-editor-crumbs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0;
-    padding-inline: var(--sf-space-1\/3);
-    margin-inline-end: var(--sf-space-1\/4);
-    border-inline-end: var(--sf-border--width) solid var(--sf-outline-variant);
-    color: var(--sf-on-surface-variant);
-  }
-
   /* Steps of a path: a step of the ladder apart, not a button's width. */
-  .sf-editor-crumbs > sf-button,
   .sf-editor-path > sf-button {
     --sf-button-padding-inline: var(--sf-space-1\/4);
-  }
-
-  .sf-editor-crumb-here {
-    padding-inline-end: var(--sf-space-1\/3);
-    color: var(--sf-on-surface);
-    font-weight: var(--sf-font-weight-medium);
   }
 
   /* Two blocks touching in a text flow: parted in the editor (owner B13). */

@@ -543,29 +543,17 @@ function structure(component, view, w) {
 
 /** The chosen block's bar: where it stands (the last three steps of its path), the grip, up, down, duplicate, more. */
 function toolbar(component, view, w) {
+    // S4 frame a (owner 2026-12-11): the chosen block's frame carries its
+    // buttons -- + and the grip on its start (the gutter), the gear on its
+    // end. The gear alone stands here; the grip's menu holds the actions,
+    // and where the block stands is told by the status line only (S4 c).
     const node = view.selected;
     const show = node && !view.lock && !view.model.typing && !component.drag;
-    const crumbs = node ? view.path.filter((entry) => view.model.choosable(entry)).slice(-3) : [];
-    const at = node ? view.position : null;
     return html`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
-            ${show ? html`<div class="sf-editor-toolbar-row" role="toolbar" aria-label=${w("toolbar-label")}>
-                <span class="sf-editor-crumbs">${crumbs.map((entry, index) => index === crumbs.length - 1
-                    ? html`<strong class="sf-editor-crumb-here">${component.typeLabel(entry.type)}</strong>`
-                    : html`<sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" text=${component.typeLabel(entry.type)} @click=${() => component.choose(entry.id)}></sf-button>
-                        <sf-icon class="sf-editor-path-sep" icon="chevron_right" size="1/3" aria-hidden="true"></sf-icon>`)}</span>
-                <sf-button-icon class="sf-editor-toolbar-grip" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="drag_indicator"
-                                aria-label=${w("grip-label")} title=${w("grip-label")} aria-haspopup="menu"
-                                @pointerdown=${(event) => component.onToolbarGrip(event)}
-                                @keydown=${(event) => component.onGripKey(event, node.id)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_upward" aria-label=${w("menu-up")} title=${`${w("menu-up")} (${keysText(KEYMAP.up)})`}
-                                ?disabled=${!at || at.first} @click=${() => component.moveBy(node.id, -1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_downward" aria-label=${w("menu-down")} title=${`${w("menu-down")} (${keysText(KEYMAP.down)})`}
-                                ?disabled=${!at || at.last} @click=${() => component.moveBy(node.id, 1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="content_copy" aria-label=${w("menu-duplicate")} title=${`${w("menu-duplicate")} (${keysText(KEYMAP.duplicate)})`}
-                                @click=${() => component.run(component.model.duplicate(node.id), "duplicated-text")}></sf-button-icon>
-                <sf-button-icon class="sf-editor-toolbar-more" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="more_horiz" aria-label=${w("menu-more")} title=${w("menu-more")} aria-haspopup="menu"
-                                @click=${(event) => component.openGripMenu(node.id, event.currentTarget)}></sf-button-icon></div>` : nothing}
+            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings"
+                                          aria-label=${w("gear-label")} title=${w("gear-label")}
+                                          @click=${() => component.openPanel("right")}></sf-button-icon>` : nothing}
         </div>
     `;
 }
