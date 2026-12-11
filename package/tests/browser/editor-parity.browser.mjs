@@ -250,13 +250,20 @@ try {
 
   await scenario('3 variant previews', async () => {
     const tab = await open();
-    await tab.locator('#editor .sf-editor-section-row[data-section="layout"] .sf-editor-section-name button').click();
-    await settle(tab, 300);
-    const previews = await tab.evaluate(() => Object.fromEntries([...document.querySelectorAll('#editor .sf-editor-variant')].map((card) => {
-      const preview = card.querySelector('.sf-editor-preview');
-      const shape = (element) => [...element.children].map((child) => `${child.className}|${child.getAttribute('style') ?? ''}|${child.dataset.background ?? ''}|${child.dataset.width ?? ''}|${child.dataset.look ?? ''}[${shape(child)}]`).join(',');
-      return [card.dataset.item, {shape: shape(preview), cells: preview.querySelectorAll('.sf-editor-shape-card, .sf-editor-shape-cell').length, gap: preview.querySelectorAll('.sf-editor-shape-gap').length, height: Math.round(preview.getBoundingClientRect().height)}];
-    })));
+    // Two levels (S3): the catalogue lists a type once; each variant's
+    // picture is still drawn from its own tree (editor.skeleton).
+    const previews = await tab.evaluate(() => {
+      const editor = document.getElementById('editor');
+      const entries = [];
+      for (const type of ['layout.section', 'layout.grid', 'layout.container']) {
+        for (const variant of editor.model.manifestOf(type)?.variants ?? []) {
+          const shapes = editor.skeleton({type, variant: variant.id});
+          const count = (list, kinds) => list.reduce((sum, shape) => sum + (kinds.includes(shape.kind) ? 1 : 0) + count(shape.children ?? [], kinds), 0);
+          entries.push([`${type}#${variant.id}`, {shape: JSON.stringify(shapes), cells: count(shapes, ['card', 'cell']), gap: count(shapes, ['gap'])}]);
+        }
+      }
+      return Object.fromEntries(entries);
+    });
     const of = (type) => Object.entries(previews).filter(([key]) => key.startsWith(`${type}#`));
     const distinct = (entries) => new Set(entries.map(([, value]) => value.shape)).size === entries.length;
     const sections = of('layout.section');
@@ -265,7 +272,6 @@ try {
     check('3: layout.grid variants draw a row by their columns (2, 3, 4 cards)', grids.length >= 3 && distinct(grids) && grids.map(([, value]) => value.cells).join() === '2,3,4', grids.map(([key, value]) => [key, value.cells]));
     const containers = of('layout.container');
     check('3: layout.container variants look different', containers.length < 2 || distinct(containers), containers.map(([key, value]) => [key, value.shape.slice(0, 120)]));
-    check('3: a preview is 56 high', Object.values(previews).every((value) => value.height === 56), Object.values(previews).map((value) => value.height));
     const spacer = await tab.evaluate(() => {
       const editor = document.getElementById('editor');
       const item = editor.catalogue(null).items.find((entry) => entry.type === 'layout.spacer');
