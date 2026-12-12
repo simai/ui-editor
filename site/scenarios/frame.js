@@ -212,7 +212,29 @@ const remarks112 = () => pageOf('remarks-1120', [
   {id: 'p3', type: 'content.paragraph', data: {content: text('Выше — пустая картинка: перетащите на неё файл изображения или нажмите и выберите файл. Файл остаётся только в этой вкладке.')}},
 ]);
 
+// 1.12.0, the owner's round of 2026-12-12: three paragraphs to drag one
+// under another, a column with a picture to fill (a tall one: + , the grip
+// and the gear stick together), a table to cross with the arrows.
+const round112 = () => pageOf('round-1120', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Ручки, перетаскивание и таблица')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Первый абзац. Выберите любой блок: «+», ручка и шестерёнка стоят по середине его первой строки.')}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('Второй абзац. Перетащите его за ручку под третий: синяя линия встаёт между абзацами, колонки предлагаются только у середины бокового края.')}},
+  {id: 'p3', type: 'content.paragraph', data: {content: text('Третий абзац.')}},
+  {id: 't1', type: 'content.table', data: {rows: [
+    [text('Тариф'), text('Цена'), text('Срок')],
+    [text('Базовый'), text('1 000 ₽'), text('месяц')],
+    [text('Расширенный'), text('2 500 ₽'), text('месяц')],
+  ]}},
+  {id: 'p4', type: 'content.paragraph', data: {content: text('Стрелки проходят по ячейкам таблицы выше, как по абзацам, и выходят из неё в соседний блок.')}},
+], [{id: 's2', type: 'layout.section', props: {width: 'normal'}, slots: {default: [
+  {id: 'c1', type: 'layout.columns', props: {columns: {xs: 1, md: 2}}, slots: {columns: [
+    {id: 'a2', type: 'layout.area', slots: {default: [{id: 'h2l', type: 'content.heading', data: {level: 2, content: text('Слева')}}, {id: 'p2l', type: 'content.paragraph', data: {content: text('Ручки блока в колонке стоят на одной строке с ним.')}}]}},
+    {id: 'a3', type: 'layout.area', slots: {default: [{id: 'h2r', type: 'content.heading', data: {level: 2, content: text('Справа')}}, {id: 'p2r', type: 'content.paragraph', data: {content: text('Ниже — картинка: выберите высокий файл и прокрутите. Шестерёнка → «Убрать файл» оставляет пустой блок.')}}, {id: 'f2', type: 'content.figure', data: {src: 'media:unfilled', alt: ''}}]}},
+  ]}},
+]}}]);
+
 const run = {
+  'round-1120': () => editorFor({heading: '1.12.0: ручки, перетаскивание, таблица', caption: 'ничего не сохраняется', document: round112()}),
   'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
   long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
