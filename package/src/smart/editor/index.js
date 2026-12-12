@@ -2240,6 +2240,22 @@ class SfEditor extends EditorElement {
         }
     }
 
+    /** The first empty slot inside a block, depth first, that takes a paragraph; null when none. */
+    firstEmptyPlace(id, depth = 0) {
+        const node = this.model.node(id);
+        if (!node || depth > 4 || this.model.lockOf(id)) return null;
+        for (const slot of Object.keys(this.model.manifestOf(node.type)?.slots ?? {})) {
+            const children = node.slots?.[slot] ?? [];
+            if (!children.length) {
+                if (this.model.accepts(id, slot, "content.paragraph")) return {parent: id, slot, index: 0};
+                continue;
+            }
+            const deeper = this.firstEmptyPlace(children[0].id, depth + 1);
+            if (deeper) return deeper;
+        }
+        return null;
+    }
+
     /** ↓ out of the page's last block: a paragraph after it, typed in. */
     paragraphAfter(id, element) {
         const place = this.model.place(id);
@@ -2964,6 +2980,11 @@ class SfEditor extends EditorElement {
         this.afterDraw(() => {
             if (this.model.typing || this.model.selected !== id || this.session) return;
             if (id && this.focusFirstField(id)) return;
+            // An empty box (a section, columns, a card) gets a line in its
+            // first empty place that takes text, typed in (owner remark 7,
+            // 2026-12-12: what was typed after /секция was lost).
+            const inside = id ? this.firstEmptyPlace(id) : null;
+            if (inside) return void this.insertChoice({type: "content.paragraph"}, inside);
             // A line typed with / goes on below a divider or a gap: the next
             // line is typed in, as after any text (owner remark 7).
             if (line && LINE_BLOCKS.includes(this.model.node(id)?.type)) {
