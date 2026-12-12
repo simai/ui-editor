@@ -3,7 +3,7 @@
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
   "pair": "ui-a3ed606b08dc",
-  "pinned_on": "2026-12-12",
+  "pinned_on": "2026-12-13",
   "ui": {
     "repository": "simai/ui",
     "commit": "a3ed606b08dcde1a652ecbc25fc66d4d407b575c",
@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-211dd8fd8435",
-    "version": "1.11.0",
+    "release": "editor-a339b751a27f",
+    "version": "1.12.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "211dd8fd843530c45ce90f914f18fb2571fe8e12"
+      "commit": "a339b751a27f48421818777bba0f5f3de4b6e88c"
     },
-    "release_lock": "contracts/releases/editor-211dd8fd8435.lock.json",
+    "release_lock": "contracts/releases/editor-a339b751a27f.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "fe0e6d21f96bf80fd7114d1cd8a9371a21e16341cca4a39edbf657879ec8b5cc",
+    "receipt_sha256": "b949b8fadff6a842537a4889e93e1f7e36cd7c7bfdb88194d3e892dc22773191",
     "built_over": "ui-a3ed606b08dc",
     "core_runtime": ">=1.84.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-a3ed606b08dc",
+      "npm": "5.20261212.755",
+      "package": "editor-211dd8fd8435",
+      "pinned_on": "2026-12-12",
+      "replaced_on": "2026-12-13",
+      "why": "editor 1.12.0 (editor-a339b751a27f) over the same pair ui-a3ed606b08dc (group build 32): one state for the block's buttons, arrows across text blocks, empty pictures, the owner's round (sticky rail, drops, table, Remove the file), pages built by hand"
+    },
     {
       "pair": "ui-a5e1e66db743",
       "npm": "5.20261211.1513",
