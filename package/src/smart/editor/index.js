@@ -2243,9 +2243,8 @@ class SfEditor extends EditorElement {
     /** Whether a block's first panel field is its own required words (a button's text), not a file or a link. */
     namedInPanel(id) {
         const first = this.model.fields(id)?.[0];
-        if (!first || first.plane !== "data" || first.property?.type !== "string" || first.choices) return false;
-        if (["src", "href", "action_href", "url"].includes(first.key)) return false;
-        return Number(first.constraints?.min_length ?? 0) >= 1;
+        if (!first || first.plane !== "data" || first.kind !== "text" || first.media || !first.quick || first.set) return false;
+        return !["src", "href", "action_href", "url"].includes(first.key);
     }
 
     /** The first empty slot inside a block, depth first, that takes a paragraph; null when none. */
