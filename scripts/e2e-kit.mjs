@@ -131,14 +131,15 @@ check('5 undo puts it back byte for byte', JSON.stringify(await state()) === who
 await selectQuote();
 await page.locator('.sample-quote').first().click({position: {x: 4, y: 4}}).catch(() => {});
 await selectQuote();
-await page.keyboard.press('Escape');
+// S4 (1.11.0): a press chooses the quote without a caret; Escape there would let it go. Escape only leaves typing.
+if (await page.evaluate(() => Boolean(document.querySelector('#editor').model.typing))) await page.keyboard.press('Escape');
 await page.keyboard.press('Delete');
 await page.waitForTimeout(300);
 let removed = await state();
 if (quoteOf(removed)) {
-  // The block's own menu, «Ещё» → delete, when the key went to a field.
+  // The block's own menu (the grip's, S4), delete, when the key went to a field.
   await selectQuote();
-  await page.getByRole('button', {name: 'Ещё'}).first().click();
+  await page.locator('#editor .sf-editor-grip button').first().click();
   await page.getByRole('menuitem', {name: /Удалить/u}).first().click();
   await page.waitForTimeout(300);
   removed = await state();
