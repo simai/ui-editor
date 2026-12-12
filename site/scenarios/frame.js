@@ -160,6 +160,44 @@ const CELL_LOOKS = {
 };
 if (CELL_LOOKS[option]) document.head.insertAdjacentHTML('beforeend', `<style>${CELL_LOOKS[option]}</style>`);
 
+// The owner's remark 3 (2026-12-12): what the inserter's second level shows
+// beside a block's name. The stand re-dresses the drawn rows (?opt=): today's
+// pictures (''), none, the block's own icon, the pictures shrunk to an icon's
+// size, or a hybrid (a picture for blocks made of parts, the icon for the
+// rest). The stand's style only, never the editor's.
+const THUMB_COMPOSED = new Set(['layout', 'page-parts', 'marketing']);
+function dressInserter(editor, mode) {
+  const font = () => {
+    const probe = editor.querySelector('sf-icon .sf-icon, sf-icon i, .sf-icon');
+    return probe ? getComputedStyle(probe).fontFamily : '';
+  };
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .sf-editor-preview--small[data-thumb="none"] { display: none; }
+    .sf-editor-preview--small[data-thumb="icon"] { inline-size: var(--sf-space-1); block-size: var(--sf-space-1); padding: 0; border: 0; background: none; align-items: center; color: var(--sf-on-surface-variant); }
+    .sf-editor-preview--small[data-thumb="icon"] > * { display: none !important; }
+    .sf-editor-preview--small[data-thumb="icon"]::before { content: attr(data-icon); font-family: var(--stand-icon-font); font-size: var(--sf-space-1); line-height: 1; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; }
+    .sf-editor-preview--small[data-thumb="micro"] { zoom: 0.55; }
+  </style>`);
+  let busy = false;
+  const apply = () => {
+    if (busy) return;
+    busy = true;
+    const items = new Map((editor.pop ? editor.popItems() : []).map((item) => [`${item.type}${item.variant ? `#${item.variant}` : ''}`, item]));
+    const family = font();
+    if (family) document.documentElement.style.setProperty('--stand-icon-font', family);
+    for (const row of editor.querySelectorAll('.sf-editor-pop li[data-item]')) {
+      const preview = row.querySelector('.sf-editor-preview--small');
+      const item = items.get(row.dataset.item);
+      if (!preview || !item) continue;
+      const look = mode === 'thumb-none' ? 'none' : mode === 'thumb-icon' ? 'icon' : mode === 'thumb-micro' ? 'micro' : THUMB_COMPOSED.has(item.group) ? 'micro' : 'icon';
+      if (preview.dataset.thumb !== look) preview.dataset.thumb = look;
+      if (preview.dataset.icon !== item.icon) preview.dataset.icon = item.icon ?? '';
+    }
+    busy = false;
+  };
+  new MutationObserver(apply).observe(editor, {childList: true, subtree: true});
+}
+
 async function editorFor({heading, caption, document: page, setup}) {
   stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
   await customElements.whenDefined('sf-editor');
@@ -246,7 +284,18 @@ const round112 = () => pageOf('round-1120', [
   ]}},
 ]}}]);
 
+// Remark 3: a page with a section to insert into and an empty page end,
+// so the inserter offers every section (text up to marketing).
+const inserter112 = () => pageOf('inserter-1120', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Что показать рядом с названием блока')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Выберите вид в списке сверху, выберите этот абзац и нажмите «+» (или наберите «/» в пустой строке). Откройте разделы «Текст», «Медиа», «Макет», «Маркетинг» и сравните.')}},
+]);
+
 const run = {
+  'inserter-1120': async () => {
+    await editorFor({heading: 'Вставка: что показать рядом с названием блока', caption: 'ничего не сохраняется', document: inserter112()});
+    if (option) dressInserter(stage.querySelector('#editor'), option);
+  },
   'round-1120': () => editorFor({heading: '1.12.0: ручки, перетаскивание, таблица', caption: 'ничего не сохраняется', document: round112()}),
   'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
