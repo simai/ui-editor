@@ -3037,7 +3037,7 @@ class SfEditor extends EditorElement {
         if (!node) return false;
         if (!this.model.isForeign(id) && this.formOf(id).some((field) => field.visibility !== "hidden")) return true;
         if (this.model.variants(id).list.length) return true;
-        return Boolean(this.rights.layout && !this.model.manifestOf(node.type)?.composed && this.developerMode);
+        return Boolean(this.model.rights?.layout && !this.model.manifestOf(node.type)?.composed && this.developerMode);
     }
 
     /** The gear (S3): its quick fields beside the block; with none, the panel. */

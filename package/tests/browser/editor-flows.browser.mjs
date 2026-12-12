@@ -654,6 +654,13 @@ try {
   await page.waitForTimeout(400);
   const afterInsert = await page.evaluate(() => ({focus: document.activeElement?.className?.toString() ?? '', count: (() => { let n = 0; const walk = (node) => { n += 1; for (const list of Object.values(node.slots ?? {})) list.forEach(walk); }; walk(document.getElementById('editor').model.doc.root); return n; })()}));
   check('a block inserted from the catalogue keeps the keys on the canvas', /sf-editor-canvas/u.test(afterInsert.focus), afterInsert);
+  // A divider has nothing to set: its gear stays in place, off, saying why (1.13.0, owner remark 10).
+  await page.waitForSelector('#editor .sf-editor-gear');
+  const dividerGear = await page.evaluate(() => { const gear = document.querySelector('#editor .sf-editor-gear'); return {disabled: Boolean(gear?.disabled || gear?.hasAttribute('disabled')), title: gear?.getAttribute('title') ?? ''}; });
+  check('a block with nothing to set keeps its gear, off, its title saying why', dividerGear.disabled && dividerGear.title.length > 0, dividerGear);
+  await page.locator('#editor [data-sf-composition-id="p2"]').click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
   await page.locator('#editor .sf-editor-gear button').click();
   await page.waitForTimeout(250);
   await page.keyboard.press('Escape');
