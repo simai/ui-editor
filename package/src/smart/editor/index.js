@@ -2216,6 +2216,25 @@ class SfEditor extends EditorElement {
             return;
         }
         if (key === "Tab" && newline && !event.shiftKey) return insert("\t");
+        // ↑ on a field's first line, ↓ on its last: out to the block before
+        // or after, as from a paragraph; ↓ out of the page's last block adds
+        // a paragraph after it (owner remark 7, 2026-12-12: no key led out of
+        // a code block at the page's end).
+        if ((key === "ArrowUp" || key === "ArrowDown") && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+            const selection = this.ownerDocument.getSelection();
+            if (!selection?.rangeCount || !selection.isCollapsed) return;
+            const range = selection.getRangeAt(0);
+            const back = key === "ArrowUp";
+            if (element.textContent && !this.caretOnEdgeLine(element, range, back)) return;
+            event.preventDefault();
+            const caret = range.getClientRects()[0] ?? null;
+            if (this.goNeighbour(id, key, caret ? caret.left : null) || back) return;
+            const place = this.model.place(id);
+            if (!place?.parent) return;
+            element.blur();
+            this.fieldFocus = null;
+            this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
+        }
     }
 
     /**
