@@ -408,8 +408,10 @@ function boxOf(element) {
   if (own.width || own.height) return own;
   const inner = element.querySelector?.(":scope > button, button") ?? element.firstElementChild;
   return inner && inner !== element ? boxOf(inner) : own;
-}
+} // The blocks a / line goes on below: they take no text of their own.
 
+
+const LINE_BLOCKS = Object.freeze(["content.divider", "layout.spacer"]);
 const INLINE_EVENTS = ["sf-editor-inline-input", "sf-editor-inline-change", "sf-editor-inline-cancel", "sf-inline-editor-input", "sf-inline-editor-change", "sf-inline-editor-cancel", "sf-inline-edit-input", "sf-inline-edit-commit", "sf-inline-edit-cancel"];
 const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list-item"]);
 /** The gear's quick fields (block standard F5): at most five. */
@@ -418,7 +420,13 @@ const QUICK_MAX = 5;
 /** The icons of «Convert to…» (S3). */
 // The part of a block's width a drop near its side counts as a side drop.
 
-const SIDE_ZONE = 0.18;
+const SIDE_ZONE = 0.18; // The top and bottom share of a block where a drop goes between blocks even
+// at its side (owner 2026-12-12).
+
+const SIDE_BAND = 0.3; // How long the pointer is held at a block's side before the drop offers to
+// stand beside it (two columns), ms (owner 2026-12-12).
+
+const SIDE_HOLD = 500;
 const DRAG_THRESHOLD = 4; // How long the status line stands in sight (the phone prototype's 2.4 s; a refusal longer).
 
 const NOTICE_MS = 2400;
@@ -794,6 +802,8 @@ class SfEditor extends EditorElement {
     });
 
     this.layerKeys = null;
+    this.quickAnchor?.handle.stop();
+    this.quickAnchor = null;
     super.onDisconnected?.();
   }
 
@@ -811,7 +821,33 @@ class SfEditor extends EditorElement {
     this.watchToolbar();
     this.watchPage();
     this.watchKeys();
+    this.anchorQuick();
     this.syncLayers();
+  }
+  /**
+   * The gear's quick fields float with the Framework's anchored positioning
+   * (core Position: Floating UI flip and shift against the viewport): under
+   * the gear at its end, turned over or moved in where the window ends, drawn
+   * fixed over the page, so they never widen it (owner 2026-12-12, 1.12.x
+   * remark 5). Bound to each drawn panel, stopped when it goes.
+   */
+
+
+  anchorQuick() {
+    const panel = this.querySelector(".sf-editor-quick");
+    if (panel === (this.quickAnchor?.panel ?? null)) return;
+    this.quickAnchor?.handle.stop();
+    this.quickAnchor = null;
+    const gear = this.querySelector(".sf-editor-gear > *");
+    const anchor = globalThis.SF?.Position?.anchor;
+    if (!panel || !gear || typeof anchor !== "function") return;
+    this.quickAnchor = {
+      panel,
+      handle: anchor(gear, panel, {
+        side: "block-end",
+        align: "end"
+      })
+    };
   }
   /**
    * The editor's own surfaces above the page -- the catalogue at a place,
@@ -1031,6 +1067,8 @@ class SfEditor extends EditorElement {
     const hidden = canvas.hidden;
     const document = canvas.document;
     let result;
+    let unfinished = this.unfinished ?? [];
+    let unpreviewed = this.unpreviewed ?? [];
 
     try {
       // The canvas stands inside the editor's own page, which has its own
@@ -1077,13 +1115,13 @@ class SfEditor extends EditorElement {
       // A few rounds, since a block put aside can let the check reach the next.
 
 
-      this.unfinished = [];
+      unfinished = [];
       let current = lenient ?? document;
 
       for (let round = 0; !result.html && round < 5; round += 1) {
         const isolated = (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.isolateInvalid)(current, result.diagnostics);
         if (!isolated) break;
-        this.unfinished.push(...isolated.ids);
+        unfinished.push(...isolated.ids);
         current = isolated.document;
         const again = await draw(current);
 
@@ -1105,14 +1143,14 @@ class SfEditor extends EditorElement {
       const aside = missing.length ? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.isolateInvalid)(current, missing.map(entry => ({ ...entry,
         path: `node:${entry.node}`
       }))) : null;
-      this.unpreviewed = [];
+      unpreviewed = [];
 
       if (aside) {
         const again = await draw(aside.document);
 
         if (again.html) {
           result = again;
-          this.unpreviewed = aside.ids;
+          unpreviewed = aside.ids;
         }
       }
     } catch (error) {
@@ -1125,7 +1163,11 @@ class SfEditor extends EditorElement {
       };
     }
 
-    if (token !== this.drawToken || !page.isConnected) return;
+    if (token !== this.drawToken || !page.isConnected) return; // Kept only by the draw that lands: a later draw overtaken here would
+    // otherwise clear the plates the landing one put aside (1.12.0).
+
+    this.unfinished = unfinished;
+    this.unpreviewed = unpreviewed;
     page.innerHTML = result.html;
     page.dataset.sfEditorDrawn = "true";
 
@@ -1274,6 +1316,7 @@ class SfEditor extends EditorElement {
       }
 
       if (this.offending?.includes(id)) element.classList.add("sf-editor-offending");
+      if (!lock && !this.model.isForeign(id)) this.markEmptyMedia(element, id);
 
       if (hidden.has(id)) {
         element.classList.add("sf-editor-hidden-here");
@@ -1288,11 +1331,21 @@ class SfEditor extends EditorElement {
         // type changes later through conversion.
 
         if (node.type === "content.paragraph") element.dataset.placeholderStart = this.sfWord("start-line");
-      }
+      } // A table's caption, empty, is named: it is no row (owner 2026-12-12).
+
+
+      for (const caption of element.querySelectorAll(":scope > table > caption")) caption.dataset.placeholder = this.sfWord("caption-placeholder");
 
       if (id.includes(":")) element.classList.add("sf-editor-part");
       const own = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, id)?.node;
       if (own && !lock) this.drawEmptyPlaces(own, element);
+    } // Last, once every empty place stands: a block that still draws nothing.
+
+
+    for (const element of page.querySelectorAll(`[${ID}]`)) {
+      const id = element.getAttribute(ID);
+      if (id === this.model.doc.root.id || this.model.lockOf(id) || element.hasAttribute("data-sf-editor-unfinished")) continue;
+      this.markBlank(element, id);
     }
   }
   /**
@@ -1464,10 +1517,19 @@ class SfEditor extends EditorElement {
         key
       } = this.main.atPath(first.path);
       const field = node && key ? this.main.fields(node.id).find(entry => entry.target === key || entry.key === key) : null;
+      const block = node ? this.typeLabel(node.type) : ""; // A field with no name in the panel (code, a formula's source,
+      // typed in place) is the block's own text: «the block is empty»,
+      // never its data key (owner remark 7, 2026-12-12).
+
+      if (!field) return this.sfWord("invalid-reason-empty", {
+        vars: {
+          block
+        }
+      });
       return this.sfWord("invalid-reason-value", {
         vars: {
-          block: node ? this.typeLabel(node.type) : "",
-          field: field ? this.word(field.label_key) : key ?? ""
+          block,
+          field: this.word(field.label_key)
         }
       });
     }
@@ -1872,12 +1934,122 @@ class SfEditor extends EditorElement {
       return null;
     }
   }
+  /**
+   * An empty picture says what to do (owner 2026-12-11, 1.12.0 remark 5):
+   * drop a file on it or press to choose one, through the host's upload;
+   * with no upload, a press opens the block's settings for its address.
+   */
+
+
+  markEmptyMedia(element, id) {
+    // A picture the page brought with no address is put aside as an
+    // unfinished plate: the plate itself offers the file (1.12.0).
+    const aside = element.hasAttribute("data-sf-editor-unfinished") && this.formOf(id).some(entry => entry.media && entry.key === "src");
+    const figure = aside ? element : [...element.querySelectorAll('[data-sf-media-unresolved="media:unfilled"]'), ...(element.matches('[data-sf-media-unresolved="media:unfilled"]') ? [element] : [])].find(candidate => candidate.closest(`[${ID}]`) === element);
+    if (!figure || figure.querySelector(":scope > .sf-editor-media-empty")) return; // No field declared to take media (a file link's address is a plain
+    // link in its manifest): the plate still hides the renderer's
+    // reference and a press opens the settings.
+
+    const field = this.formOf(id).find(entry => entry.media) ?? null;
+    const upload = Boolean(field && this.mediaHost) && !this.isReadOnly; // A picture takes an image; a file link takes any file and is a line,
+    // so its plate stands in its words instead of over a frame.
+
+    const image = field?.key === "src";
+    if (!image) figure.dataset.sfEditorMediaLine = "";
+    const plate = this.ownerDocument.createElement(image ? "div" : "span");
+    plate.className = "sf-editor-media-empty";
+    plate.dataset.sfEditorMedia = id;
+    plate.dataset.sfEditorMediaField = field?.key ?? "";
+    const icon = this.ownerDocument.createElement("sf-icon");
+    icon.setAttribute("icon", image ? "add_photo_alternate" : "upload_file");
+    icon.setAttribute("size", image ? "1" : "1/2");
+    icon.setAttribute("aria-hidden", "true");
+    const words = this.ownerDocument.createElement("span");
+    words.textContent = this.sfWord(`${image ? "media" : "file"}-empty-${upload ? "drop" : "address"}`);
+    plate.append(icon, words);
+
+    if (upload) {
+      plate.addEventListener("dragover", event => {
+        if (![...(event.dataTransfer?.types ?? [])].includes("Files")) return;
+        event.preventDefault();
+        plate.dataset.over = "";
+      });
+      plate.addEventListener("dragleave", () => delete plate.dataset.over);
+      plate.addEventListener("drop", event => {
+        const file = [...(event.dataTransfer?.files ?? [])].find(entry => !image || /^image\//u.test(entry.type));
+        if (!file) return;
+        event.preventDefault();
+        delete plate.dataset.over;
+        this.choose(id);
+        this.uploadInto(field, file, id);
+      });
+    }
+
+    figure.append(plate);
+  }
+  /**
+   * A block that draws nothing (an empty HTML block, an empty container)
+   * would be a line no one sees: it says its name and how to fill it
+   * (1.12.0 usability pass). A divider is a line on purpose.
+   */
+
+
+  markBlank(element, id) {
+    if (element.tagName === "HR" || element.querySelector("hr, img, svg, video, iframe, input, textarea, select, button, .sf-editor-empty")) return; // A Framework part draws itself after the page (a form's fields): not blank.
+
+    if ([...element.querySelectorAll("*")].some(part => part.localName.includes("-") && part.localName !== "sf-icon")) return;
+    if (element.textContent.trim() || element.offsetHeight >= 8) return; // A field typed in place is where it is filled: not «fill in the settings».
+
+    if (element.matches("[data-sf-composition-field]") || element.querySelector("[data-sf-composition-field]")) return;
+    const type = this.model.node(id)?.type;
+    if (!type) return;
+    const slots = Object.keys(this.model.manifestOf(type)?.slots ?? {}).length > 0;
+    element.dataset.sfEditorBlank = this.sfWord(slots ? "blank-slots" : "blank-fields", {
+      vars: {
+        type: this.typeLabel(type)
+      }
+    });
+  }
+  /** A press on an empty picture: the file picker through the host's upload, else the block's settings. */
+
+
+  pickMedia(id, key) {
+    this.choose(id);
+    const field = this.formOf(id).find(entry => entry.key === key);
+    if (!field || !this.mediaHost || this.isReadOnly) return this.showSettings();
+    const input = this.ownerDocument.createElement("input");
+    input.type = "file";
+    if (key === "src") input.accept = "image/*";
+    input.hidden = true; // Never inside the editor: its own change event would reach the host
+    // as if it were the editor's (the Document changed).
+
+    input.addEventListener("change", event => {
+      event.stopPropagation();
+      const file = input.files?.[0];
+      if (file) this.uploadInto(field, file, id);
+    });
+    input.click();
+  }
   /** Uploads a chosen file through the host and puts its media reference into the field. */
 
+  /**
+   * A file or a picture taken out of its block, the block kept (owner
+   * 2026-12-12, study «clearing content»): the field goes back to empty,
+   * the block shows its empty plate offering a new file; one undo step.
+   */
 
-  async uploadInto(field, file) {
+
+  clearMedia(field, id = this.model.selected) {
+    if (!id || this.isReadOnly) return; // Its address back to «not filled», as a new block's: an empty one
+    // the block's check refuses (1.12.0).
+
+    const result = this.model.setParam(id, field.key, _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.UNFILLED_MEDIA, this.breakpoint);
+    this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "media-cleared"));
+    this.redraw();
+  }
+
+  async uploadInto(field, file, id = this.model.selected) {
     const media = this.mediaHost;
-    const id = this.model.selected;
     if (!media || !file || !id || this.isReadOnly) return;
     this.uploading = field.key;
     this.say(this.sfWord("upload-busy"));
@@ -1897,6 +2069,10 @@ class SfEditor extends EditorElement {
     const ref = answer?.answer === "applied" ? answer.data?.ref : null;
 
     if (typeof ref === "string" && ref) {
+      // A picture the page brought without its other fields (no alt)
+      // gets them as a new one starts, so the chosen file is drawn at
+      // once; the person fills them after (1.12.0).
+      this.model.completeStart(id);
       const result = this.model.setParam(id, field.key, ref, this.breakpoint);
       this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "upload-done"));
     } else {
@@ -1935,10 +2111,20 @@ class SfEditor extends EditorElement {
         inlineSize: `${rect.width + pad * 2}px`,
         blockSize: `${rect.height + pad * 2}px`
       });
-    };
+    }; // Typing in a block, or in a field of it (a table's cell), its frame
+    // goes: the field's own focus ring says where the person is, as for a
+    // paragraph (owner 2026-12-12, 1.12.x remark 1).
 
-    const chosen = this.model.typing ? null : this.blockElement(this.model.selected);
-    place(this.querySelector(".sf-editor-chosen"), chosen, 2); // The chosen block itself is watched too: its parts (a button) draw
+
+    const chosen = this.model.typing || this.fieldFocus ? null : this.blockElement(this.model.selected);
+    place(this.querySelector(".sf-editor-chosen"), chosen, 2); // The chosen block is marked on the page: what shows only while it
+    // is chosen (a table's empty caption) reads it.
+
+    const marked = this.blockElement(this.model.selected);
+
+    for (const element of this.pageElement?.querySelectorAll("[data-sf-editor-chosen]") ?? []) if (element !== marked) delete element.dataset.sfEditorChosen;
+
+    if (marked && !marked.hasAttribute("data-sf-editor-chosen")) marked.dataset.sfEditorChosen = ""; // The chosen block itself is watched too: its parts (a button) draw
     // after it, and a parameter changes its size where the page keeps its
     // own (owner B11).
 
@@ -1956,7 +2142,7 @@ class SfEditor extends EditorElement {
       this.emptyFrame = requestAnimationFrame(() => {
         if (!this.drag) {
           this.placeOverlays();
-          if (this.canvasElement) this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, this.canvasElement.getBoundingClientRect());
+          if (this.canvasElement) this.placeToolbar(this.blockElement(this.chromeBlock()), this.canvasElement, this.canvasElement.getBoundingClientRect());
         }
       });
     } else if (chosen?.getBoundingClientRect().height) this.emptyTries = 0;
@@ -1978,24 +2164,30 @@ class SfEditor extends EditorElement {
         // (a narrow window, a phone) above or below the block, in the
         // gap between blocks -- never over the page's text (1.9.0).
 
+        gutter.style.blockSize = "";
+        gutter.removeAttribute("data-sf-editor-stack");
         const width = gutter.offsetWidth;
         const height = gutter.offsetHeight;
         const spot = this.gutterSpot(gutterTarget, box);
         gutter.hidden = !spot; // Where it stands: placed at once, no glide (desk R3); the
         // floating bar keeps off this box.
 
-        this.gutterBox = spot ? this.spotRect(spot, {
+        this.gutterBox = spot ? this.spotRect(spot, spot.size ?? {
           width,
           height
         }) : null;
+        gutter.toggleAttribute("data-sf-editor-stack", Boolean(spot?.stack));
+        gutter.style.setProperty("--sf-editor-stack-step", `${height}px`);
         if (spot) Object.assign(gutter.style, {
-          insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
-          insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`
+          insetBlockStart: `${(spot.rail ? spot.rail.level : spot.top) - box.top + canvas.scrollTop}px`,
+          insetInlineStart: `${(this.isRtl ? box.right - spot.left - (spot.size?.width ?? width) : spot.left - box.left) + canvas.scrollLeft}px`,
+          blockSize: spot?.rail ? `${spot.rail.size}px` : ""
         });
+        if (spot?.rail) gutter.dataset.sfEditorRail = "";else delete gutter.dataset.sfEditorRail;
       }
     }
 
-    this.placeToolbar(chosen, canvas, box);
+    this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
     this.placeTableBar(canvas, box);
     this.placeHint(gutter, gutterTarget, canvas, box);
   }
@@ -2010,7 +2202,7 @@ class SfEditor extends EditorElement {
     const bar = this.querySelector(".sf-editor-toolbar");
     if (!bar || !canvas || !box) return; // While the catalogue is open it is the task at hand: the bar steps aside.
 
-    if (!chosen || this.drag || this.model.typing || bar.hidden || this.pop || this.fieldFocus) {
+    if (!chosen || this.drag || bar.hidden) {
       bar.style.visibility = "hidden";
       return;
     } // S4 frame a (owner 2026-12-11): the gear stands beside the block's
@@ -2020,18 +2212,25 @@ class SfEditor extends EditorElement {
 
 
     const rect = chosen.getBoundingClientRect();
+    bar.style.blockSize = "";
+    delete bar.dataset.sfEditorRail;
     const height = bar.offsetHeight;
     const width = bar.offsetWidth;
     const gap = this.space("--sf-space-1\\/4");
     const end = this.isRtl ? rect.left : rect.right - width;
-    const beside = this.isRtl ? rect.left - width - gap : rect.right + gap;
-    const top = Math.max(rect.top, box.top + gap);
+    const beside = this.isRtl ? rect.left - width - gap : rect.right + gap; // Level with the block's first line, as + and the grip (owner
+    // 2026-12-12); on a tall block it sticks to the canvas top while the
+    // block passes (a rail, CSS sticky: no jerk on scroll).
+
+    const rail = this.railOf(chosen, bar.querySelector(".sf-editor-gear")?.offsetHeight || height, height, box);
+    const top = rail.shown;
     const gutter = this.querySelector(".sf-editor-gutter");
     const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
     const candidates = [{
       left: beside,
       top,
-      side: "beside"
+      side: "beside",
+      rail
     }, {
       left: end,
       top: rect.top - height - gap,
@@ -2048,29 +2247,34 @@ class SfEditor extends EditorElement {
     const spot = this.freeSpot(candidates, size, box, avoid) ?? this.leastCovered(candidates, size, box, avoid);
     Object.assign(bar.style, {
       visibility: "visible",
-      insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
-      insetInlineStart: `${(this.isRtl ? box.right - spot.left - size.width : spot.left - box.left) + canvas.scrollLeft}px`
+      insetBlockStart: `${(spot.rail ? spot.rail.level : spot.top) - box.top + canvas.scrollTop}px`,
+      insetInlineStart: `${(this.isRtl ? box.right - spot.left - size.width : spot.left - box.left) + canvas.scrollLeft}px`,
+      blockSize: spot.rail ? `${spot.rail.size}px` : ""
     });
+    if (spot.rail) bar.dataset.sfEditorRail = "";
     bar.dataset.side = spot.side; // The bar's buttons draw after it, and the page can still settle under
     // it (a block leaving typing, a plate's chip): its width can dip and
     // come back within one frame, which the size watcher never reports, and
     // text can move under it. Checked in the next frame and a moment later:
     // placed again when its width changed or it now covers text, at most
     // twice, so a place with no free side never loops.
+    // On a rail the bar is as tall as the block: its gear is what shows.
+
+    const shown = () => bar.dataset.sfEditorRail !== undefined ? bar.querySelector(".sf-editor-gear > *") ?? bar : bar;
 
     const used = bar.offsetWidth;
-    const usedHeight = bar.offsetHeight;
+    const usedHeight = shown().offsetHeight;
 
     const check = () => {
       if (!bar.isConnected || bar.style.visibility !== "visible" || retry >= 2) return; // The margin column grows when its buttons draw: placed again when it
       // now ends under the canvas edge (desk return R3, 1.9.0 round 2).
 
-      const now = bar.getBoundingClientRect();
+      const now = shown().getBoundingClientRect();
       const edge = canvas.getBoundingClientRect();
       const out = now.bottom > edge.bottom + 0.5 || now.top < edge.top - 0.5;
 
-      if (bar.offsetWidth !== used || bar.offsetHeight !== usedHeight || out || spot.side !== "inside" && this.textRects(now).length) {
-        this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect(), retry + 1);
+      if (bar.offsetWidth !== used || shown().offsetHeight !== usedHeight || out || spot.side !== "inside" && this.textRects(now).length) {
+        this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, canvas.getBoundingClientRect(), retry + 1);
       }
     };
 
@@ -2079,16 +2283,106 @@ class SfEditor extends EditorElement {
     this.toolbarFrame = requestAnimationFrame(check);
     this.toolbarTimer = setTimeout(check, 100);
   }
-  /** The block whose frame carries + and the grip: the chosen one, or the one typed in, where its place is not locked. */
+  /**
+   * The block the person works on, which carries the block's buttons: the
+   * chosen one, or the one typed in (a field of it edited, a table's cell
+   * included). One state for +, the grip and the gear: they show, hide and
+   * move together (owner 2026-12-12, 1.12.x remark 2).
+   */
+
+
+  chromeBlock() {
+    const typing = this.model.typing?.id;
+    const id = typing ? this.model.place(String(typing).split(":")[0])?.node.id : this.model.selected;
+    return id && this.blockElement(id) ? id : "";
+  }
+  /** The block whose frame carries + and the grip: the chrome block, where its place is not locked (nothing to insert or move there). */
 
 
   frameGutter() {
-    const typing = this.model.typing?.id;
-    const id = typing ? this.model.place(String(typing).split(":")[0])?.node.id : this.model.selected;
-    return id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "") ? id : "";
+    const id = this.chromeBlock();
+    return id && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "") ? id : "";
   }
   /** Where a block's gutter can stand: beside its start, else above or below it, never over text; null when nowhere. */
 
+  /**
+   * The middle of a block's first line (owner 2026-12-12): of its first
+   * text, or of an empty field's first line; null where a picture, a
+   * media plate or no text comes first (then the buttons stand at its top).
+   */
+
+
+  firstLineMiddle(target) {
+    const doc = this.ownerDocument; // An icon's ligature, a hidden part and the lock mark are not text.
+
+    const skip = {
+      acceptNode: node => node.nodeType === Node.ELEMENT_NODE && node.matches("sf-icon, .sf-icon, [hidden], .sf-editor-lock-mark") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    };
+    const walker = doc.createTreeWalker(target, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, skip);
+    const range = doc.createRange(); // The topmost line drawn, not the first in the markup: a table's
+    // caption comes first and stands under it. The first forty lines.
+
+    let best = null;
+    let seen = 0;
+
+    const take = (top, middle) => {
+      seen += 1;
+      if (!best || top < best.top - 0.5) best = {
+        top,
+        middle
+      };
+    };
+
+    for (let node = walker.nextNode(); node && seen < 40; node = walker.nextNode()) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        if (node.matches("img, video, iframe, canvas, picture, object, embed, .sf-editor-media-empty")) {
+          const r = node.getBoundingClientRect();
+          if (r.height > 0) take(r.top, null);
+          continue;
+        }
+
+        if (node.matches("[data-sf-editor-field]") && !node.textContent.trim()) {
+          const r = node.getBoundingClientRect();
+          if (!r.height) continue;
+          const style = getComputedStyle(node);
+          const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
+          const top = r.top + (Number.parseFloat(style.borderTopWidth) || 0) + (Number.parseFloat(style.paddingTop) || 0);
+          take(top, top + line / 2);
+        }
+
+        continue;
+      }
+
+      if (!node.textContent.trim()) continue;
+      range.selectNodeContents(node);
+      const first = [...range.getClientRects()].find(rect => rect.width > 0 && rect.height > 0);
+      if (first) take(first.top, (first.top + first.bottom) / 2);
+    }
+
+    return best?.middle ?? null;
+  }
+  /**
+   * Where a button group of a height stands beside a block: level with the
+   * block's first line; on a block taller than the canvas shows, a rail as
+   * tall as the rest of the block, along which the buttons stick to the
+   * canvas top (CSS sticky, owner 2026-12-12: a mechanism the browser
+   * keeps, no jerk on scroll). shown is where it is seen now.
+   */
+
+
+  railOf(target, button, height, box) {
+    const rect = target.getBoundingClientRect();
+    const middle = this.firstLineMiddle(target);
+    const level = middle === null ? rect.top : middle - button / 2;
+    const gap = this.space("--sf-space-1\\/4");
+    const size = Math.max(height, rect.bottom - level);
+    const shown = Math.min(Math.max(level, box.top + gap), level + size - height);
+    return {
+      level,
+      size,
+      shown
+    };
+  }
 
   gutterSpot(target, box) {
     const gutter = this.querySelector(".sf-editor-gutter");
@@ -2096,13 +2390,17 @@ class SfEditor extends EditorElement {
     const rect = target.getBoundingClientRect();
     const gap = Number.parseFloat(getComputedStyle(gutter).marginInlineEnd) || 0;
     const width = gutter.offsetWidth;
-    const height = gutter.offsetHeight;
+    const height = gutter.firstElementChild?.offsetHeight || gutter.offsetHeight;
     const startX = this.isRtl ? rect.right : rect.left - width;
-    const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap; // Beside the block, level with the top of its frame, as the gear on
-    // its end: one level for all three buttons, which a tall first line
-    // or a tall block never moves (owner 2026-12-11, 1.11.0 round 3).
+    const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap; // Beside the block, level with its first line, as the gear on its
+    // end: one level for all three buttons (owner 2026-12-12: icons are
+    // text-sized, so an icon and the first line share one line). On a
+    // tall block they stick to the canvas top while the block passes.
 
-    const level = rect.top; // Never into a block standing beside this one (the next column): its
+    const rail = this.railOf(target, height, height, box);
+    const level = rail.shown;
+    const gear = this.querySelector(".sf-editor-gear")?.offsetWidth || width / 2;
+    const atEnd = this.isRtl ? rect.left - gap - gear - gap - width : rect.right + gap + gear + gap; // Never into a block standing beside this one (the next column): its
     // gutter there would cover the column before it, and a pointer on its
     // way to the second column would take the first's (owner B3).
 
@@ -2113,11 +2411,33 @@ class SfEditor extends EditorElement {
       const r = other.getBoundingClientRect();
       if (!r.width || r.bottom <= rect.top || r.top >= rect.bottom) continue;
       if (r.right <= rect.left + 0.5 || r.left >= rect.right - 0.5) beside.push(r);
-    }
+    } // No room at its start (a column beside another): at its end, after
+    // the gear, on the same line; else in the narrow gap at its start,
+    // one under the other, + on the first line (owner 2026-12-12) --
+    // above or below only where none of these has room.
 
+
+    const button = gutter.querySelector(".sf-icon-button")?.offsetWidth || width / 2;
+    const inner = Number.parseFloat(getComputedStyle(gutter).columnGap) || 0;
+    const stackSize = {
+      width: button,
+      height: height * 2 + inner
+    };
+    const stackRail = this.railOf(target, height, stackSize.height, box);
     return this.freeSpot([{
       left: atStart,
-      top: level
+      top: level,
+      rail
+    }, {
+      left: atEnd,
+      top: level,
+      rail
+    }, {
+      left: this.isRtl ? rect.right + gap : rect.left - button - gap,
+      top: stackRail.shown,
+      rail: stackRail,
+      stack: true,
+      size: stackSize
     }, {
       left: startX + (this.isRtl ? -width : width),
       top: rect.top - height - gap
@@ -2200,7 +2520,7 @@ class SfEditor extends EditorElement {
 
   freeSpot(candidates, size, box, avoid) {
     for (const candidate of candidates) {
-      const rect = this.spotRect(candidate, size);
+      const rect = this.spotRect(candidate, candidate.size ?? size);
       if (rect.left < box.left || rect.right > box.right || rect.top < box.top || rect.bottom > box.bottom) continue;
       if (avoid.some(other => rect.left < other.right && other.left < rect.right && rect.top < other.bottom && other.top < rect.bottom)) continue;
       if (this.textRects(rect).length) continue;
@@ -2266,7 +2586,7 @@ class SfEditor extends EditorElement {
         if (this.drag || !this.canvasElement) return;
         this.placeOverlays();
         const box = this.canvasElement.getBoundingClientRect();
-        this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, box);
+        this.placeToolbar(this.blockElement(this.chromeBlock()), this.canvasElement, box);
       });
     });
     this.pageObserver.observe(canvas);
@@ -2283,7 +2603,7 @@ class SfEditor extends EditorElement {
     this.toolbarObserver = new ResizeObserver(() => {
       const canvas = this.canvasElement;
       const box = canvas?.getBoundingClientRect();
-      this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, box);
+      this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
       const gutter = this.querySelector(".sf-editor-gutter");
       if (canvas && box) this.placeHint(gutter, this.blockElement(this.gutterId), canvas, box);
     });
@@ -2358,6 +2678,14 @@ class SfEditor extends EditorElement {
 
   onPagePointerDown(event) {
     if (event.button !== 0 || !this.pageElement?.contains(event.target)) return;
+    const media = event.target.closest?.("[data-sf-editor-media]");
+
+    if (media) {
+      event.preventDefault();
+      this.pickMedia(media.dataset.sfEditorMedia, media.dataset.sfEditorMediaField);
+      return;
+    }
+
     const empty = event.target.closest?.("[data-sf-editor-empty]");
 
     if (empty) {
@@ -2689,11 +3017,16 @@ class SfEditor extends EditorElement {
     setCaret(element, at);
     return true;
   }
-  /** The caret in a block's first field typed in place; false when it draws none. */
+  /**
+   * The caret in a block's first field typed in place; false when it draws
+   * none. A table's first cell comes before its caption (owner remark 7,
+   * 2026-12-12: what was typed after /таблица went into the caption).
+   */
 
 
   focusFirstField(id) {
-    const element = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find(entry => entry.dataset.sfEditorOwner === id);
+    const own = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].filter(entry => entry.dataset.sfEditorOwner === id);
+    const element = own.find(entry => /\.\d+\.\d+$/u.test(entry.dataset.sfEditorField)) ?? own[0];
     if (!element) return false;
     element.focus({
       preventScroll: true
@@ -2760,6 +3093,7 @@ class SfEditor extends EditorElement {
 
     if (key === "Escape") {
       event.preventDefault();
+      this.fieldTyped = null;
       element.blur();
       this.fieldFocus = null;
       this.choose(id);
@@ -2799,7 +3133,47 @@ class SfEditor extends EditorElement {
         return;
       }
 
-      if (key === "Enter") return insert(" ");
+      if (key === "Enter") return insert(" "); // The arrows between cells as between blocks (owner 2026-12-12):
+      // ← at a cell's start and → at its end to the cell before or
+      // after (the row before or after at the edge); ↑ on its first
+      // line and ↓ on its last to the cell above or below; out of the
+      // first or last row to the block before or after the table.
+
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key) && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+        const selection = this.ownerDocument.getSelection();
+        if (!selection?.rangeCount || !selection.isCollapsed) return;
+        const range = selection.getRangeAt(0);
+        const back = key === "ArrowUp" || key === "ArrowLeft";
+        let nr = r;
+        let nc = c;
+
+        if (key === "ArrowLeft" || key === "ArrowRight") {
+          const before = range.cloneRange();
+          before.selectNodeContents(element);
+          before.setEnd(range.startContainer, range.startOffset);
+          const offset = before.toString().length;
+          if (back ? offset !== 0 : offset < element.textContent.length) return;
+          nc = c + (back ? -1 : 1);
+          if (nc >= width) [nr, nc] = [r + 1, 0];
+          if (nc < 0) [nr, nc] = [r - 1, width - 1];
+        } else {
+          if (element.textContent && !this.caretOnEdgeLine(element, range, back)) return;
+          nr = r + (back ? -1 : 1);
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (nr < 0 || nr >= rows.length) {
+          const caret = range.getClientRects()[0] ?? null;
+          if (!this.goNeighbour(id, key, caret ? caret.left : null) && key === "ArrowDown") this.paragraphAfter(id, element);
+          return;
+        }
+
+        this.focusField(id, `${tableKey}.${nr}.${nc}`, back && key === "ArrowLeft" ? "end" : key === "ArrowRight" ? 0 : "end");
+        return;
+      }
+
       return;
     }
 
@@ -2822,7 +3196,75 @@ class SfEditor extends EditorElement {
       return;
     }
 
-    if (key === "Tab" && newline && !event.shiftKey) return insert("\t");
+    if (key === "Tab" && newline && !event.shiftKey) return insert("\t"); // ↑ on a field's first line, ↓ on its last: out to the block before
+    // or after, as from a paragraph; ↓ out of the page's last block adds
+    // a paragraph after it (owner remark 7, 2026-12-12: no key led out of
+    // a code block at the page's end).
+
+    if ((key === "ArrowUp" || key === "ArrowDown") && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+      const selection = this.ownerDocument.getSelection();
+      if (!selection?.rangeCount || !selection.isCollapsed) return;
+      const range = selection.getRangeAt(0);
+      const back = key === "ArrowUp";
+      if (element.textContent && !this.caretOnEdgeLine(element, range, back)) return;
+      event.preventDefault();
+      const caret = range.getClientRects()[0] ?? null;
+      if (this.goNeighbour(id, key, caret ? caret.left : null) || back) return;
+      this.paragraphAfter(id, element);
+    }
+  }
+  /** Whether a block's first panel field is its own required words (a button's text), not a file or a link. */
+
+
+  namedInPanel(id) {
+    const first = this.model.fields(id)?.[0];
+    if (!first || first.plane !== "data" || first.kind !== "text" || first.media || !first.quick || first.set) return false;
+    return !["src", "href", "action_href", "url"].includes(first.key);
+  }
+  /** The first empty slot inside a block, depth first, that takes a paragraph; null when none. */
+
+
+  firstEmptyPlace(id, depth = 0) {
+    const node = this.model.node(id);
+    if (!node || depth > 4 || this.model.lockOf(id)) return null;
+
+    for (const slot of Object.keys(this.model.manifestOf(node.type)?.slots ?? {})) {
+      const children = node.slots?.[slot] ?? [];
+
+      if (!children.length) {
+        if (this.model.accepts(id, slot, "content.paragraph")) return {
+          parent: id,
+          slot,
+          index: 0
+        };
+        continue;
+      }
+
+      const deeper = this.firstEmptyPlace(children[0].id, depth + 1);
+      if (deeper) return deeper;
+    }
+
+    return null;
+  }
+  /** ↓ out of the page's last block: a paragraph after it, typed in. */
+
+
+  paragraphAfter(id, element) {
+    const place = this.model.place(id);
+    if (!place?.parent) return; // The field is left on purpose: the watch that gives a redrawn code
+    // block its focus back must not take it from the new line (desk
+    // round 1, R2: Firefox and WebKit lost the typing after code).
+
+    this.fieldTyped = null;
+    element.blur();
+    this.fieldFocus = null;
+    this.insertChoice({
+      type: "content.paragraph"
+    }, {
+      parent: place.parent.id,
+      slot: place.slot,
+      index: place.index + 1
+    });
   }
   /**
    * One edit of a table from its bar or the keys: rows above or below,
@@ -3102,9 +3544,12 @@ class SfEditor extends EditorElement {
       event.preventDefault();
       this.closeQuick(true);
       return;
-    }
+    } // The chosen block's own bar (the gear, +, the grip) is no field: undo works there.
 
-    if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.undo) && !inPanel) {
+
+    const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
+
+    if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.undo) && !inField) {
       event.preventDefault();
       event.stopPropagation();
       this.history((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.redo) ? "redo" : "undo");
@@ -3119,7 +3564,7 @@ class SfEditor extends EditorElement {
       return;
     }
 
-    if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.redoOther) && !inPanel) {
+    if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.redoOther) && !inField) {
       event.preventDefault();
       event.stopPropagation();
       this.history("redo");
@@ -3249,6 +3694,12 @@ class SfEditor extends EditorElement {
       return;
     }
 
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key) && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && this.crossBlock(id, key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
     if (key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
@@ -3273,6 +3724,136 @@ class SfEditor extends EditorElement {
         this.afterDraw(() => this.activate(result.id, result.offset));
       }
     }
+  }
+  /**
+   * The arrows across blocks while typing (owner 2026-12-11, 1.12.0): ↑ on
+   * a text's first line and ↓ on its last go to the text block before or
+   * after, the caret at the same horizontal place; ← at a text's start and
+   * → at its end go to that block's end or start. A block with no text on
+   * the way is chosen. Returns whether the key was taken.
+   */
+
+
+  crossBlock(id, key) {
+    const element = this.sessionElement;
+    const selection = this.ownerDocument.getSelection();
+    if (!element || !selection?.rangeCount || !selection.isCollapsed) return false;
+    const back = key === "ArrowUp" || key === "ArrowLeft";
+
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const offset = this.caretOffset();
+      const length = (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.inlineLength)(this.model.textOf(id, "content"));
+      if (back ? offset !== 0 : offset !== "end" && offset < length) return false;
+    } else if (!this.caretOnEdgeLine(element, selection.getRangeAt(0), back)) return false;
+
+    const caret = selection.getRangeAt(0).getClientRects()[0] ?? null;
+    return this.goNeighbour(id, key, caret ? caret.left : null);
+  }
+  /** The arrow's way out of a block to the one before or after it in reading order: typed in at the caret's place, or chosen. */
+
+
+  goNeighbour(id, key, x) {
+    const back = key === "ArrowUp" || key === "ArrowLeft";
+    const order = this.readingOrder();
+    const at = order.indexOf(id);
+    const target = at === -1 ? null : order[at + (back ? -1 : 1)];
+    if (!target) return false;
+
+    if (this.fieldFocus) {
+      this.fieldTyped = null;
+      this.ownerDocument.activeElement?.blur?.();
+      this.fieldFocus = null;
+    } // Into a table: its first cell, or its last one going back (owner
+    // 2026-12-12: the arrows pass through a table as through text).
+
+
+    const cells = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].filter(entry => entry.dataset.sfEditorOwner === target && /\.\d+\.\d+$/u.test(entry.dataset.sfEditorField));
+
+    if (cells.length) {
+      this.finishSession();
+      this.choose(target);
+      return this.focusField(target, cells[back ? cells.length - 1 : 0].dataset.sfEditorField, back ? "end" : 0);
+    }
+
+    if (this.model.typesOnCanvas(target) && this.textElement(target)) {
+      this.activate(target, back ? "end" : 0);
+      if (x !== null && (key === "ArrowUp" || key === "ArrowDown")) this.caretAtX(this.textElement(target), x, back);
+      this.textElement(target)?.scrollIntoView?.({
+        block: "nearest",
+        inline: "nearest"
+      });
+      return true;
+    }
+
+    this.finishSession();
+    this.choose(target);
+    this.canvasElement?.focus({
+      preventScroll: true
+    });
+    this.blockElement(target)?.scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest"
+    });
+    return true;
+  }
+  /** Whether a collapsed caret stands on its text's first line (top) or last line (else). */
+
+
+  caretOnEdgeLine(element, range, top) {
+    const caret = range.getClientRects()[0];
+    const all = this.ownerDocument.createRange();
+    all.selectNodeContents(element);
+    const lines = all.getClientRects();
+    if (!caret || !lines.length) return top ? this.caretOffset() === 0 : true;
+    const height = Number.parseFloat(getComputedStyle(element).lineHeight) || caret.height || 16;
+    return top ? caret.top < lines[0].top + height / 2 : caret.bottom > lines[lines.length - 1].bottom - height / 2;
+  }
+  /** The caret at x on a text's last line (last) or first line. */
+
+
+  caretAtX(element, x, last) {
+    if (!element) return;
+    const all = this.ownerDocument.createRange();
+    all.selectNodeContents(element);
+    const lines = all.getClientRects();
+    if (!lines.length) return;
+    const line = last ? lines[lines.length - 1] : lines[0];
+    const box = element.getBoundingClientRect();
+    const left = Math.min(Math.max(x, box.left + 1), box.right - 1);
+    const y = line.top + line.height / 2;
+    const document = this.ownerDocument;
+    let range = null;
+
+    if (typeof document.caretPositionFromPoint === "function") {
+      const position = document.caretPositionFromPoint(left, y);
+
+      if (position) {
+        range = document.createRange();
+        range.setStart(position.offsetNode, position.offset);
+      }
+    } else if (typeof document.caretRangeFromPoint === "function") range = document.caretRangeFromPoint(left, y);
+
+    if (!range || !element.contains(range.startContainer)) return;
+    range.collapse(true);
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  /** The blocks the arrows step through, in reading order: content blocks with text, and content blocks with no blocks inside; none locked. */
+
+
+  readingOrder() {
+    const order = [];
+
+    const visit = node => {
+      const inside = Object.values(node.slots ?? {}).flat().filter(Boolean);
+      const content = node !== this.model.doc.root && !String(node.type).startsWith("layout.");
+      if (content && !this.model.lockOf(node.id) && (!inside.length || this.model.typesOnCanvas(node.id))) order.push(node.id);
+      inside.forEach(visit);
+    };
+
+    visit(this.model.doc.root);
+    return order;
   }
 
   history(direction) {
@@ -3323,7 +3904,8 @@ class SfEditor extends EditorElement {
     }
 
     this.redraw();
-    if (this.model.typing) this.afterDraw(() => this.activate(this.model.typing.id, "end"));
+    const typed = this.model.typing?.id;
+    if (typed) this.afterDraw(() => this.activate(this.model.typing?.id ?? typed, "end"));
     if (said) this.say(this.sfWord(said));
     return result;
   }
@@ -3577,7 +4159,11 @@ class SfEditor extends EditorElement {
       this.finishSession(false);
       const result = this.model.insertFromSlash(choice, pop.slashId);
       this.remember(item);
-      return this.run(result, "inserted-text");
+      const done = this.run(result, "inserted-text");
+      if (result.ok) this.typeInInserted({
+        line: true
+      });
+      return done;
     }
 
     return this.insertChoice(choice, pop?.place ?? null, item);
@@ -3587,21 +4173,79 @@ class SfEditor extends EditorElement {
     this.finishSession(false);
     const result = this.model.insert(choice, place);
     if (result.ok) this.remember(item ?? choice);
-    return this.run(result, "inserted-text");
+    const done = this.run(result, "inserted-text");
+    if (result.ok) this.typeInInserted();
+    return done;
+  }
+  /**
+   * After an insert, a block with no typing session of its own (code, a
+   * formula, a step's title) gets the caret in its first field typed in
+   * place, so what is typed next goes in it (owner remark 7, 2026-12-12:
+   * the text typed after /код was lost). A block with no such field keeps
+   * the keys on the canvas: the catalogue's item that had the focus is
+   * gone (1.12.0 usability pass).
+   */
+
+
+  typeInInserted({
+    line = false
+  } = {}) {
+    if (this.model.typing) return;
+    const id = this.model.selected;
+    this.afterDraw(() => {
+      if (this.model.typing || this.model.selected !== id || this.session) return;
+      if (id && this.focusFirstField(id)) return; // An empty box (a section, columns, a card) gets a line in its
+      // first empty place that takes text, typed in (owner remark 7,
+      // 2026-12-12: what was typed after /секция was lost).
+
+      const inside = id ? this.firstEmptyPlace(id) : null;
+      if (inside) return void this.insertChoice({
+        type: "content.paragraph"
+      }, inside); // A block whose text is a panel field (a button's words) opens its
+      // quick fields with the caret in that field: what is typed next
+      // names it (owner remark 7, 2026-12-12: /кнопка lost the words).
+
+      if (id && this.namedInPanel(id)) return void this.onGear(id); // A line typed with / goes on below a divider or a gap: the next
+      // line is typed in, as after any text (owner remark 7).
+
+      if (line && LINE_BLOCKS.includes(this.model.node(id)?.type)) {
+        const place = this.model.place(id);
+        if (place?.parent) return void this.insertChoice({
+          type: "content.paragraph"
+        }, {
+          parent: place.parent.id,
+          slot: place.slot,
+          index: place.index + 1
+        });
+      }
+
+      if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({
+        preventScroll: true
+      });
+    });
   }
   /** The gear (S3): its quick fields beside the block; with none, the panel. */
 
 
   onGear(id) {
-    if (this.quickFor === id) return this.closeQuick(true);
+    if (this.quickFor === id) return this.closeQuick(true); // The gear shows while typing too (one state with + and the grip): its
+    // press leaves the typing and chooses the block whose fields it opens.
+
+    if (this.model.typing || this.fieldFocus || this.model.selected !== id) this.choose(id);
     const fields = this.quickFields({
       selected: this.model.node(id),
       form: this.model.isForeign(id) ? [] : this.formOf(id)
-    });
-    if (!fields.length) return this.showSettings();
+    }); // On a phone the gear row is not drawn (C170 (4)): the block's fields
+    // open in the settings drawer, its first field holding the caret, as
+    // the empty picture's press does (desk round 1, R3: /кнопка lost the words).
+
+    if (!fields.length || this.layout === "phone") return this.showSettings();
     this.quickFor = id;
-    this.refresh();
-    this.afterDraw(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({
+    this.refresh(); // The quick fields are the template's, not the page's: focused once
+    // the template has drawn, never held for the next page draw (that
+    // put the focus on the gear at a later delete, 1.12.0 usability pass).
+
+    requestAnimationFrame(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({
       preventScroll: true
     }));
   }
@@ -3610,7 +4254,7 @@ class SfEditor extends EditorElement {
     if (!this.quickFor) return;
     this.quickFor = null;
     this.refresh();
-    if (focusGear) this.afterDraw(() => this.querySelector(".sf-editor-gear button")?.focus({
+    if (focusGear) requestAnimationFrame(() => this.querySelector(".sf-editor-gear button")?.focus({
       preventScroll: true
     }));
   }
@@ -3778,6 +4422,30 @@ class SfEditor extends EditorElement {
    * empty place. {place} or {beside: {id, side}}, with the line to draw.
    */
 
+  /** The block of a container nearest a point in the container's gaps, by height, in its column; null when it has none there. */
+
+
+  nearestChild(block, x, y) {
+    let best = null;
+
+    for (const element of block.element.querySelectorAll(`[${ID}]`)) {
+      const child = this.blockAt(element);
+      if (!child || child.id === block.id || this.blockAt(child.element.parentElement)?.id !== block.id) continue;
+      if (this.drag?.kind === "move" && child.id === this.drag.id) continue;
+      const r = child.element.getBoundingClientRect();
+      if (!r.height) continue; // In its column first; the start inset beside them (where the
+      // grip is held) counts as the column of the nearest by height.
+
+      const off = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      const distance = (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0) + off * 4;
+      if (!best || distance < best.distance) best = {
+        child,
+        distance
+      };
+    }
+
+    return best?.child ?? null;
+  }
 
   dropTarget(x, y) {
     const doc = this.ownerDocument;
@@ -3799,6 +4467,12 @@ class SfEditor extends EditorElement {
     }
 
     let block = this.blockAt(under);
+    let held = false; // In the gap between two blocks of a section (its own margin or
+    // padding) the point is on the section: the drop goes between the
+    // block above and below it there, not after the whole section
+    // (owner 2026-12-12).
+
+    if (block) block = this.nearestChild(block, x, y) ?? block;
 
     while (block) {
       const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, block.id);
@@ -3810,8 +4484,14 @@ class SfEditor extends EditorElement {
       }
 
       const rect = block.element.getBoundingClientRect();
-      const ratio = (x - rect.left) / Math.max(1, rect.width);
-      const sideways = this.model.rights.layout && (ratio < SIDE_ZONE || ratio > 1 - SIDE_ZONE) && rect.width > 160 && !["layout.section", "layout.columns"].includes(at.node.type); // A block inside another (a paragraph in a quote) gives its side to the outer block.
+      const ratio = (x - rect.left) / Math.max(1, rect.width); // Beside (two columns) only on an explicit side target: the
+      // block's outer edge band at its middle height. Near its top or
+      // bottom the drop goes between blocks, the default (owner
+      // 2026-12-12: a paragraph dragged by its grip, the pointer at
+      // the start, offered columns instead of a place under another).
+
+      const middle = (y - rect.top) / Math.max(1, rect.height);
+      const sideways = this.model.rights.layout && middle > SIDE_BAND && middle < 1 - SIDE_BAND && (ratio < SIDE_ZONE || ratio > 1 - SIDE_ZONE) && rect.width > 160 && !["layout.section", "layout.columns"].includes(at.node.type); // A block inside another (a paragraph in a quote) gives its side to the outer block.
 
       const besideId = sideways ? this.model.besideTarget(block.id) ?? block.id : null;
       const beside = besideId && besideId !== block.id ? this.blockElement(besideId) : block.element;
@@ -3824,16 +4504,41 @@ class SfEditor extends EditorElement {
         const beside = {
           id: besideId,
           side: left !== this.isRtl ? "left" : "right"
-        };
-        if (this.dropKept({
+        }; // Beside is an explicit target: the pointer held at the side
+        // a moment (SIDE_HOLD). Passing by, as a block dragged by its
+        // grip down the start edge does, it goes between blocks
+        // (owner 2026-12-12).
+
+        const key = `${beside.id}:${beside.side}`;
+        const now = Date.now();
+
+        if (this.drag.sideKey !== key) {
+          this.drag.sideKey = key;
+          this.drag.sideSince = now;
+          clearTimeout(this.drag.sideTimer);
+          const drag = this.drag;
+          drag.sideTimer = setTimeout(() => {
+            if (this.drag !== drag || !drag.point || drag.sideKey !== key) return;
+            drag.target = this.dropTarget(drag.point.x, drag.point.y);
+            this.placeDropLine();
+          }, SIDE_HOLD + 20);
+        } else if (now - this.drag.sideSince >= SIDE_HOLD && this.dropKept({
           beside
         })) return {
           beside,
           rect: outer,
           edge: left ? "start" : "end"
         };
+
+        held = true;
       }
 
+      if (!held && this.drag.sideKey) {
+        clearTimeout(this.drag.sideTimer);
+        this.drag.sideKey = null;
+      }
+
+      held = false;
       const after = y > rect.top + rect.height / 2;
       const place = {
         parent: at.parent.id,
@@ -5150,8 +5855,17 @@ class SfEditor extends EditorElement {
       this.placeDropLine();
     });
 
-    globalThis.addEventListener("resize", relayout, signal);
-    this.addEventListener("scroll", relayout, { ...signal,
+    globalThis.addEventListener("resize", relayout, signal); // No position written while the canvas scrolls (owner 2026-12-12,
+    // Framework study sticky-scroll): the frames, + and the grip and the
+    // gear ride the scroll in the canvas, and stick by CSS; they are
+    // placed again once the scroll ends. A drag's line follows at once.
+
+    let scrollEnd = 0;
+    this.addEventListener("scroll", () => {
+      if (this.drag) requestAnimationFrame(() => this.placeDropLine());
+      clearTimeout(scrollEnd);
+      scrollEnd = setTimeout(relayout, 120);
+    }, { ...signal,
       capture: true,
       passive: true
     });
@@ -6109,8 +6823,12 @@ function toolbar(component, view, w) {
   // buttons -- + and the grip on its start (the gutter), the gear on its
   // end. The gear alone stands here; the grip's menu holds the actions,
   // and where the block stands is told by the status line only (S4 c).
-  const node = view.selected;
-  const show = node && !view.lock && !view.model.typing && !component.drag;
+  // One state with + and the grip: the chosen block or the one typed in (remark 2).
+  const id = component.chromeBlock();
+  const node = id ? {
+    id
+  } : null;
+  const show = node && !view.lock && !component.drag;
   return (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
             ${show ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings"
@@ -6136,7 +6854,9 @@ function quickFields(component, view, w) {
     event.stopPropagation();
     component.closeQuick(true);
   }}>
-            ${fields.map(field => fieldRow(component, field, w))}
+            ${fields.map(field => fieldRow(component, field, w, {
+    compact: true
+  }))}
             <sf-button class="sf-editor-quick-all" size="1/2" appearance="ghost" scheme="primary" text-position="start" text=${w("quick-all")}
                        @click=${() => {
     component.closeQuick(false);
@@ -6543,7 +7263,9 @@ const segmentedSwitch = (field, items, value, component, extra = lit__WEBPACK_IM
         ${extra}
     </div>`;
 
-function fieldRow(component, field, w) {
+function fieldRow(component, field, w, {
+  compact = false
+} = {}) {
   const id = `sf-editor-field-${field.key}`;
   const builder = component.builder;
   const exposed = builder?.exposed?.some(entry => entry.path === component.model.selected && entry.target === `${field.plane}.${field.target}`);
@@ -6558,6 +7280,14 @@ function fieldRow(component, field, w) {
       value: "true",
       label: w("yes")
     }], (field.shown ? !field.value : field.value) ? "true" : "false", component);
+  } else if (steps(field) && compact) {
+    // The gear's narrow sheet: every step in one list, H1-H6 (a switch of
+    // three folded into a list of three and hid the rest, 1.12.x remark 6).
+    control = (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-dropdown class="sf-editor-control" data-sf-role=${`sf-editor-field-${field.key}`} aria-label=${field.label} .options=${steps(field).map(item => ({
+      value: item.value,
+      text: item.label
+    }))} .value=${String(value)}
+                                    @change=${event => component.onField(event, field)}></sf-dropdown>`;
   } else if (steps(field)) {
     // The first three steps as a switch, the rest behind «More» (a heading: H1–H3, then H4–H6).
     const all = steps(field);
@@ -6636,6 +7366,8 @@ function uploadRow(component, field, control, w) {
   const pick = event => event.currentTarget.parentElement.querySelector("input[type=file]")?.click();
 
   const chosen = event => {
+    // The file field's own change never reaches the host as the editor's.
+    event.stopPropagation();
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (file) component.uploadInto(field, file);
@@ -6649,7 +7381,12 @@ function uploadRow(component, field, control, w) {
     name: field.label
   })} title=${w("upload")}
                             ?disabled=${busy} @click=${pick}></sf-button-icon>
-            <input type="file" accept="image/*" hidden @change=${chosen}>
+            ${field.value && field.value !== "media:unfilled" ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<sf-button-icon class="sf-editor-media-clear" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="close"
+                            aria-label=${w("media-clear-label", {
+    name: field.label
+  })} title=${w("media-clear")}
+                            ?disabled=${busy} @click=${() => component.clearMedia(field)}></sf-button-icon>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
+            <input type="file" accept=${field.key === "src" ? "image/*" : lit__WEBPACK_IMPORTED_MODULE_0__.nothing} hidden @change=${chosen}>
         </div>
     `;
 }
@@ -6804,7 +7541,7 @@ function popover(component, view, w) {
       item: `${item.type}${item.variant ? `#${item.variant}` : ""}`,
       click: () => component.chooseItem(item)
     }, (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
-                        <div class="sf-editor-preview sf-editor-preview--small" aria-hidden="true">${skeleton(component.skeleton(item))}</div>
+                        <sf-icon class="sf-editor-option-icon" icon=${item.icon} size="1/2" aria-hidden="true"></sf-icon>
                         <span class="sf-editor-option-text">
                             <span class="sf-editor-option-name" data-label=${item.label}>${item.label}</span>
                             ${item.variant || from ? (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`<span class="sf-editor-option-sub">${[item.variant ? item.typeLabel : "", from].filter(Boolean).join(" · ")}</span>` : lit__WEBPACK_IMPORTED_MODULE_0__.nothing}
@@ -7370,6 +8107,13 @@ function searchItems(items, query, {word = (key) => key, words = () => [], local
     const wanted = String(query ?? "").trim().toLowerCase();
     if (!wanted) return items;
     const parts = wanted.split(/\s+/u);
+    // The block whose own name holds the words comes first: «список» finds
+    // the text list before the dropdown its keywords also name (1.12.0).
+    const rank = (item) => {
+        const name = `${item.label ?? ""} ${item.typeLabel ?? ""}`.toLowerCase();
+        if (name.startsWith(wanted)) return 0;
+        return parts.every((part) => name.includes(part)) ? 1 : 2;
+    };
     return items.filter((item) => {
         const haystack = [
             item.label, item.typeLabel, item.type, item.variant ?? "", word(groupWordKey(item.group)),
@@ -7377,7 +8121,9 @@ function searchItems(items, query, {word = (key) => key, words = () => [], local
             ...locales.flatMap((locale) => item.keywords?.[locale] ?? []),
         ].join(" ").toLowerCase();
         return parts.every((part) => haystack.includes(part));
-    });
+    }).map((item, index) => ({item, index, rank: rank(item)}))
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .map((entry) => entry.item);
 }
 
 /** Recent: the newest first, each once, at most eight. */
@@ -8296,6 +9042,9 @@ __webpack_require__.r(__webpack_exports__);
 
 
 
+
+/** The text boxes an empty last paragraph leaves on Enter, as a list. */
+const TEXT_BOXES = Object.freeze(["content.quote", "content.alert", "content.details", "content.tab"]);
 
 const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
@@ -9385,6 +10134,25 @@ class EditorModel {
             this.changed("split");
             return done({id: paragraph.id, offset: 0});
         }
+        // Enter on an empty last paragraph of a quote, a note, a details' body
+        // or a tab leaves it, as an empty last item leaves a list (owner remark 7,
+        // 2026-12-12: all typed after a quote stayed in it). The paragraph
+        // goes after the box; the box keeps what was typed before it.
+        if (node.type === "content.paragraph" && !(0,_composition_mjs__WEBPACK_IMPORTED_MODULE_0__.inlineLength)(content) && at.index > 0
+            && at.index === at.parent.slots[at.slot].length - 1 && TEXT_BOXES.includes(at.parent.type)) {
+            // A tab's paragraph leaves the whole tabs: a tab holds only tabs beside it.
+            let box = (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_1__.locate)(this.doc.root, at.parent.id);
+            if (box?.node.type === "content.tab") box = box.parent ? (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_1__.locate)(this.doc.root, box.parent.id) : null;
+            if (box?.parent && !this.lockOf(box.node.id) && this.accepts(box.parent.id, box.slot, node.type)) {
+                this.remember();
+                (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_1__.removeAt)(at.parent, at.slot, at.index);
+                (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_1__.insertAt)(box.parent, box.slot, box.index + 1, node);
+                this.typing = {id: node.id, key: "content"};
+                this.selected = node.id;
+                this.changed("split");
+                return done({id: node.id, offset: 0});
+            }
+        }
         if (!["content.paragraph", "content.heading", "content.list-item"].includes(node.type)) return refused("not-text");
         this.remember();
         const cut = Math.min(offset, (0,_composition_mjs__WEBPACK_IMPORTED_MODULE_0__.inlineLength)(content));
@@ -9776,7 +10544,14 @@ class EditorModel {
         const list = node ? this.manifestOf(node.type)?.variants ?? [] : [];
         if (list.length < 2 || (0,_composition_mjs__WEBPACK_IMPORTED_MODULE_0__.isComposed)(this.manifestOf(node.type))) return {list: [], current: null, open: false};
         const current = this.variantOf(node);
-        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : entry));
+        // An empty line is no change of the author's: the typed-in line an
+        // inserted empty box gets (1.12.0, owner remark 7) keeps the variant open.
+        const blank = (entry) => entry?.type === "content.paragraph" && !entry.props && !String(entry.data?.text ?? "").trim() && !(entry.data?.content ?? []).length;
+        const slotsOf = (slots) => {
+            const kept = Object.entries(slots).map(([name, list]) => [name, list.filter((item) => !blank(item))]).filter(([, list]) => list.length);
+            return kept.length ? Object.fromEntries(kept) : undefined;
+        };
+        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : key === "slots" && (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_1__.isPlainObject)(entry) ? slotsOf(entry) : entry));
         const open = Boolean(current) && shape(node) === shape(this.sample({type: node.type, variant: current.id}));
         return {list, current, open};
     }
@@ -10280,6 +11055,23 @@ class EditorModel {
      * breakpoint, and only where it changes (mobile first); a value equal to
      * what it inherits is not written at all.
      */
+    /**
+     * The data fields a block lacks given as a new one of its type starts
+     * them (a picture the page brought with no alt gets an empty alt), one
+     * undo step; the fields it has are kept (1.12.0).
+     */
+    completeStart(id) {
+        const node = this.node(id);
+        if (!node || this.lockOf(node.id)) return refused("unknown");
+        const start = this.sample({type: node.type})?.data ?? {};
+        const missing = Object.entries(start).filter(([key]) => node.data?.[key] === undefined);
+        if (!missing.length) return done({same: true});
+        this.remember();
+        node.data = {...(node.data ?? {}), ...Object.fromEntries(missing.map(([key, value]) => [key, (0,_tree_mjs__WEBPACK_IMPORTED_MODULE_1__.clone)(value)]))};
+        this.changed("parameter", {id: node.id, key: missing[0][0]});
+        return done();
+    }
+
     setParam(id, key, value, screen = "xs") {
         const node = this.node(id);
         if (!node) return refused("unknown");
@@ -11022,21 +11814,21 @@ function within(root, ancestorId, id) {
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.11.0","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.12.0","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 
 /***/ "5bf8f84cf5a8"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"title":"Page editor","runtime":{"back":"Back","bar-label":"Editor tools","binding":"SIMAI Framework: {classes}","block-not-kept-text":"The site did not keep the block","block-saved-text":"Site block saved","builder-editing":"Changing a site block","builder-group":"Group","builder-invalid":"Not saved","builder-label":"Block builder","builder-name":"Name","builder-new":"New site block","builder-note":"Parameters for the author: {count}","builder-save":"Save block","builder-save-everywhere":"Save and change everywhere","builder-start":"Create your own block","cancel":"Cancel","canvas-role":"page","catalogue-label":"Add a block","catalogue-tabs":"Kind","columns-text":"Columns changed","data-binding":"Data: {target}","data-empty-text":"When there is nothing","data-follows":"Block in this section","data-limit":"How many","data-mapping":"Fields","data-no-port":"The site gives no data sources here; demo data is shown.","data-no-publishers":"No block in this section gives this.","data-none":"None","data-own-mapping":"My own","data-preset":"Mapping","data-runtime":"Follows: {target}","data-source":"Source","data-states":"Show as","data-states-help":"Look at the block with data, empty, with an error or while loading. Only the preview changes.","duplicated-text":"Block duplicated","editing-for":"Values for","start-line":"Click to start","empty-place":"Add a block here","expose":"For the author","favourite":"Favourite: {name}","favourites":"Favourites","favourites-empty":"Star a block and it shows up here.","gear-label":"Block settings","grip-label":"Drag to move, press for the menu","gutter-hint":"Drag ⠿ to move a block · press it for the menu","gutter-label":"Block actions","heading-placeholder":"Heading","help-1":"Press text to type in it; press beside it to choose its block.","help-2":"Drag a block from the library onto the page, or press it to add it after the chosen block.","help-3":"Drag ⠿ to move a block; + adds one after it; / in an empty line opens the catalogue.","help-4":"Esc goes a level up, Enter a level down; {alt} and the arrows move the chosen block; {undo} undoes. {panels} hides and shows the side panels.","help-label":"Help","help-text":"Click text to type, click beside it to choose the block. Esc goes up a level, Enter goes down. {alt} and the arrows move the chosen block; {altShift} and the arrows move it while typing. / in an empty line opens the catalogue.","help-title":"How to edit","hidden-here":"Hidden on this screen","html-none":"This block prints nothing on its own.","html-note":"The block as the site prints it.","inserted-text":"Block added","item-drag-hint":"Drag onto the page, or press to add","json-note":"The block as the Document holds it.","keys-chosen":"Esc up · Enter down · {move} move · {remove} remove","keys-page":"Enter: into the page","keys-typing":"Esc: choose the block · / insert · {moveTyping} move","label":"Page editor","left-blocks":"Blocks","left-label":"Blocks and structure","left-structure":"Structure","lock-layout":"The layout is set by the site; you write inside its text areas.","lock-mark-layout":"Layout","lock-mark-page":"Page","lock-mark-template":"Template","lock-mark-foreign":"Foreign block","foreign-note":"A block of another editor: it can be moved or deleted, not edited here. It is kept as it is on save.","lock-page":"While the template is edited, the page waits.","lock-template":"The header and footer are the site template. Change them with Edit template.","locked":"locked","menu-add-column":"Add a column","menu-change-block":"Change the site block everywhere","menu-columns":"Split into columns","menu-down":"Move down","menu-duplicate":"Duplicate","menu-make-block":"Make a site block","menu-more":"More","menu-remove":"Remove","menu-up":"Move up","modifiers-dropped":"Not taken: {classes}","modifiers-hint":"Framework utilities only","modifiers-invalid":"Not a class: {classes}","modifiers-label":"Extra classes","modifiers-limit":"Over the limit: {classes}","modifiers-placeholder":"Framework classes","modifiers-unchecked":"Cannot be checked without the Framework rules: {classes}","modifiers-unknown":"Not in SIMAI Framework: {classes}","more":"more","more-steps":"{name}: other values","moved-text":"Block moved","no":"No","no-parameters":"This block has no parameters.","nothing-chosen":"Choose a block to see its parameters.","nothing-fits":"Nothing fits here.","nothing-found":"Nothing found.","origin-block":"Block","origin-block-help":"set on this block","origin-screen":"Screen","origin-screen-help":"set for this screen and wider","origin-theme":"Theme","origin-theme-help":"set by the site\'s theme","origin-type":"Type","origin-type-help":"what the block draws with nothing set","origin-variant":"Variant","origin-variant-help":"set by the variant the block was made from","origins-label":"Where a value comes from","origins-note":"The dot says where a value comes from: the type, the theme, the variant, this block or this screen.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Output","output-title":"What the page is made of","page-address":"Address","page-hint":"Choose a block on the page to see its settings here. How to work here: the help button at the top.","page-history":"History · {count}","page-history-plain":"History","page-name":"Name","page-publish":"Publish","page-publishing":"Publishing","page-theme":"Site theme","page-title":"Page","path-label":"Where the chosen block is","path-page":"Page","per-screen":"Set per screen","plus-label":"Add a block below","range-hint":"From {min} to {max}","recent":"Recent","redo-label":"Redo","redone-text":"Redone","refused-closed":"A site block is changed in the block builder.","refused-edge":"It is already at the edge.","refused-empty":"There is nothing here.","refused-item-parent":"This block stands only inside «{parent}».","refused-inside-itself":"A block cannot go inside itself.","refused-invalid":"That would break the page.","refused-invalid-field":"«{field}»: the page would break without this value; it is kept.","refused-layout":"The layout is set by the site.","mark-unpreviewed":"No preview","unpreviewed-note":"The site draws this block itself; the editor shows it as a plate. It can be chosen, filled in on the right, moved or removed.","field-source":"Source","field-markup":"HTML","field-code":"Code","field-raw":"Source","field-label":"Label","panel-close-left":"Hide the left panel","panel-open-left":"Show the left panel","panel-close-right":"Hide the right panel","panel-open-right":"Show the right panel","panel-closed":"Panel hidden","panel-open":"Panel shown","panels-closed":"Panels hidden","panels-open":"Panels shown","mark-unfinished":"Not filled in","unfinished-note":"This block is not filled in: choose it and fill in the fields on the right. Until then the page is not saved; the rest can be edited.","refused-not-printed":"The site does not show blocks of this kind.","mark-unprinted":"Not on the site","unprinted-note":"The site does not show blocks of this type: the block is saved as it is, but visitors will not see it. It can be changed, moved or deleted.","refused-leaf":"This block has nothing inside.","refused-limit":"No more fit here.","refused-none":"Nothing is chosen.","refused-not-paragraph":"Only a paragraph can become that.","refused-not-text":"This is not text.","refused-page":"This is outside the template.","refused-place":"It does not fit there.","refused-publisher":"That block does not give this.","refused-required":"This block must stay.","refused-rights":"Your role does not allow it.","refused-same":"Nothing changed.","refused-template":"This is the site template.","variant-title":"Variant","variant-fixed":"Variant “{name}”. The block has been changed, so its variant stays.","variant-none":"The block\'s own look.","variant-changed":"Variant changed.","refused-variant":"The variant can no longer change: the block was edited.","menu-convert":"Convert to…","converted-text":"Block converted.","refused-convert":"This block cannot be converted so.","quick-label":"The block\'s main settings","quick-all":"All settings","refused-unknown":"That block is not on the page.","removed-text":"Block removed","reset":"Reset","reset-field":"Reset {name}","right-label":"Parameters","screen-desktop":"Desktop","screen-label":"Screen","screen-phone":"Phone","screen-tablet":"Tablet","screens-note":"Fields marked with a screen are set for {screen} and wider.","search-placeholder":"Find a block","section-count":"{count} blocks","from-section":"from {name}","search-results":"Found","section-content":"Content","section-extra":"More","section-layout":"Layout","section-open":"{name}, {count} blocks","sections":"Sections","set-alignment":"Alignment","set-background":"Background","set-breakout":"Breakout","set-color":"Colour","set-for":"Set for: {screens}","set-grid":"Grid","set-spacing":"Spacing","set-visibility":"Visibility","set-width":"Width","sets-none":"This block\'s parameters come from its type; no SIMAI Framework utilities are bound.","sets-note":"Sets: {sets}. Every parameter is bound to SIMAI Framework.","show-on-screen":"Show on this screen","site-block":"Site block","slash-filter":"Blocks with «{query}»","slash-hint":"Type to filter, Enter to insert, Esc to close","slash-label":"Insert","state-auto":"Data","state-empty":"Empty","state-error":"Error","state-error-text":"The source did not answer","state-loading":"Loading","structure-empty":"The page is empty.","tab-blocks":"Blocks","tab-data":"Data","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Parameters","tab-text":"Text","template-badge":"Template: header and footer of every page","template-done":"Done with template","template-edit":"Edit template","template-help":"The header and footer are the same on every page. Change them only on purpose: Edit template.","template-no-rights":"The header and footer are the site template; your role does not change it.","template-off-text":"Back to the page","template-on-text":"Editing the site template","template-title":"Site template","text-placeholder":"Type, or / for a block","theme-label":"Theme: {name}","theme-read-only":"The theme is set for the whole site; it is not changed here.","theme-settings":"Theme settings","theme-title":"Theme","toolbar-label":"Chosen block","type-content-alert":"Note","type-content-card":"Card","type-content-code":"Code","type-content-details":"Details","type-content-diagram":"Diagram","type-content-divider":"Divider","type-content-document":"Document","type-content-figure":"Picture","type-content-file":"File","type-content-grid":"Grid","type-content-heading":"Heading","type-content-html":"HTML","type-content-list":"List","type-content-list-item":"List item","type-content-math":"Formula","type-content-media":"Media","type-content-paragraph":"Paragraph","type-content-quote":"Quote","type-content-step":"Step","type-content-steps":"Steps","type-content-tab":"Tab","type-content-table":"Table","type-content-tabs":"Tabs","type-layout-area":"Text area","type-layout-columns":"Columns","type-layout-page":"Page","type-layout-region":"Region","type-layout-regions":"Page with template","type-layout-section":"Section","undo-label":"Undo","undone-text":"Undone","utility-help":"The utility classes this value writes","yes":"Yes","save-loading":"Loading the page…","save-saved":"Saved","save-pending":"Unsaved changes","save-saving":"Saving…","save-conflict":"Not saved: the page was changed elsewhere","save-unavailable":"Not saved yet: no connection, will retry","save-load-failed":"The page did not load: {reason}","save-expired":"Sign in again: your changes are kept and will be saved","save-refused":"Not saved: {reason}","save-refused-block":"Not saved: {reason}, the block {block}","save-retry":"Save again","save-taken":"The saved version is shown; your changes were dropped","conflict-text":"The page was changed elsewhere after you opened it. Your changes are not saved yet.","conflict-repeat":"This save was already sent with other content. Your changes are not saved yet.","conflict-keep":"Keep mine","conflict-take":"Take the saved version","invalid-reason-value":"Not saved yet: «{field}» of «{block}» is empty.","invalid-reason":"Not saved yet: the page does not pass the check ({code}).","read-only":"Read only","render-refused":"The page cannot be shown: the document did not pass the Framework\'s check ({code} at {path}). It is open read-only so that nothing is saved over it.","reason-invalid":"the page has an error","reason-too-large":"the page is too large","reason-structure-mismatch":"the page does not fit its language","reason-area-locked":"a locked area was changed","reason-would-lose":"the storage would lose part of the page","reason-unknown-language":"the language is not on this page","reason-missing-translation":"a translation is missing","reason-not-found":"the page was not found","reason-access-denied":"no right to save","reason-session-expired":"the session has ended","reason-capability-not-provided":"the storage cannot do this","reason-unknown-intent":"the storage does not know this request","reason-storage-unavailable":"the storage cannot be reached","reason-stale-revision":"the page was changed elsewhere","reason-environment-changed":"the published page changed","reason-idempotency-conflict":"the same save was sent twice with other content","reason-other":"the storage refused","reason-publish-denied":"no right to publish","reason-unsaved":"the page is not saved yet","port-failed":"Not done: {reason}","port-unsaved":"The page must be saved first: try again.","port-published":"Published","port-republished":"Published again","port-restored":"The version of {at} is back","port-live":"On the site: the version of {at}","port-not-published":"Not published yet","port-history-title":"History","port-history-close":"Close the history","port-history-drafts":"Drafts","port-history-publications":"Publications","port-history-empty":"Nothing yet","port-history-more":"Show earlier","port-current":"now","port-on-site":"on the site","port-scheduled":"scheduled","port-restore":"Restore","port-republish":"Publish again","lock-read-only":"Read only: this page cannot be changed here","upload":"Upload a file","upload-label":"Upload a file for {name}","upload-busy":"Uploading…","upload-done":"The file is uploaded","upload-failed":"The file is not uploaded: {reason}","move-to":"Move to…","move-to-end":"{place}: to the end","move-to-note":"Only the places that take «{type}» are shown.","moved-into":"Moved: {place}","move-none-up":"There is no place for «{type}» above.","move-none-down":"There is no place for «{type}» below.","wide-only":"On a tablet or a computer","menu-structure":"Page structure","menu-builder":"Block builder","phone-add-note":"Cards, columns and forms are added on a tablet or a computer.","phone-layout-note":"The number of columns, widths and the block\'s template are changed on a tablet or a computer.","hide-phone":"Hide on the phone","show-phone":"Show on the phone","hide-phone-none":"This block cannot be hidden by screen.","hidden-phone-text":"Hidden on the phone","shown-phone-text":"Shown everywhere","actions-label":"Block actions","table-label":"Table","table-cell":"Cell: row {row}, column {column}","table-row-before":"Row above","table-row-after":"Row below","table-column-before":"Column before","table-column-after":"Column after","table-row-remove":"Delete row","table-column-remove":"Delete column","table-done-row-before":"Row added.","table-done-row-after":"Row added.","table-done-column-before":"Column added.","table-done-column-after":"Column added.","table-done-row-remove":"Row deleted.","table-done-column-remove":"Column deleted.","refused-table-min_rows":"A table keeps at least one row.","refused-table-max_rows":"This table can have no more rows.","refused-table-min_columns":"A table keeps at least one column.","refused-table-max_columns":"This table can have no more columns.","refused-list-min":"There can be no fewer items here.","refused-list-max":"There can be no more items here.","convert-lossy":"some is lost","convert-confirm":"Convert to “{type}”? This loses: {losses}","convert-loss-formatting":"text formatting","convert-loss-title":"title","convert-loss-other":"other fields","convert-loss-children":"blocks after the first"}}');
+module.exports = /*#__PURE__*/JSON.parse('{"title":"Page editor","runtime":{"back":"Back","bar-label":"Editor tools","binding":"SIMAI Framework: {classes}","block-not-kept-text":"The site did not keep the block","block-saved-text":"Site block saved","builder-editing":"Changing a site block","builder-group":"Group","builder-invalid":"Not saved","builder-label":"Block builder","builder-name":"Name","builder-new":"New site block","builder-note":"Parameters for the author: {count}","builder-save":"Save block","builder-save-everywhere":"Save and change everywhere","builder-start":"Create your own block","cancel":"Cancel","canvas-role":"page","catalogue-label":"Add a block","catalogue-tabs":"Kind","columns-text":"Columns changed","data-binding":"Data: {target}","data-empty-text":"When there is nothing","data-follows":"Block in this section","data-limit":"How many","data-mapping":"Fields","data-no-port":"The site gives no data sources here; demo data is shown.","data-no-publishers":"No block in this section gives this.","data-none":"None","data-own-mapping":"My own","data-preset":"Mapping","data-runtime":"Follows: {target}","data-source":"Source","data-states":"Show as","data-states-help":"Look at the block with data, empty, with an error or while loading. Only the preview changes.","duplicated-text":"Block duplicated","editing-for":"Values for","start-line":"Click to start","empty-place":"Add a block here","expose":"For the author","favourite":"Favourite: {name}","favourites":"Favourites","favourites-empty":"Star a block and it shows up here.","gear-label":"Block settings","grip-label":"Drag to move, press for the menu","gutter-hint":"Drag ⠿ to move a block · press it for the menu","gutter-label":"Block actions","heading-placeholder":"Heading","help-1":"Press text to type in it; press beside it to choose its block.","help-2":"Drag a block from the library onto the page, or press it to add it after the chosen block.","help-3":"Drag ⠿ to move a block; + adds one after it; / in an empty line opens the catalogue.","help-4":"Esc goes a level up, Enter a level down; {alt} and the arrows move the chosen block; {undo} undoes. {panels} hides and shows the side panels.","help-label":"Help","help-text":"Click text to type, click beside it to choose the block. Esc goes up a level, Enter goes down. {alt} and the arrows move the chosen block; {altShift} and the arrows move it while typing. / in an empty line opens the catalogue.","help-title":"How to edit","hidden-here":"Hidden on this screen","html-none":"This block prints nothing on its own.","html-note":"The block as the site prints it.","inserted-text":"Block added","item-drag-hint":"Drag onto the page, or press to add","json-note":"The block as the Document holds it.","keys-chosen":"Esc up · Enter down · {move} move · {remove} remove","keys-page":"Enter: into the page","keys-typing":"Esc: choose the block · / insert · {moveTyping} move","label":"Page editor","left-blocks":"Blocks","left-label":"Blocks and structure","left-structure":"Structure","lock-layout":"The layout is set by the site; you write inside its text areas.","lock-mark-layout":"Layout","lock-mark-page":"Page","lock-mark-template":"Template","lock-mark-foreign":"Foreign block","foreign-note":"A block of another editor: it can be moved or deleted, not edited here. It is kept as it is on save.","lock-page":"While the template is edited, the page waits.","lock-template":"The header and footer are the site template. Change them with Edit template.","locked":"locked","menu-add-column":"Add a column","menu-change-block":"Change the site block everywhere","menu-columns":"Split into columns","menu-down":"Move down","menu-duplicate":"Duplicate","menu-make-block":"Make a site block","menu-more":"More","menu-remove":"Remove","menu-up":"Move up","modifiers-dropped":"Not taken: {classes}","modifiers-hint":"Framework utilities only","modifiers-invalid":"Not a class: {classes}","modifiers-label":"Extra classes","modifiers-limit":"Over the limit: {classes}","modifiers-placeholder":"Framework classes","modifiers-unchecked":"Cannot be checked without the Framework rules: {classes}","modifiers-unknown":"Not in SIMAI Framework: {classes}","more":"more","more-steps":"{name}: other values","moved-text":"Block moved","no":"No","no-parameters":"This block has no parameters.","nothing-chosen":"Choose a block to see its parameters.","nothing-fits":"Nothing fits here.","nothing-found":"Nothing found.","origin-block":"Block","origin-block-help":"set on this block","origin-screen":"Screen","origin-screen-help":"set for this screen and wider","origin-theme":"Theme","origin-theme-help":"set by the site\'s theme","origin-type":"Type","origin-type-help":"what the block draws with nothing set","origin-variant":"Variant","origin-variant-help":"set by the variant the block was made from","origins-label":"Where a value comes from","origins-note":"The dot says where a value comes from: the type, the theme, the variant, this block or this screen.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Output","output-title":"What the page is made of","page-address":"Address","page-hint":"Choose a block on the page to see its settings here. How to work here: the help button at the top.","page-history":"History · {count}","page-history-plain":"History","page-name":"Name","page-publish":"Publish","page-publishing":"Publishing","page-theme":"Site theme","page-title":"Page","path-label":"Where the chosen block is","path-page":"Page","per-screen":"Set per screen","plus-label":"Add a block below","range-hint":"From {min} to {max}","recent":"Recent","redo-label":"Redo","redone-text":"Redone","refused-closed":"A site block is changed in the block builder.","refused-edge":"It is already at the edge.","refused-empty":"There is nothing here.","refused-item-parent":"This block stands only inside «{parent}».","refused-inside-itself":"A block cannot go inside itself.","refused-invalid":"That would break the page.","refused-invalid-field":"«{field}»: the page would break without this value; it is kept.","refused-layout":"The layout is set by the site.","mark-unpreviewed":"No preview","unpreviewed-note":"The site draws this block itself; the editor shows it as a plate. It can be chosen, filled in on the right, moved or removed.","field-source":"Source","field-markup":"HTML","field-code":"Code","field-raw":"Source","field-label":"Label","panel-close-left":"Hide the left panel","panel-open-left":"Show the left panel","panel-close-right":"Hide the right panel","panel-open-right":"Show the right panel","panel-closed":"Panel hidden","panel-open":"Panel shown","panels-closed":"Panels hidden","panels-open":"Panels shown","mark-unfinished":"Not filled in","unfinished-note":"This block is not filled in: choose it and fill in the fields on the right. Until then the page is not saved; the rest can be edited.","refused-not-printed":"The site does not show blocks of this kind.","mark-unprinted":"Not on the site","unprinted-note":"The site does not show blocks of this type: the block is saved as it is, but visitors will not see it. It can be changed, moved or deleted.","refused-leaf":"This block has nothing inside.","refused-limit":"No more fit here.","refused-none":"Nothing is chosen.","refused-not-paragraph":"Only a paragraph can become that.","refused-not-text":"This is not text.","refused-page":"This is outside the template.","refused-place":"It does not fit there.","refused-publisher":"That block does not give this.","refused-required":"This block must stay.","refused-rights":"Your role does not allow it.","refused-same":"Nothing changed.","refused-template":"This is the site template.","variant-title":"Variant","variant-fixed":"Variant “{name}”. The block has been changed, so its variant stays.","variant-none":"The block\'s own look.","variant-changed":"Variant changed.","refused-variant":"The variant can no longer change: the block was edited.","menu-convert":"Convert to…","converted-text":"Block converted.","refused-convert":"This block cannot be converted so.","quick-label":"The block\'s main settings","quick-all":"All settings","refused-unknown":"That block is not on the page.","removed-text":"Block removed","reset":"Reset","reset-field":"Reset {name}","right-label":"Parameters","screen-desktop":"Desktop","screen-label":"Screen","screen-phone":"Phone","screen-tablet":"Tablet","screens-note":"Fields marked with a screen are set for {screen} and wider.","search-placeholder":"Find a block","section-count":"{count} blocks","from-section":"from {name}","search-results":"Found","section-content":"Content","section-extra":"More","section-layout":"Layout","section-open":"{name}, {count} blocks","sections":"Sections","set-alignment":"Alignment","set-background":"Background","set-breakout":"Breakout","set-color":"Colour","set-for":"Set for: {screens}","set-grid":"Grid","set-spacing":"Spacing","set-visibility":"Visibility","set-width":"Width","sets-none":"This block\'s parameters come from its type; no SIMAI Framework utilities are bound.","sets-note":"Sets: {sets}. Every parameter is bound to SIMAI Framework.","show-on-screen":"Show on this screen","site-block":"Site block","slash-filter":"Blocks with «{query}»","slash-hint":"Type to filter, Enter to insert, Esc to close","slash-label":"Insert","state-auto":"Data","state-empty":"Empty","state-error":"Error","state-error-text":"The source did not answer","state-loading":"Loading","structure-empty":"The page is empty.","tab-blocks":"Blocks","tab-data":"Data","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Parameters","tab-text":"Text","template-badge":"Template: header and footer of every page","template-done":"Done with template","template-edit":"Edit template","template-help":"The header and footer are the same on every page. Change them only on purpose: Edit template.","template-no-rights":"The header and footer are the site template; your role does not change it.","template-off-text":"Back to the page","template-on-text":"Editing the site template","template-title":"Site template","text-placeholder":"Type, or / for a block","theme-label":"Theme: {name}","theme-read-only":"The theme is set for the whole site; it is not changed here.","theme-settings":"Theme settings","theme-title":"Theme","toolbar-label":"Chosen block","type-content-alert":"Note","type-content-card":"Card","type-content-code":"Code","type-content-details":"Details","type-content-diagram":"Diagram","type-content-divider":"Divider","type-content-document":"Document","type-content-figure":"Picture","type-content-file":"File","type-content-grid":"Grid","type-content-heading":"Heading","type-content-html":"HTML","type-content-list":"List","type-content-list-item":"List item","type-content-math":"Formula","type-content-media":"Media","type-content-paragraph":"Paragraph","type-content-quote":"Quote","type-content-step":"Step","type-content-steps":"Steps","type-content-tab":"Tab","type-content-table":"Table","type-content-tabs":"Tabs","type-layout-area":"Text area","type-layout-columns":"Columns","type-layout-page":"Page","type-layout-region":"Region","type-layout-regions":"Page with template","type-layout-section":"Section","undo-label":"Undo","undone-text":"Undone","utility-help":"The utility classes this value writes","yes":"Yes","save-loading":"Loading the page…","save-saved":"Saved","save-pending":"Unsaved changes","save-saving":"Saving…","save-conflict":"Not saved: the page was changed elsewhere","save-unavailable":"Not saved yet: no connection, will retry","save-load-failed":"The page did not load: {reason}","save-expired":"Sign in again: your changes are kept and will be saved","save-refused":"Not saved: {reason}","save-refused-block":"Not saved: {reason}, the block {block}","save-retry":"Save again","save-taken":"The saved version is shown; your changes were dropped","conflict-text":"The page was changed elsewhere after you opened it. Your changes are not saved yet.","conflict-repeat":"This save was already sent with other content. Your changes are not saved yet.","conflict-keep":"Keep mine","conflict-take":"Take the saved version","invalid-reason-empty":"Not saved yet: the «{block}» block is empty; type its text in it.","invalid-reason-value":"Not saved yet: «{field}» of «{block}» is empty.","invalid-reason":"Not saved yet: the page does not pass the check ({code}).","read-only":"Read only","render-refused":"The page cannot be shown: the document did not pass the Framework\'s check ({code} at {path}). It is open read-only so that nothing is saved over it.","reason-invalid":"the page has an error","reason-too-large":"the page is too large","reason-structure-mismatch":"the page does not fit its language","reason-area-locked":"a locked area was changed","reason-would-lose":"the storage would lose part of the page","reason-unknown-language":"the language is not on this page","reason-missing-translation":"a translation is missing","reason-not-found":"the page was not found","reason-access-denied":"no right to save","reason-session-expired":"the session has ended","reason-capability-not-provided":"the storage cannot do this","reason-unknown-intent":"the storage does not know this request","reason-storage-unavailable":"the storage cannot be reached","reason-stale-revision":"the page was changed elsewhere","reason-environment-changed":"the published page changed","reason-idempotency-conflict":"the same save was sent twice with other content","reason-other":"the storage refused","reason-publish-denied":"no right to publish","reason-unsaved":"the page is not saved yet","port-failed":"Not done: {reason}","port-unsaved":"The page must be saved first: try again.","port-published":"Published","port-republished":"Published again","port-restored":"The version of {at} is back","port-live":"On the site: the version of {at}","port-not-published":"Not published yet","port-history-title":"History","port-history-close":"Close the history","port-history-drafts":"Drafts","port-history-publications":"Publications","port-history-empty":"Nothing yet","port-history-more":"Show earlier","port-current":"now","port-on-site":"on the site","port-scheduled":"scheduled","port-restore":"Restore","port-republish":"Publish again","lock-read-only":"Read only: this page cannot be changed here","upload":"Upload a file","upload-label":"Upload a file for {name}","upload-busy":"Uploading…","upload-done":"The file is uploaded","upload-failed":"The file is not uploaded: {reason}","move-to":"Move to…","move-to-end":"{place}: to the end","move-to-note":"Only the places that take «{type}» are shown.","moved-into":"Moved: {place}","move-none-up":"There is no place for «{type}» above.","move-none-down":"There is no place for «{type}» below.","wide-only":"On a tablet or a computer","menu-structure":"Page structure","menu-builder":"Block builder","phone-add-note":"Cards, columns and forms are added on a tablet or a computer.","phone-layout-note":"The number of columns, widths and the block\'s template are changed on a tablet or a computer.","hide-phone":"Hide on the phone","show-phone":"Show on the phone","hide-phone-none":"This block cannot be hidden by screen.","hidden-phone-text":"Hidden on the phone","shown-phone-text":"Shown everywhere","actions-label":"Block actions","table-label":"Table","table-cell":"Cell: row {row}, column {column}","table-row-before":"Row above","table-row-after":"Row below","table-column-before":"Column before","table-column-after":"Column after","table-row-remove":"Delete row","table-column-remove":"Delete column","table-done-row-before":"Row added.","table-done-row-after":"Row added.","table-done-column-before":"Column added.","table-done-column-after":"Column added.","table-done-row-remove":"Row deleted.","table-done-column-remove":"Column deleted.","refused-table-min_rows":"A table keeps at least one row.","refused-table-max_rows":"This table can have no more rows.","refused-table-min_columns":"A table keeps at least one column.","refused-table-max_columns":"This table can have no more columns.","refused-list-min":"There can be no fewer items here.","refused-list-max":"There can be no more items here.","media-empty-drop":"Drop an image here or press to choose one","media-empty-address":"Press to give the image address","file-empty-drop":"Drop a file or press to choose one","file-empty-address":"Give the file in the settings","blank-fields":"{type}: empty — fill it in the settings","blank-slots":"{type}: empty — add a block with +","media-clear":"Remove the file","media-clear-label":"Remove the file from «{name}», the block stays","media-cleared":"File removed, the block is empty","caption-placeholder":"Table caption — optional","convert-lossy":"some is lost","convert-confirm":"Convert to “{type}”? This loses: {losses}","convert-loss-formatting":"text formatting","convert-loss-title":"title","convert-loss-other":"other fields","convert-loss-children":"blocks after the first"}}');
 
 /***/ },
 
 /***/ "362a712abf5e"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"title":"Редактор страницы","runtime":{"back":"Назад","bar-label":"Инструменты редактора","binding":"SIMAI Framework: {classes}","block-not-kept-text":"Сайт не сохранил блок","block-saved-text":"Блок сайта сохранён","builder-editing":"Изменение блока сайта","builder-group":"Группа","builder-invalid":"Не сохранено","builder-label":"Конструктор блоков","builder-name":"Название","builder-new":"Новый блок сайта","builder-note":"Параметров для автора: {count}","builder-save":"Сохранить блок","builder-save-everywhere":"Сохранить и изменить везде","builder-start":"Создать свой блок","cancel":"Отмена","canvas-role":"страница","catalogue-label":"Добавить блок","catalogue-tabs":"Вид","columns-text":"Колонки изменены","data-binding":"Данные: {target}","data-empty-text":"Когда ничего нет","data-follows":"Блок в этой секции","data-limit":"Сколько","data-mapping":"Поля","data-no-port":"Сайт не даёт здесь источников данных; показаны демо-данные.","data-no-publishers":"Ни один блок этой секции этого не даёт.","data-none":"Нет","data-own-mapping":"Своё","data-preset":"Сопоставление","data-runtime":"Следует за: {target}","data-source":"Источник","data-states":"Показать как","data-states-help":"Посмотрите блок с данными, пустым, с ошибкой или в загрузке. Меняется только предпросмотр.","duplicated-text":"Блок продублирован","editing-for":"Значения для","start-line":"Нажмите, чтобы начать","empty-place":"Добавьте блок сюда","expose":"Для автора","favourite":"Избранное: {name}","favourites":"Избранное","favourites-empty":"Отметьте блок звёздочкой — он появится здесь.","gear-label":"Параметры блока","grip-label":"Тяните, чтобы переместить; нажмите для меню","gutter-hint":"Тяните за ⠿, чтобы переместить блок · щелчок — меню","gutter-label":"Действия с блоком","heading-placeholder":"Заголовок","help-1":"Щёлкните по тексту, чтобы печатать; рядом с ним — чтобы выбрать блок.","help-2":"Перетащите блок из библиотеки на страницу или нажмите его, чтобы добавить после выбранного.","help-3":"Тяните за ⠿, чтобы переместить блок; + добавляет блок после него; / в пустой строке открывает каталог.","help-4":"Esc — уровень вверх, Enter — вниз; {alt} и стрелки двигают выбранный блок; {undo} отменяет. {panels} скрывает и показывает боковые панели.","help-label":"Справка","help-text":"Щёлкните по тексту, чтобы печатать, рядом с ним — чтобы выбрать блок. Esc — уровень вверх, Enter — вниз. {alt} и стрелки двигают выбранный блок, {altShift} и стрелки — во время набора. / в пустой строке открывает каталог.","help-title":"Как редактировать","hidden-here":"Скрыто на этом экране","html-none":"Этот блок сам по себе ничего не печатает.","html-note":"Блок, как его печатает сайт.","inserted-text":"Блок добавлен","item-drag-hint":"Перетащите на страницу или нажмите, чтобы добавить","json-note":"Блок, как его хранит документ.","keys-chosen":"Esc вверх · Enter вниз · {move} двигать · {remove} удалить","keys-page":"Enter: внутрь страницы","keys-typing":"Esc: выбрать блок · / вставить · {moveTyping} двигать","label":"Редактор страницы","left-blocks":"Блоки","left-label":"Блоки и структура","left-structure":"Структура","lock-layout":"Раскладку задаёт сайт; вы пишете в её текстовых областях.","lock-mark-layout":"Макет","lock-mark-page":"Страница","lock-mark-template":"Шаблон","lock-mark-foreign":"Чужой блок","foreign-note":"Блок другого редактора: его можно переместить или удалить, править здесь нельзя. При сохранении он остаётся как есть.","lock-page":"Пока редактируется шаблон, страница ждёт.","lock-template":"Шапка и подвал — шаблон сайта. Их меняют через «Изменить шаблон».","locked":"закреплён","menu-add-column":"Добавить колонку","menu-change-block":"Изменить блок сайта везде","menu-columns":"Разделить на колонки","menu-down":"Ниже","menu-duplicate":"Дублировать","menu-make-block":"Сделать блоком сайта","menu-more":"Ещё","menu-remove":"Удалить","menu-up":"Выше","modifiers-dropped":"Не приняты: {classes}","modifiers-hint":"Только утилиты Framework","modifiers-invalid":"Не класс: {classes}","modifiers-label":"Дополнительные классы","modifiers-limit":"Сверх предела: {classes}","modifiers-placeholder":"Классы SIMAI Framework","modifiers-unchecked":"Не проверить без правил Framework: {classes}","modifiers-unknown":"Нет в SIMAI Framework: {classes}","more":"ещё","more-steps":"{name}: другие значения","moved-text":"Блок перемещён","no":"Нет","no-parameters":"У этого блока нет параметров.","nothing-chosen":"Выберите блок, чтобы увидеть его параметры.","nothing-fits":"Сюда ничего не подходит.","nothing-found":"Ничего не найдено.","origin-block":"Блок","origin-block-help":"задано у этого блока","origin-screen":"Экран","origin-screen-help":"задано для этого экрана и шире","origin-theme":"Тема","origin-theme-help":"задано темой сайта","origin-type":"Тип","origin-type-help":"что блок рисует без настроек","origin-variant":"Вариант","origin-variant-help":"задано вариантом, из которого сделан блок","origins-label":"Откуда значение","origins-note":"Точка показывает, откуда значение: тип, тема, вариант, этот блок или этот экран.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Результат","output-title":"Из чего состоит страница","page-address":"Адрес","page-hint":"Выберите блок на странице — здесь появятся его настройки. Как здесь работать — кнопка помощи вверху.","page-history":"История · {count}","page-history-plain":"История","page-name":"Название","page-publish":"Опубликовать","page-publishing":"Публикация","page-theme":"Тема сайта","page-title":"Страница","path-label":"Где выбранный блок","path-page":"Страница","per-screen":"Задаётся для каждого экрана","plus-label":"Добавить блок ниже","range-hint":"От {min} до {max}","recent":"Недавние","redo-label":"Повторить","redone-text":"Повторено","refused-closed":"Блок сайта меняется в конструкторе блоков.","refused-edge":"Блок уже с краю.","refused-empty":"Здесь ничего нет.","refused-item-parent":"Этот блок стоит только внутри блока «{parent}».","refused-inside-itself":"Блок нельзя поместить в себя.","refused-invalid":"Так страница сломается.","refused-invalid-field":"«{field}»: без этого значения страница сломается, оно оставлено.","refused-layout":"Раскладку задаёт сайт.","mark-unpreviewed":"Нет предпросмотра","unpreviewed-note":"Этот блок сайт рисует сам; в редакторе он показан заглушкой. Его можно выбрать, заполнить справа, переместить или удалить.","field-source":"Исходный текст","field-markup":"HTML","field-code":"Код","field-raw":"Исходный текст","field-label":"Подпись","panel-close-left":"Скрыть левую панель","panel-open-left":"Показать левую панель","panel-close-right":"Скрыть правую панель","panel-open-right":"Показать правую панель","panel-closed":"Панель скрыта","panel-open":"Панель показана","panels-closed":"Панели скрыты","panels-open":"Панели показаны","mark-unfinished":"Не заполнен","unfinished-note":"Блок не заполнен: выберите его и заполните поля справа. Пока он не заполнен, страница не сохраняется; остальное можно править.","refused-not-printed":"Сайт не показывает такие блоки.","mark-unprinted":"Не на сайте","unprinted-note":"Сайт не показывает блоки этого типа: блок сохранится как есть, но посетители его не увидят. Его можно изменить, переместить или удалить.","refused-leaf":"Внутри этого блока ничего нет.","refused-limit":"Больше сюда не поместится.","refused-none":"Ничего не выбрано.","refused-not-paragraph":"Так можно превратить только абзац.","refused-not-text":"Это не текст.","refused-page":"Это вне шаблона.","refused-place":"Туда это не подходит.","refused-publisher":"Этот блок этого не даёт.","refused-required":"Этот блок обязателен.","refused-rights":"Ваша роль этого не позволяет.","refused-same":"Ничего не изменилось.","refused-template":"Это шаблон сайта.","variant-title":"Вариант","variant-fixed":"Вариант «{name}». Блок уже изменён, поэтому вариант не меняется.","variant-none":"Свой вид блока.","variant-changed":"Вариант изменён.","refused-variant":"Вариант уже не поменять: блок изменён.","menu-convert":"Преобразовать в…","converted-text":"Блок преобразован.","refused-convert":"Этот блок так не преобразовать.","quick-label":"Главные настройки блока","quick-all":"Все настройки","refused-unknown":"Такого блока на странице нет.","removed-text":"Блок удалён","reset":"Сбросить","reset-field":"Сбросить «{name}»","right-label":"Параметры","screen-desktop":"Компьютер","screen-label":"Экран","screen-phone":"Телефон","screen-tablet":"Планшет","screens-note":"Поля со значком экрана задаются для экрана «{screen}» и шире.","search-placeholder":"Найти блок","section-count":"блоков: {count}","from-section":"из раздела «{name}»","search-results":"Найдено","section-content":"Содержимое","section-extra":"Дополнительно","section-layout":"Расположение","section-open":"{name}, блоков: {count}","sections":"Разделы","set-alignment":"Выравнивание","set-background":"Фон","set-breakout":"Выход за колонку","set-color":"Цвет","set-for":"Задано для: {screens}","set-grid":"Сетка","set-spacing":"Отступы","set-visibility":"Видимость","set-width":"Ширина","sets-none":"Параметры этого блока задаёт его тип; утилиты SIMAI Framework не подключены.","sets-note":"Наборы: {sets}. Каждый параметр связан с SIMAI Framework.","show-on-screen":"Показывать на этом экране","site-block":"Блок сайта","slash-filter":"Блоки с «{query}»","slash-hint":"Печатайте для отбора, Enter — вставить, Esc — закрыть","slash-label":"Вставить","state-auto":"Данные","state-empty":"Пусто","state-error":"Ошибка","state-error-text":"Источник не ответил","state-loading":"Загрузка","structure-empty":"Страница пуста.","tab-blocks":"Блоки","tab-data":"Данные","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Параметры","tab-text":"Текст","template-badge":"Шаблон: шапка и подвал всех страниц","template-done":"Готово с шаблоном","template-edit":"Изменить шаблон","template-help":"Шапка и подвал одинаковы на всех страницах. Меняйте их только намеренно: «Изменить шаблон».","template-no-rights":"Шапка и подвал — шаблон сайта; ваша роль его не меняет.","template-off-text":"Снова страница","template-on-text":"Редактируется шаблон сайта","template-title":"Шаблон сайта","text-placeholder":"Печатайте или / для блока","theme-label":"Тема: {name}","theme-read-only":"Тема задана для всего сайта и здесь не меняется.","theme-settings":"Настройки темы","theme-title":"Тема","toolbar-label":"Выбранный блок","type-content-alert":"Заметка","type-content-card":"Карточка","type-content-code":"Код","type-content-details":"Подробности","type-content-diagram":"Диаграмма","type-content-divider":"Разделитель","type-content-document":"Документ","type-content-figure":"Изображение","type-content-file":"Файл","type-content-grid":"Сетка","type-content-heading":"Заголовок","type-content-html":"HTML","type-content-list":"Список","type-content-list-item":"Пункт списка","type-content-math":"Формула","type-content-media":"Медиа","type-content-paragraph":"Абзац","type-content-quote":"Цитата","type-content-step":"Шаг","type-content-steps":"Шаги","type-content-tab":"Вкладка","type-content-table":"Таблица","type-content-tabs":"Вкладки","type-layout-area":"Текстовая область","type-layout-columns":"Колонки","type-layout-page":"Страница","type-layout-region":"Область","type-layout-regions":"Страница с шаблоном","type-layout-section":"Секция","undo-label":"Отменить","undone-text":"Отменено","utility-help":"Классы утилит, которые даёт это значение","yes":"Да","save-loading":"Загружаем страницу…","save-saved":"Сохранено","save-pending":"Есть несохранённые изменения","save-saving":"Сохраняем…","save-conflict":"Не сохранено: страницу изменили в другом месте","save-unavailable":"Пока не сохранено: нет связи, повторим","save-load-failed":"Страница не загрузилась: {reason}","save-expired":"Войдите снова: изменения не потеряются и сохранятся","save-refused":"Не сохранено: {reason}","save-refused-block":"Не сохранено: {reason} — блок «{block}»","save-retry":"Сохранить ещё раз","save-taken":"Показана сохранённая версия, ваши изменения отброшены","conflict-text":"Страницу изменили в другом месте, пока она была открыта у вас. Ваши изменения ещё не сохранены.","conflict-repeat":"Это сохранение уже отправлялось с другим содержимым. Ваши изменения ещё не сохранены.","conflict-keep":"Оставить мои","conflict-take":"Взять сохранённую","invalid-reason-value":"Сохранить пока нельзя: в блоке «{block}» не заполнено «{field}».","invalid-reason":"Сохранить пока нельзя: страница не проходит проверку ({code}).","read-only":"Только просмотр","render-refused":"Страницу нельзя показать: документ не прошёл проверку Framework ({code} в {path}). Она открыта только для просмотра, чтобы ничего не сохранилось поверх неё.","reason-invalid":"в странице ошибка","reason-too-large":"страница слишком большая","reason-structure-mismatch":"страница не подходит к языку","reason-area-locked":"изменена закрытая область","reason-would-lose":"хранилище потеряло бы часть страницы","reason-unknown-language":"этого языка нет у страницы","reason-missing-translation":"нет перевода","reason-not-found":"страница не найдена","reason-access-denied":"нет права сохранять","reason-session-expired":"сеанс закончился","reason-capability-not-provided":"хранилище этого не умеет","reason-unknown-intent":"хранилище не знает такого запроса","reason-storage-unavailable":"нет связи с хранилищем","reason-stale-revision":"страницу изменили в другом месте","reason-environment-changed":"опубликованная страница изменилась","reason-idempotency-conflict":"то же сохранение пришло дважды с разным содержимым","reason-other":"хранилище отказало","reason-publish-denied":"нет права публиковать","reason-unsaved":"страница ещё не сохранена","port-failed":"Не выполнено: {reason}","port-unsaved":"Сначала страница должна сохраниться — попробуйте ещё раз.","port-published":"Опубликовано","port-republished":"Опубликовано снова","port-restored":"Возвращена версия от {at}","port-live":"На сайте версия от {at}","port-not-published":"Ещё не опубликована","port-history-title":"История","port-history-close":"Закрыть историю","port-history-drafts":"Черновики","port-history-publications":"Публикации","port-history-empty":"Пока пусто","port-history-more":"Показать раньше","port-current":"сейчас","port-on-site":"на сайте","port-scheduled":"запланирована","port-restore":"Вернуть","port-republish":"Опубликовать снова","lock-read-only":"Только просмотр: менять страницу здесь нельзя","upload":"Загрузить файл","upload-label":"Загрузить файл для поля «{name}»","upload-busy":"Загружаем…","upload-done":"Файл загружен","upload-failed":"Файл не загружен: {reason}","move-to":"Переместить в…","move-to-end":"{place} — в конец","move-to-note":"Показаны только места, которые примут «{type}».","moved-into":"Перенесено: {place}","move-none-up":"Выше мест для «{type}» нет.","move-none-down":"Ниже мест для «{type}» нет.","wide-only":"На планшете или компьютере","menu-structure":"Структура страницы","menu-builder":"Конструктор блоков","phone-add-note":"Карточки, колонки и формы добавляются на планшете или компьютере.","phone-layout-note":"Число колонок, ширины и шаблон блока меняются на планшете или компьютере.","hide-phone":"Скрыть на телефоне","show-phone":"Показать на телефоне","hide-phone-none":"Этот блок нельзя скрыть по экрану.","hidden-phone-text":"Скрыт на телефоне","shown-phone-text":"Виден везде","actions-label":"Действия с блоком","table-label":"Таблица","table-cell":"Ячейка: строка {row}, столбец {column}","table-row-before":"Строка выше","table-row-after":"Строка ниже","table-column-before":"Столбец слева","table-column-after":"Столбец справа","table-row-remove":"Удалить строку","table-column-remove":"Удалить столбец","table-done-row-before":"Строка добавлена.","table-done-row-after":"Строка добавлена.","table-done-column-before":"Столбец добавлен.","table-done-column-after":"Столбец добавлен.","table-done-row-remove":"Строка удалена.","table-done-column-remove":"Столбец удалён.","refused-table-min_rows":"В таблице должна остаться хотя бы одна строка.","refused-table-max_rows":"Больше строк в этой таблице быть не может.","refused-table-min_columns":"В таблице должен остаться хотя бы один столбец.","refused-table-max_columns":"Больше столбцов в этой таблице быть не может.","refused-list-min":"Меньше пунктов здесь быть не может.","refused-list-max":"Больше пунктов здесь быть не может.","convert-lossy":"часть пропадёт","convert-confirm":"Преобразовать в «{type}»? Будет потеряно: {losses}","convert-loss-formatting":"оформление текста","convert-loss-title":"заголовок","convert-loss-other":"другие поля","convert-loss-children":"блоки после первого"}}');
+module.exports = /*#__PURE__*/JSON.parse('{"title":"Редактор страницы","runtime":{"back":"Назад","bar-label":"Инструменты редактора","binding":"SIMAI Framework: {classes}","block-not-kept-text":"Сайт не сохранил блок","block-saved-text":"Блок сайта сохранён","builder-editing":"Изменение блока сайта","builder-group":"Группа","builder-invalid":"Не сохранено","builder-label":"Конструктор блоков","builder-name":"Название","builder-new":"Новый блок сайта","builder-note":"Параметров для автора: {count}","builder-save":"Сохранить блок","builder-save-everywhere":"Сохранить и изменить везде","builder-start":"Создать свой блок","cancel":"Отмена","canvas-role":"страница","catalogue-label":"Добавить блок","catalogue-tabs":"Вид","columns-text":"Колонки изменены","data-binding":"Данные: {target}","data-empty-text":"Когда ничего нет","data-follows":"Блок в этой секции","data-limit":"Сколько","data-mapping":"Поля","data-no-port":"Сайт не даёт здесь источников данных; показаны демо-данные.","data-no-publishers":"Ни один блок этой секции этого не даёт.","data-none":"Нет","data-own-mapping":"Своё","data-preset":"Сопоставление","data-runtime":"Следует за: {target}","data-source":"Источник","data-states":"Показать как","data-states-help":"Посмотрите блок с данными, пустым, с ошибкой или в загрузке. Меняется только предпросмотр.","duplicated-text":"Блок продублирован","editing-for":"Значения для","start-line":"Нажмите, чтобы начать","empty-place":"Добавьте блок сюда","expose":"Для автора","favourite":"Избранное: {name}","favourites":"Избранное","favourites-empty":"Отметьте блок звёздочкой — он появится здесь.","gear-label":"Параметры блока","grip-label":"Тяните, чтобы переместить; нажмите для меню","gutter-hint":"Тяните за ⠿, чтобы переместить блок · щелчок — меню","gutter-label":"Действия с блоком","heading-placeholder":"Заголовок","help-1":"Щёлкните по тексту, чтобы печатать; рядом с ним — чтобы выбрать блок.","help-2":"Перетащите блок из библиотеки на страницу или нажмите его, чтобы добавить после выбранного.","help-3":"Тяните за ⠿, чтобы переместить блок; + добавляет блок после него; / в пустой строке открывает каталог.","help-4":"Esc — уровень вверх, Enter — вниз; {alt} и стрелки двигают выбранный блок; {undo} отменяет. {panels} скрывает и показывает боковые панели.","help-label":"Справка","help-text":"Щёлкните по тексту, чтобы печатать, рядом с ним — чтобы выбрать блок. Esc — уровень вверх, Enter — вниз. {alt} и стрелки двигают выбранный блок, {altShift} и стрелки — во время набора. / в пустой строке открывает каталог.","help-title":"Как редактировать","hidden-here":"Скрыто на этом экране","html-none":"Этот блок сам по себе ничего не печатает.","html-note":"Блок, как его печатает сайт.","inserted-text":"Блок добавлен","item-drag-hint":"Перетащите на страницу или нажмите, чтобы добавить","json-note":"Блок, как его хранит документ.","keys-chosen":"Esc вверх · Enter вниз · {move} двигать · {remove} удалить","keys-page":"Enter: внутрь страницы","keys-typing":"Esc: выбрать блок · / вставить · {moveTyping} двигать","label":"Редактор страницы","left-blocks":"Блоки","left-label":"Блоки и структура","left-structure":"Структура","lock-layout":"Раскладку задаёт сайт; вы пишете в её текстовых областях.","lock-mark-layout":"Макет","lock-mark-page":"Страница","lock-mark-template":"Шаблон","lock-mark-foreign":"Чужой блок","foreign-note":"Блок другого редактора: его можно переместить или удалить, править здесь нельзя. При сохранении он остаётся как есть.","lock-page":"Пока редактируется шаблон, страница ждёт.","lock-template":"Шапка и подвал — шаблон сайта. Их меняют через «Изменить шаблон».","locked":"закреплён","menu-add-column":"Добавить колонку","menu-change-block":"Изменить блок сайта везде","menu-columns":"Разделить на колонки","menu-down":"Ниже","menu-duplicate":"Дублировать","menu-make-block":"Сделать блоком сайта","menu-more":"Ещё","menu-remove":"Удалить","menu-up":"Выше","modifiers-dropped":"Не приняты: {classes}","modifiers-hint":"Только утилиты Framework","modifiers-invalid":"Не класс: {classes}","modifiers-label":"Дополнительные классы","modifiers-limit":"Сверх предела: {classes}","modifiers-placeholder":"Классы SIMAI Framework","modifiers-unchecked":"Не проверить без правил Framework: {classes}","modifiers-unknown":"Нет в SIMAI Framework: {classes}","more":"ещё","more-steps":"{name}: другие значения","moved-text":"Блок перемещён","no":"Нет","no-parameters":"У этого блока нет параметров.","nothing-chosen":"Выберите блок, чтобы увидеть его параметры.","nothing-fits":"Сюда ничего не подходит.","nothing-found":"Ничего не найдено.","origin-block":"Блок","origin-block-help":"задано у этого блока","origin-screen":"Экран","origin-screen-help":"задано для этого экрана и шире","origin-theme":"Тема","origin-theme-help":"задано темой сайта","origin-type":"Тип","origin-type-help":"что блок рисует без настроек","origin-variant":"Вариант","origin-variant-help":"задано вариантом, из которого сделан блок","origins-label":"Откуда значение","origins-note":"Точка показывает, откуда значение: тип, тема, вариант, этот блок или этот экран.","output-html":"HTML","output-json":"JSON","output-markdown":"Markdown","output-open":"Результат","output-title":"Из чего состоит страница","page-address":"Адрес","page-hint":"Выберите блок на странице — здесь появятся его настройки. Как здесь работать — кнопка помощи вверху.","page-history":"История · {count}","page-history-plain":"История","page-name":"Название","page-publish":"Опубликовать","page-publishing":"Публикация","page-theme":"Тема сайта","page-title":"Страница","path-label":"Где выбранный блок","path-page":"Страница","per-screen":"Задаётся для каждого экрана","plus-label":"Добавить блок ниже","range-hint":"От {min} до {max}","recent":"Недавние","redo-label":"Повторить","redone-text":"Повторено","refused-closed":"Блок сайта меняется в конструкторе блоков.","refused-edge":"Блок уже с краю.","refused-empty":"Здесь ничего нет.","refused-item-parent":"Этот блок стоит только внутри блока «{parent}».","refused-inside-itself":"Блок нельзя поместить в себя.","refused-invalid":"Так страница сломается.","refused-invalid-field":"«{field}»: без этого значения страница сломается, оно оставлено.","refused-layout":"Раскладку задаёт сайт.","mark-unpreviewed":"Нет предпросмотра","unpreviewed-note":"Этот блок сайт рисует сам; в редакторе он показан заглушкой. Его можно выбрать, заполнить справа, переместить или удалить.","field-source":"Исходный текст","field-markup":"HTML","field-code":"Код","field-raw":"Исходный текст","field-label":"Подпись","panel-close-left":"Скрыть левую панель","panel-open-left":"Показать левую панель","panel-close-right":"Скрыть правую панель","panel-open-right":"Показать правую панель","panel-closed":"Панель скрыта","panel-open":"Панель показана","panels-closed":"Панели скрыты","panels-open":"Панели показаны","mark-unfinished":"Не заполнен","unfinished-note":"Блок не заполнен: выберите его и заполните поля справа. Пока он не заполнен, страница не сохраняется; остальное можно править.","refused-not-printed":"Сайт не показывает такие блоки.","mark-unprinted":"Не на сайте","unprinted-note":"Сайт не показывает блоки этого типа: блок сохранится как есть, но посетители его не увидят. Его можно изменить, переместить или удалить.","refused-leaf":"Внутри этого блока ничего нет.","refused-limit":"Больше сюда не поместится.","refused-none":"Ничего не выбрано.","refused-not-paragraph":"Так можно превратить только абзац.","refused-not-text":"Это не текст.","refused-page":"Это вне шаблона.","refused-place":"Туда это не подходит.","refused-publisher":"Этот блок этого не даёт.","refused-required":"Этот блок обязателен.","refused-rights":"Ваша роль этого не позволяет.","refused-same":"Ничего не изменилось.","refused-template":"Это шаблон сайта.","variant-title":"Вариант","variant-fixed":"Вариант «{name}». Блок уже изменён, поэтому вариант не меняется.","variant-none":"Свой вид блока.","variant-changed":"Вариант изменён.","refused-variant":"Вариант уже не поменять: блок изменён.","menu-convert":"Преобразовать в…","converted-text":"Блок преобразован.","refused-convert":"Этот блок так не преобразовать.","quick-label":"Главные настройки блока","quick-all":"Все настройки","refused-unknown":"Такого блока на странице нет.","removed-text":"Блок удалён","reset":"Сбросить","reset-field":"Сбросить «{name}»","right-label":"Параметры","screen-desktop":"Компьютер","screen-label":"Экран","screen-phone":"Телефон","screen-tablet":"Планшет","screens-note":"Поля со значком экрана задаются для экрана «{screen}» и шире.","search-placeholder":"Найти блок","section-count":"блоков: {count}","from-section":"из раздела «{name}»","search-results":"Найдено","section-content":"Содержимое","section-extra":"Дополнительно","section-layout":"Расположение","section-open":"{name}, блоков: {count}","sections":"Разделы","set-alignment":"Выравнивание","set-background":"Фон","set-breakout":"Выход за колонку","set-color":"Цвет","set-for":"Задано для: {screens}","set-grid":"Сетка","set-spacing":"Отступы","set-visibility":"Видимость","set-width":"Ширина","sets-none":"Параметры этого блока задаёт его тип; утилиты SIMAI Framework не подключены.","sets-note":"Наборы: {sets}. Каждый параметр связан с SIMAI Framework.","show-on-screen":"Показывать на этом экране","site-block":"Блок сайта","slash-filter":"Блоки с «{query}»","slash-hint":"Печатайте для отбора, Enter — вставить, Esc — закрыть","slash-label":"Вставить","state-auto":"Данные","state-empty":"Пусто","state-error":"Ошибка","state-error-text":"Источник не ответил","state-loading":"Загрузка","structure-empty":"Страница пуста.","tab-blocks":"Блоки","tab-data":"Данные","tab-html":"HTML","tab-json":"JSON","tab-parameters":"Параметры","tab-text":"Текст","template-badge":"Шаблон: шапка и подвал всех страниц","template-done":"Готово с шаблоном","template-edit":"Изменить шаблон","template-help":"Шапка и подвал одинаковы на всех страницах. Меняйте их только намеренно: «Изменить шаблон».","template-no-rights":"Шапка и подвал — шаблон сайта; ваша роль его не меняет.","template-off-text":"Снова страница","template-on-text":"Редактируется шаблон сайта","template-title":"Шаблон сайта","text-placeholder":"Печатайте или / для блока","theme-label":"Тема: {name}","theme-read-only":"Тема задана для всего сайта и здесь не меняется.","theme-settings":"Настройки темы","theme-title":"Тема","toolbar-label":"Выбранный блок","type-content-alert":"Заметка","type-content-card":"Карточка","type-content-code":"Код","type-content-details":"Подробности","type-content-diagram":"Диаграмма","type-content-divider":"Разделитель","type-content-document":"Документ","type-content-figure":"Изображение","type-content-file":"Файл","type-content-grid":"Сетка","type-content-heading":"Заголовок","type-content-html":"HTML","type-content-list":"Список","type-content-list-item":"Пункт списка","type-content-math":"Формула","type-content-media":"Медиа","type-content-paragraph":"Абзац","type-content-quote":"Цитата","type-content-step":"Шаг","type-content-steps":"Шаги","type-content-tab":"Вкладка","type-content-table":"Таблица","type-content-tabs":"Вкладки","type-layout-area":"Текстовая область","type-layout-columns":"Колонки","type-layout-page":"Страница","type-layout-region":"Область","type-layout-regions":"Страница с шаблоном","type-layout-section":"Секция","undo-label":"Отменить","undone-text":"Отменено","utility-help":"Классы утилит, которые даёт это значение","yes":"Да","save-loading":"Загружаем страницу…","save-saved":"Сохранено","save-pending":"Есть несохранённые изменения","save-saving":"Сохраняем…","save-conflict":"Не сохранено: страницу изменили в другом месте","save-unavailable":"Пока не сохранено: нет связи, повторим","save-load-failed":"Страница не загрузилась: {reason}","save-expired":"Войдите снова: изменения не потеряются и сохранятся","save-refused":"Не сохранено: {reason}","save-refused-block":"Не сохранено: {reason} — блок «{block}»","save-retry":"Сохранить ещё раз","save-taken":"Показана сохранённая версия, ваши изменения отброшены","conflict-text":"Страницу изменили в другом месте, пока она была открыта у вас. Ваши изменения ещё не сохранены.","conflict-repeat":"Это сохранение уже отправлялось с другим содержимым. Ваши изменения ещё не сохранены.","conflict-keep":"Оставить мои","conflict-take":"Взять сохранённую","invalid-reason-empty":"Сохранить пока нельзя: блок «{block}» пустой — впишите в него текст.","invalid-reason-value":"Сохранить пока нельзя: в блоке «{block}» не заполнено «{field}».","invalid-reason":"Сохранить пока нельзя: страница не проходит проверку ({code}).","read-only":"Только просмотр","render-refused":"Страницу нельзя показать: документ не прошёл проверку Framework ({code} в {path}). Она открыта только для просмотра, чтобы ничего не сохранилось поверх неё.","reason-invalid":"в странице ошибка","reason-too-large":"страница слишком большая","reason-structure-mismatch":"страница не подходит к языку","reason-area-locked":"изменена закрытая область","reason-would-lose":"хранилище потеряло бы часть страницы","reason-unknown-language":"этого языка нет у страницы","reason-missing-translation":"нет перевода","reason-not-found":"страница не найдена","reason-access-denied":"нет права сохранять","reason-session-expired":"сеанс закончился","reason-capability-not-provided":"хранилище этого не умеет","reason-unknown-intent":"хранилище не знает такого запроса","reason-storage-unavailable":"нет связи с хранилищем","reason-stale-revision":"страницу изменили в другом месте","reason-environment-changed":"опубликованная страница изменилась","reason-idempotency-conflict":"то же сохранение пришло дважды с разным содержимым","reason-other":"хранилище отказало","reason-publish-denied":"нет права публиковать","reason-unsaved":"страница ещё не сохранена","port-failed":"Не выполнено: {reason}","port-unsaved":"Сначала страница должна сохраниться — попробуйте ещё раз.","port-published":"Опубликовано","port-republished":"Опубликовано снова","port-restored":"Возвращена версия от {at}","port-live":"На сайте версия от {at}","port-not-published":"Ещё не опубликована","port-history-title":"История","port-history-close":"Закрыть историю","port-history-drafts":"Черновики","port-history-publications":"Публикации","port-history-empty":"Пока пусто","port-history-more":"Показать раньше","port-current":"сейчас","port-on-site":"на сайте","port-scheduled":"запланирована","port-restore":"Вернуть","port-republish":"Опубликовать снова","lock-read-only":"Только просмотр: менять страницу здесь нельзя","upload":"Загрузить файл","upload-label":"Загрузить файл для поля «{name}»","upload-busy":"Загружаем…","upload-done":"Файл загружен","upload-failed":"Файл не загружен: {reason}","move-to":"Переместить в…","move-to-end":"{place} — в конец","move-to-note":"Показаны только места, которые примут «{type}».","moved-into":"Перенесено: {place}","move-none-up":"Выше мест для «{type}» нет.","move-none-down":"Ниже мест для «{type}» нет.","wide-only":"На планшете или компьютере","menu-structure":"Структура страницы","menu-builder":"Конструктор блоков","phone-add-note":"Карточки, колонки и формы добавляются на планшете или компьютере.","phone-layout-note":"Число колонок, ширины и шаблон блока меняются на планшете или компьютере.","hide-phone":"Скрыть на телефоне","show-phone":"Показать на телефоне","hide-phone-none":"Этот блок нельзя скрыть по экрану.","hidden-phone-text":"Скрыт на телефоне","shown-phone-text":"Виден везде","actions-label":"Действия с блоком","table-label":"Таблица","table-cell":"Ячейка: строка {row}, столбец {column}","table-row-before":"Строка выше","table-row-after":"Строка ниже","table-column-before":"Столбец слева","table-column-after":"Столбец справа","table-row-remove":"Удалить строку","table-column-remove":"Удалить столбец","table-done-row-before":"Строка добавлена.","table-done-row-after":"Строка добавлена.","table-done-column-before":"Столбец добавлен.","table-done-column-after":"Столбец добавлен.","table-done-row-remove":"Строка удалена.","table-done-column-remove":"Столбец удалён.","refused-table-min_rows":"В таблице должна остаться хотя бы одна строка.","refused-table-max_rows":"Больше строк в этой таблице быть не может.","refused-table-min_columns":"В таблице должен остаться хотя бы один столбец.","refused-table-max_columns":"Больше столбцов в этой таблице быть не может.","refused-list-min":"Меньше пунктов здесь быть не может.","refused-list-max":"Больше пунктов здесь быть не может.","media-empty-drop":"Перетащите изображение сюда или нажмите, чтобы выбрать","media-empty-address":"Нажмите, чтобы указать адрес изображения","file-empty-drop":"Перетащите файл или нажмите, чтобы выбрать","file-empty-address":"Укажите файл в настройках","blank-fields":"{type}: пусто — заполните в настройках","blank-slots":"{type}: пусто — добавьте блок через +","media-clear":"Убрать файл","media-clear-label":"Убрать файл из поля «{name}», блок останется","media-cleared":"Файл убран, блок пуст","caption-placeholder":"Подпись таблицы — необязательно","convert-lossy":"часть пропадёт","convert-confirm":"Преобразовать в «{type}»? Будет потеряно: {losses}","convert-loss-formatting":"оформление текста","convert-loss-title":"заголовок","convert-loss-other":"другие поля","convert-loss-children":"блоки после первого"}}');
 
 /***/ }
 
