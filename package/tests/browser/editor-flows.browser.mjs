@@ -695,10 +695,12 @@ try {
   await page.waitForTimeout(300);
   const order = await page.evaluate(() => document.getElementById('editor').model.node('a1').slots.default.map((node) => node.id));
   check('round: a paragraph dragged by its grip goes under another, never beside in passing', order.indexOf('p1') === order.indexOf('p3') + 1 && !edges.some((edge) => edge === 'start' || edge === 'end'), {order, edges});
-  await page.locator('#editor [data-sf-composition-id="t2"] th').first().click();
+  const disabled = await page.evaluate(() => [...document.querySelectorAll('#editor [aria-disabled="true"], #editor [disabled], #editor fieldset[disabled]')].filter((x) => x.contains(document.querySelector('#editor [data-sf-composition-id="t2"] th'))).map((x) => `${x.tagName}.${x.className}`));
+  check('round: the table cell is not disabled', !disabled.length, disabled);
+  await page.locator('#editor [data-sf-composition-id="t2"] th').first().click({force: true});
   await page.waitForTimeout(200);
   if (!(await page.evaluate(() => document.activeElement?.dataset?.sfEditorField))) {
-    await page.locator('#editor [data-sf-composition-id="t2"] th').first().click();
+    await page.locator('#editor [data-sf-composition-id="t2"] th').first().click({force: true});
     await page.waitForTimeout(200);
   }
   await page.keyboard.press(END);

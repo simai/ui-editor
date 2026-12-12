@@ -4042,7 +4042,16 @@ class SfEditor extends EditorElement {
             this.placeDropLine();
         });
         globalThis.addEventListener("resize", relayout, signal);
-        this.addEventListener("scroll", relayout, {...signal, capture: true, passive: true});
+        // No position written while the canvas scrolls (owner 2026-12-12,
+        // Framework study sticky-scroll): the frames, + and the grip and the
+        // gear ride the scroll in the canvas, and stick by CSS; they are
+        // placed again once the scroll ends. A drag's line follows at once.
+        let scrollEnd = 0;
+        this.addEventListener("scroll", () => {
+            if (this.drag) requestAnimationFrame(() => this.placeDropLine());
+            clearTimeout(scrollEnd);
+            scrollEnd = setTimeout(relayout, 120);
+        }, {...signal, capture: true, passive: true});
         if (this.layout && this.layoutQueries) {
             let was = this.layout;
             const changed = () => {
