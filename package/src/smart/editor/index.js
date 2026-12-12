@@ -2240,6 +2240,14 @@ class SfEditor extends EditorElement {
         }
     }
 
+    /** Whether a block's first panel field is its own required words (a button's text), not a file or a link. */
+    namedInPanel(id) {
+        const first = this.model.fields(id)?.[0];
+        if (!first || first.plane !== "data" || first.property?.type !== "string" || first.choices) return false;
+        if (["src", "href", "action_href", "url"].includes(first.key)) return false;
+        return Number(first.constraints?.min_length ?? 0) >= 1;
+    }
+
     /** The first empty slot inside a block, depth first, that takes a paragraph; null when none. */
     firstEmptyPlace(id, depth = 0) {
         const node = this.model.node(id);
@@ -2985,6 +2993,10 @@ class SfEditor extends EditorElement {
             // 2026-12-12: what was typed after /секция was lost).
             const inside = id ? this.firstEmptyPlace(id) : null;
             if (inside) return void this.insertChoice({type: "content.paragraph"}, inside);
+            // A block whose text is a panel field (a button's words) opens its
+            // quick fields with the caret in that field: what is typed next
+            // names it (owner remark 7, 2026-12-12: /кнопка lost the words).
+            if (id && this.namedInPanel(id)) return void this.onGear(id);
             // A line typed with / goes on below a divider or a gap: the next
             // line is typed in, as after any text (owner remark 7).
             if (line && LINE_BLOCKS.includes(this.model.node(id)?.type)) {
