@@ -1219,7 +1219,9 @@
      a ring off at the corner cells (owner 2026-12-12, 1.12.x remark 8). */
   .sf-editor-page :is(td, th)[data-sf-editor-field]:focus {
     outline: none;
-    background-color: color-mix(in srgb, var(--sf-primary-container) 55%, transparent);
+    /* The alpha scale's state step 8, as a chosen row takes it (C18: no
+       colour of the editor's own; desk round 1, R1). */
+    background-color: var(--sf-primary-50--alfa-8);
   }
 
   /* A table's caption, empty: it is no row of the table. Shown with its
