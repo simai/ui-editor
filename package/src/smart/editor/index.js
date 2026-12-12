@@ -1431,7 +1431,7 @@ class SfEditor extends EditorElement {
         // placed again when its width changed or it now covers text, at most
         // twice, so a place with no free side never loops.
         // On a rail the bar is as tall as the block: its gear is what shows.
-        const shown = () => (bar.dataset.sfEditorRail !== undefined ? bar.firstElementChild ?? bar : bar);
+        const shown = () => (bar.dataset.sfEditorRail !== undefined ? bar.querySelector(".sf-editor-gear > *") ?? bar : bar);
         const used = bar.offsetWidth;
         const usedHeight = shown().offsetHeight;
         const check = () => {
@@ -1471,23 +1471,37 @@ class SfEditor extends EditorElement {
         const skip = {acceptNode: (node) => (node.nodeType === Node.ELEMENT_NODE && node.matches("sf-icon, .sf-icon, [hidden], .sf-editor-lock-mark") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)};
         const walker = doc.createTreeWalker(target, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, skip);
         const range = doc.createRange();
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        // The topmost line drawn, not the first in the markup: a table's
+        // caption comes first and stands under it. The first forty lines.
+        let best = null;
+        let seen = 0;
+        const take = (top, middle) => {
+            seen += 1;
+            if (!best || top < best.top - 0.5) best = {top, middle};
+        };
+        for (let node = walker.nextNode(); node && seen < 40; node = walker.nextNode()) {
             if (node.nodeType === Node.ELEMENT_NODE) {
-                if (node.matches("img, video, iframe, canvas, picture, object, embed, .sf-editor-media-empty") && node.getBoundingClientRect().height > 0) return null;
+                if (node.matches("img, video, iframe, canvas, picture, object, embed, .sf-editor-media-empty")) {
+                    const r = node.getBoundingClientRect();
+                    if (r.height > 0) take(r.top, null);
+                    continue;
+                }
                 if (node.matches("[data-sf-editor-field]") && !node.textContent.trim()) {
                     const r = node.getBoundingClientRect();
+                    if (!r.height) continue;
                     const style = getComputedStyle(node);
                     const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
-                    return r.top + (Number.parseFloat(style.borderTopWidth) || 0) + (Number.parseFloat(style.paddingTop) || 0) + line / 2;
+                    const top = r.top + (Number.parseFloat(style.borderTopWidth) || 0) + (Number.parseFloat(style.paddingTop) || 0);
+                    take(top, top + line / 2);
                 }
                 continue;
             }
             if (!node.textContent.trim()) continue;
             range.selectNodeContents(node);
             const first = [...range.getClientRects()].find((rect) => rect.width > 0 && rect.height > 0);
-            if (first) return (first.top + first.bottom) / 2;
+            if (first) take(first.top, (first.top + first.bottom) / 2);
         }
-        return null;
+        return best?.middle ?? null;
     }
 
     /**

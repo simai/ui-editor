@@ -1129,8 +1129,9 @@
     pointer-events: none;
   }
 
-  .sf-editor-gutter[data-sf-editor-rail] > *,
-  .sf-editor-toolbar[data-sf-editor-rail] > * {
+  .sf-editor-gutter[data-sf-editor-rail] > sf-button-icon > *,
+  .sf-editor-toolbar[data-sf-editor-rail] > .sf-editor-gear > *,
+  .sf-editor-toolbar[data-sf-editor-rail] > .sf-editor-quick {
     position: sticky;
     inset-block-start: var(--sf-space-1\/4);
     pointer-events: auto;
