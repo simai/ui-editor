@@ -59,6 +59,9 @@ const QUICK_MAX = 5;
 /** The icons of «Convert to…» (S3). */
 // The part of a block's width a drop near its side counts as a side drop.
 const SIDE_ZONE = 0.18;
+// The top and bottom share of a block where a drop goes between blocks even
+// at its side (owner 2026-12-12).
+const SIDE_BAND = 0.3;
 const DRAG_THRESHOLD = 4;
 // How long the status line stands in sight (the phone prototype's 2.4 s; a refusal longer).
 const NOTICE_MS = 2400;
@@ -747,6 +750,8 @@ class SfEditor extends EditorElement {
                 // type changes later through conversion.
                 if (node.type === "content.paragraph") element.dataset.placeholderStart = this.sfWord("start-line");
             }
+            // A table's caption, empty, is named: it is no row (owner 2026-12-12).
+            for (const caption of element.querySelectorAll(":scope > table > caption[data-sf-editor-field]")) caption.dataset.placeholder = this.sfWord("caption-placeholder");
             if (id.includes(":")) element.classList.add("sf-editor-part");
             const own = locate(this.model.doc.root, id)?.node;
             if (own && !lock) this.drawEmptyPlaces(own, element);
@@ -1245,6 +1250,18 @@ class SfEditor extends EditorElement {
     }
 
     /** Uploads a chosen file through the host and puts its media reference into the field. */
+    /**
+     * A file or a picture taken out of its block, the block kept (owner
+     * 2026-12-12, study «clearing content»): the field goes back to empty,
+     * the block shows its empty plate offering a new file; one undo step.
+     */
+    clearMedia(field, id = this.model.selected) {
+        if (!id || this.isReadOnly) return;
+        const result = this.model.setParam(id, field.key, "", this.breakpoint);
+        this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "media-cleared"));
+        this.redraw();
+    }
+
     async uploadInto(field, file, id = this.model.selected) {
         const media = this.mediaHost;
         if (!media || !file || !id || this.isReadOnly) return;
@@ -1297,6 +1314,11 @@ class SfEditor extends EditorElement {
         };
         const chosen = this.model.typing ? null : this.blockElement(this.model.selected);
         place(this.querySelector(".sf-editor-chosen"), chosen, 2);
+        // The chosen block is marked on the page: what shows only while it
+        // is chosen (a table's empty caption) reads it.
+        const marked = this.blockElement(this.model.selected);
+        for (const element of this.pageElement?.querySelectorAll("[data-sf-editor-chosen]") ?? []) if (element !== marked) delete element.dataset.sfEditorChosen;
+        if (marked && !marked.hasAttribute("data-sf-editor-chosen")) marked.dataset.sfEditorChosen = "";
         // The chosen block itself is watched too: its parts (a button) draw
         // after it, and a parameter changes its size where the page keeps its
         // own (owner B11).
@@ -1333,6 +1355,7 @@ class SfEditor extends EditorElement {
                 // block's start as before; where the canvas has no room there
                 // (a narrow window, a phone) above or below the block, in the
                 // gap between blocks -- never over the page's text (1.9.0).
+                gutter.style.blockSize = "";
                 const width = gutter.offsetWidth;
                 const height = gutter.offsetHeight;
                 const spot = this.gutterSpot(gutterTarget, box);
@@ -1341,9 +1364,12 @@ class SfEditor extends EditorElement {
                 // floating bar keeps off this box.
                 this.gutterBox = spot ? this.spotRect(spot, {width, height}) : null;
                 if (spot) Object.assign(gutter.style, {
-                    insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+                    insetBlockStart: `${(spot.rail ? spot.rail.level : spot.top) - box.top + canvas.scrollTop}px`,
                     insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
+                    blockSize: spot?.rail ? `${spot.rail.size}px` : "",
                 });
+                if (spot?.rail) gutter.dataset.sfEditorRail = "";
+                else delete gutter.dataset.sfEditorRail;
             }
         }
         this.placeToolbar(chosen, canvas, box);
@@ -1369,16 +1395,22 @@ class SfEditor extends EditorElement {
         // block at its end, then below it -- never over text (0 of 64 in the
         // S4 study). The gap is a space token.
         const rect = chosen.getBoundingClientRect();
+        bar.style.blockSize = "";
+        delete bar.dataset.sfEditorRail;
         const height = bar.offsetHeight;
         const width = bar.offsetWidth;
         const gap = this.space("--sf-space-1\\/4");
         const end = this.isRtl ? rect.left : rect.right - width;
         const beside = this.isRtl ? rect.left - width - gap : rect.right + gap;
-        const top = Math.max(rect.top, box.top + gap);
+        // Level with the block's first line, as + and the grip (owner
+        // 2026-12-12); on a tall block it sticks to the canvas top while the
+        // block passes (a rail, CSS sticky: no jerk on scroll).
+        const rail = this.railOf(chosen, bar.querySelector(".sf-editor-gear")?.offsetHeight || height, height, box);
+        const top = rail.shown;
         const gutter = this.querySelector(".sf-editor-gutter");
         const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
         const candidates = [
-            {left: beside, top, side: "beside"},
+            {left: beside, top, side: "beside", rail},
             {left: end, top: rect.top - height - gap, side: "above"},
             {left: end, top: rect.bottom + gap, side: "below"},
         ];
@@ -1386,9 +1418,11 @@ class SfEditor extends EditorElement {
         const spot = this.freeSpot(candidates, size, box, avoid) ?? this.leastCovered(candidates, size, box, avoid);
         Object.assign(bar.style, {
             visibility: "visible",
-            insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+            insetBlockStart: `${(spot.rail ? spot.rail.level : spot.top) - box.top + canvas.scrollTop}px`,
             insetInlineStart: `${(this.isRtl ? box.right - spot.left - size.width : spot.left - box.left) + canvas.scrollLeft}px`,
+            blockSize: spot.rail ? `${spot.rail.size}px` : "",
         });
+        if (spot.rail) bar.dataset.sfEditorRail = "";
         bar.dataset.side = spot.side;
         // The bar's buttons draw after it, and the page can still settle under
         // it (a block leaving typing, a plate's chip): its width can dip and
@@ -1396,16 +1430,18 @@ class SfEditor extends EditorElement {
         // text can move under it. Checked in the next frame and a moment later:
         // placed again when its width changed or it now covers text, at most
         // twice, so a place with no free side never loops.
+        // On a rail the bar is as tall as the block: its gear is what shows.
+        const shown = () => (bar.dataset.sfEditorRail !== undefined ? bar.firstElementChild ?? bar : bar);
         const used = bar.offsetWidth;
-        const usedHeight = bar.offsetHeight;
+        const usedHeight = shown().offsetHeight;
         const check = () => {
             if (!bar.isConnected || bar.style.visibility !== "visible" || retry >= 2) return;
             // The margin column grows when its buttons draw: placed again when it
             // now ends under the canvas edge (desk return R3, 1.9.0 round 2).
-            const now = bar.getBoundingClientRect();
+            const now = shown().getBoundingClientRect();
             const edge = canvas.getBoundingClientRect();
             const out = now.bottom > edge.bottom + 0.5 || now.top < edge.top - 0.5;
-            if (bar.offsetWidth !== used || bar.offsetHeight !== usedHeight || out || (spot.side !== "inside" && this.textRects(now).length)) {
+            if (bar.offsetWidth !== used || shown().offsetHeight !== usedHeight || out || (spot.side !== "inside" && this.textRects(now).length)) {
                 this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect(), retry + 1);
             }
         };
@@ -1424,19 +1460,70 @@ class SfEditor extends EditorElement {
 
 
     /** Where a block's gutter can stand: beside its start, else above or below it, never over text; null when nowhere. */
+    /**
+     * The middle of a block's first line (owner 2026-12-12): of its first
+     * text, or of an empty field's first line; null where a picture, a
+     * media plate or no text comes first (then the buttons stand at its top).
+     */
+    firstLineMiddle(target) {
+        const doc = this.ownerDocument;
+        // An icon's ligature, a hidden part and the lock mark are not text.
+        const skip = {acceptNode: (node) => (node.nodeType === Node.ELEMENT_NODE && node.matches("sf-icon, .sf-icon, [hidden], .sf-editor-lock-mark") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)};
+        const walker = doc.createTreeWalker(target, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, skip);
+        const range = doc.createRange();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                if (node.matches("img, video, iframe, canvas, picture, object, embed, .sf-editor-media-empty") && node.getBoundingClientRect().height > 0) return null;
+                if (node.matches("[data-sf-editor-field]") && !node.textContent.trim()) {
+                    const r = node.getBoundingClientRect();
+                    const style = getComputedStyle(node);
+                    const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
+                    return r.top + (Number.parseFloat(style.borderTopWidth) || 0) + (Number.parseFloat(style.paddingTop) || 0) + line / 2;
+                }
+                continue;
+            }
+            if (!node.textContent.trim()) continue;
+            range.selectNodeContents(node);
+            const first = [...range.getClientRects()].find((rect) => rect.width > 0 && rect.height > 0);
+            if (first) return (first.top + first.bottom) / 2;
+        }
+        return null;
+    }
+
+    /**
+     * Where a button group of a height stands beside a block: level with the
+     * block's first line; on a block taller than the canvas shows, a rail as
+     * tall as the rest of the block, along which the buttons stick to the
+     * canvas top (CSS sticky, owner 2026-12-12: a mechanism the browser
+     * keeps, no jerk on scroll). shown is where it is seen now.
+     */
+    railOf(target, button, height, box) {
+        const rect = target.getBoundingClientRect();
+        const middle = this.firstLineMiddle(target);
+        const level = middle === null ? rect.top : middle - button / 2;
+        const gap = this.space("--sf-space-1\\/4");
+        const size = Math.max(height, rect.bottom - level);
+        const shown = Math.min(Math.max(level, box.top + gap), level + size - height);
+        return {level, size, shown};
+    }
+
     gutterSpot(target, box) {
         const gutter = this.querySelector(".sf-editor-gutter");
         if (!gutter || !target) return null;
         const rect = target.getBoundingClientRect();
         const gap = Number.parseFloat(getComputedStyle(gutter).marginInlineEnd) || 0;
         const width = gutter.offsetWidth;
-        const height = gutter.offsetHeight;
+        const height = gutter.firstElementChild?.offsetHeight || gutter.offsetHeight;
         const startX = this.isRtl ? rect.right : rect.left - width;
         const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap;
-        // Beside the block, level with the top of its frame, as the gear on
-        // its end: one level for all three buttons, which a tall first line
-        // or a tall block never moves (owner 2026-12-11, 1.11.0 round 3).
-        const level = rect.top;
+        // Beside the block, level with its first line, as the gear on its
+        // end: one level for all three buttons (owner 2026-12-12: icons are
+        // text-sized, so an icon and the first line share one line). On a
+        // tall block they stick to the canvas top while the block passes.
+        const rail = this.railOf(target, height, height, box);
+        const level = rail.shown;
+        const gear = this.querySelector(".sf-editor-gear")?.offsetWidth || width / 2;
+        const atEnd = this.isRtl ? rect.left - gap - gear - gap - width : rect.right + gap + gear + gap;
         // Never into a block standing beside this one (the next column): its
         // gutter there would cover the column before it, and a pointer on its
         // way to the second column would take the first's (owner B3).
@@ -1447,8 +1534,12 @@ class SfEditor extends EditorElement {
             if (!r.width || r.bottom <= rect.top || r.top >= rect.bottom) continue;
             if (r.right <= rect.left + 0.5 || r.left >= rect.right - 0.5) beside.push(r);
         }
+        // No room at its start (a column beside another): at its end, after
+        // the gear, on the same line (owner 2026-12-12) -- above or below
+        // only where neither side has room.
         return this.freeSpot([
-            {left: atStart, top: level},
+            {left: atStart, top: level, rail},
+            {left: atEnd, top: level, rail},
             {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
             {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
         ], {width, height}, box, beside);
@@ -2000,6 +2091,41 @@ class SfEditor extends EditorElement {
                 return;
             }
             if (key === "Enter") return insert(" ");
+            // The arrows between cells as between blocks (owner 2026-12-12):
+            // ← at a cell's start and → at its end to the cell before or
+            // after (the row before or after at the edge); ↑ on its first
+            // line and ↓ on its last to the cell above or below; out of the
+            // first or last row to the block before or after the table.
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key) && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+                const selection = this.ownerDocument.getSelection();
+                if (!selection?.rangeCount || !selection.isCollapsed) return;
+                const range = selection.getRangeAt(0);
+                const back = key === "ArrowUp" || key === "ArrowLeft";
+                let nr = r;
+                let nc = c;
+                if (key === "ArrowLeft" || key === "ArrowRight") {
+                    const before = range.cloneRange();
+                    before.selectNodeContents(element);
+                    before.setEnd(range.startContainer, range.startOffset);
+                    const offset = before.toString().length;
+                    if (back ? offset !== 0 : offset < element.textContent.length) return;
+                    nc = c + (back ? -1 : 1);
+                    if (nc >= width) [nr, nc] = [r + 1, 0];
+                    if (nc < 0) [nr, nc] = [r - 1, width - 1];
+                } else {
+                    if (element.textContent && !this.caretOnEdgeLine(element, range, back)) return;
+                    nr = r + (back ? -1 : 1);
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                if (nr < 0 || nr >= rows.length) {
+                    const caret = range.getClientRects()[0] ?? null;
+                    this.goNeighbour(id, key, caret ? caret.left : null);
+                    return;
+                }
+                this.focusField(id, `${tableKey}.${nr}.${nc}`, back && (key === "ArrowLeft") ? "end" : key === "ArrowRight" ? 0 : "end");
+                return;
+            }
             return;
         }
         if (at?.kind !== "text-run") return;
@@ -2384,12 +2510,30 @@ class SfEditor extends EditorElement {
             const length = inlineLength(this.model.textOf(id, "content"));
             if (back ? offset !== 0 : offset !== "end" && offset < length) return false;
         } else if (!this.caretOnEdgeLine(element, selection.getRangeAt(0), back)) return false;
+        const caret = selection.getRangeAt(0).getClientRects()[0] ?? null;
+        return this.goNeighbour(id, key, caret ? caret.left : null);
+    }
+
+    /** The arrow's way out of a block to the one before or after it in reading order: typed in at the caret's place, or chosen. */
+    goNeighbour(id, key, x) {
+        const back = key === "ArrowUp" || key === "ArrowLeft";
         const order = this.readingOrder();
         const at = order.indexOf(id);
         const target = at === -1 ? null : order[at + (back ? -1 : 1)];
         if (!target) return false;
-        const caret = selection.getRangeAt(0).getClientRects()[0] ?? null;
-        const x = caret ? caret.left : null;
+        if (this.fieldFocus) {
+            this.ownerDocument.activeElement?.blur?.();
+            this.fieldFocus = null;
+        }
+        // Into a table: its first cell, or its last one going back (owner
+        // 2026-12-12: the arrows pass through a table as through text).
+        const cells = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])]
+            .filter((entry) => entry.dataset.sfEditorOwner === target && /\.\d+\.\d+$/u.test(entry.dataset.sfEditorField));
+        if (cells.length) {
+            this.finishSession();
+            this.choose(target);
+            return this.focusField(target, cells[back ? cells.length - 1 : 0].dataset.sfEditorField, back ? "end" : 0);
+        }
         if (this.model.typesOnCanvas(target) && this.textElement(target)) {
             this.activate(target, back ? "end" : 0);
             if (x !== null && (key === "ArrowUp" || key === "ArrowDown")) this.caretAtX(this.textElement(target), x, back);
@@ -2854,6 +2998,24 @@ class SfEditor extends EditorElement {
      * after it in the nearest slot that takes the dragged type, or inside an
      * empty place. {place} or {beside: {id, side}}, with the line to draw.
      */
+    /** The block of a container nearest a point in the container's gaps, by height, in its column; null when it has none there. */
+    nearestChild(block, x, y) {
+        let best = null;
+        for (const element of block.element.querySelectorAll(`[${ID}]`)) {
+            const child = this.blockAt(element);
+            if (!child || child.id === block.id || this.blockAt(child.element.parentElement)?.id !== block.id) continue;
+            if (this.drag?.kind === "move" && child.id === this.drag.id) continue;
+            const r = child.element.getBoundingClientRect();
+            if (!r.height) continue;
+            // In its column first; the start inset beside them (where the
+            // grip is held) counts as the column of the nearest by height.
+            const off = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+            const distance = (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0) + off * 4;
+            if (!best || distance < best.distance) best = {child, distance};
+        }
+        return best?.child ?? null;
+    }
+
     dropTarget(x, y) {
         const doc = this.ownerDocument;
         const under = doc.elementFromPoint(x, y);
@@ -2866,6 +3028,11 @@ class SfEditor extends EditorElement {
             if (place && this.model.accepts(place.parent, place.slot, type) && !this.model.placeLock(place.parent) && this.dropKept({place})) return {place, rect: empty.getBoundingClientRect(), edge: "inside"};
         }
         let block = this.blockAt(under);
+        // In the gap between two blocks of a section (its own margin or
+        // padding) the point is on the section: the drop goes between the
+        // block above and below it there, not after the whole section
+        // (owner 2026-12-12).
+        if (block) block = this.nearestChild(block, x, y) ?? block;
         while (block) {
             const at = locate(this.model.doc.root, block.id);
             if (!at?.parent) return null;
@@ -2875,7 +3042,13 @@ class SfEditor extends EditorElement {
             }
             const rect = block.element.getBoundingClientRect();
             const ratio = (x - rect.left) / Math.max(1, rect.width);
-            const sideways = this.model.rights.layout && (ratio < SIDE_ZONE || ratio > 1 - SIDE_ZONE) && rect.width > 160 && !["layout.section", "layout.columns"].includes(at.node.type);
+            // Beside (two columns) only on an explicit side target: the
+            // block's outer edge band at its middle height. Near its top or
+            // bottom the drop goes between blocks, the default (owner
+            // 2026-12-12: a paragraph dragged by its grip, the pointer at
+            // the start, offered columns instead of a place under another).
+            const middle = (y - rect.top) / Math.max(1, rect.height);
+            const sideways = this.model.rights.layout && middle > SIDE_BAND && middle < 1 - SIDE_BAND && (ratio < SIDE_ZONE || ratio > 1 - SIDE_ZONE) && rect.width > 160 && !["layout.section", "layout.columns"].includes(at.node.type);
             // A block inside another (a paragraph in a quote) gives its side to the outer block.
             const besideId = sideways ? this.model.besideTarget(block.id) ?? block.id : null;
             const beside = besideId && besideId !== block.id ? this.blockElement(besideId) : block.element;

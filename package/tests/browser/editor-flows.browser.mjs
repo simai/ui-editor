@@ -554,7 +554,7 @@ try {
       inset: p ? p.getBoundingClientRect().left - frame.getBoundingClientRect().left : null};
   });
   check('R3-6: the phone preview is on the same white as the page, its text off the device edge', device.screen === 'phone' && device.canvas === device.frame && device.inset > 4, device);
-  check('round 4: the device edge is drawn, a dashed line wider than 0', device.edge >= 1 && device.edgeStyle === 'dashed', device);
+  check('owner 2026-12-12: no line marks the device edge (it ran over the + buttons)', !(device.edge >= 1) || device.edgeStyle === 'none', device);
   await page.close();
 
   // 1.12.0 (owner 2026-12-11, remark 4): the arrows go across text blocks while typing.

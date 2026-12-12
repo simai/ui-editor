@@ -784,17 +784,15 @@
 
   /* The tablet and phone previews as the desktop (owner 2026-12-11, 1.11.0
      round 3): one white sheet around them too, so +, the grip, the gear and
-     the menus never sit half on a grey canvas; the device's width is a thin
-     line, and its content keeps an inner margin, never on the edge. The
-     margin is added to the width, so the page is drawn at the device's. */
+     the menus never sit half on a grey canvas; its content keeps an inner
+     margin, never on the edge. The margin is added to the width, so the page
+     is drawn at the device's. No line marks the device's edge: it ran over
+     the + buttons; the sheet is plain white (owner 2026-12-12, over the
+     1.11.0 round 4 edge). */
   .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"]) {
     --sf-editor-device-inset: var(--sf-space-1);
     box-sizing: border-box;
     padding-inline: var(--sf-editor-device-inset);
-    /* The border system's own hairline step (its .outline, .border and
-       .divider draw with --sf-px); --sf-border--width is the context
-       variable, 0 by default (desk return, round 4). */
-    outline: var(--sf-px) dashed var(--sf-outline-variant);
   }
 
   .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, calc(var(--sf-h2) + var(--sf-editor-device-inset) * 2)); }
@@ -1122,6 +1120,22 @@
        end up, so a click as they appear lands where it is aimed. */
   }
 
+  /* + , the grip and the gear on a rail as tall as the block: they stick
+     to the canvas top while a tall block passes, by the browser's own
+     sticky positioning (owner 2026-12-12: no jerk on scroll). */
+  .sf-editor-gutter[data-sf-editor-rail],
+  .sf-editor-toolbar[data-sf-editor-rail] {
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  .sf-editor-gutter[data-sf-editor-rail] > *,
+  .sf-editor-toolbar[data-sf-editor-rail] > * {
+    position: sticky;
+    inset-block-start: var(--sf-space-1\/4);
+    pointer-events: auto;
+  }
+
   .sf-editor-grip {
     cursor: grab;
     touch-action: none;
@@ -1185,6 +1199,29 @@
 
   .sf-editor-page [data-sf-editor-field]:empty::before {
     content: "\200b";
+  }
+
+  /* A table cell typed in: the outline inside it, so the cells beside it
+     never cover two of its sides (owner 2026-12-12). */
+  .sf-editor-page :is(td, th)[data-sf-editor-field]:focus {
+    outline-offset: calc(var(--sf-focus--width) * -1);
+  }
+
+  /* A table's caption, empty: it is no row of the table. Shown with its
+     name only while the table is chosen or typed in, quiet, as a caption;
+     else it takes no room (owner 2026-12-12: «an odd bottom row»). */
+  .sf-editor-page caption[data-sf-editor-field]:empty {
+    color: var(--sf-on-surface-variant);
+    font-size: var(--sf-text--size-1\/2);
+    text-align: start;
+  }
+
+  .sf-editor-page caption[data-sf-editor-field]:empty::before {
+    content: attr(data-placeholder);
+  }
+
+  .sf-editor-page [data-sf-composition-id]:not([data-sf-editor-chosen], :focus-within) > table > caption[data-sf-editor-field]:empty {
+    display: none;
   }
 
   /* A formula or a diagram the site cannot draw here: its source, typed in place. */
