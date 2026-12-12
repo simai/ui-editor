@@ -66,7 +66,8 @@ export const scenarios = [
       await d.clickFrame(a.section);
       check('a click on a block\'s frame, outside its text, chooses that block', (await d.selected()) === a.section);
       const cards = await find(d, (n) => n.type === 'data.cards');
-      check('hover shows the gutter beside the block under the pointer', (await d.hover(cards.id)) === cards.id);
+      // S4 (owner 2026-12-11): the + and the grip stand at the chosen block, not on hover.
+      check('the chosen block has the gutter beside it', (await d.gutterAt(cards.id)) === cards.id);
     },
   },
   {
@@ -81,7 +82,10 @@ export const scenarios = [
       await d.librarySection('Маркетинг');
       lib = await d.library();
       check('a section lists its types', lib.items.includes('Первый экран'), lib.items.join());
-      check('and shows their variants as pictures', (await d.variants()).includes('С картинкой справа'));
+      // S3 (owner 2026-12-11): one row per type, no variant cards in the list.
+      const variants = await d.variants();
+      if (d.rowPerType) check('one row per type: no variant cards', variants.length === 0, variants.join());
+      else check('and shows their variants as pictures', variants.includes('С картинкой справа'));
       await d.libraryBack();
       check('«back» returns to the sections', (await d.library()).items.includes('Маркетинг'));
       await d.librarySection('Макет');
@@ -446,6 +450,8 @@ export const scenarios = [
       const doc = await d.doc();
       check('the Document stores values, never class strings', !JSON.stringify(doc).includes('grid-col-'));
       const section = await sectionOf(d, 'data.cards');
+      // Own classes are a developer's field (1.11.0): the editor is put in developer mode.
+      await d.page.evaluate(() => document.querySelector('#page-editor')?.setAttribute('developer', ''));
       await d.choose(section);
       await d.setField('Свои модификаторы', 'lg:p-x-4 bogus-class');
       check('an unknown class is reported to the editor', await d.shows('Нет в SIMAI Framework: bogus-class'));

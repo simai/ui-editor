@@ -56,6 +56,17 @@ function watchFrames() {
  * every other load reuses the cache. Each must reach «page loaded» with no
  * error, and no frame may paint the pages panel or a raw control.
  */
+// S4 (1.11.0): a press chooses the outermost block first, one level deeper each press; the
+// press on the chosen text block puts the caret. Press until the editor types.
+const pressToType = async (page, target, x, y) => {
+  await page.mouse.click(x, y);
+  for (let presses = 1; presses < 5; presses += 1) {
+    if (await target.evaluate(() => Boolean(document.querySelector('#page-editor')?.model?.typing))) return;
+    await page.waitForTimeout(400);
+    await page.mouse.click(x, y);
+  }
+};
+
 const LOADS = Number(argument('--loads', '6'));
 {
   const delays = [0, 150, 400, 900, 1600, 2500];
@@ -139,7 +150,7 @@ const isState = (seen, name) => seen.status === STATES[name].status && seen.note
   // An edit: the hero's heading gets a word more.
   const heading = frame.locator('#page-editor .sf-editor-page h1').first();
   const box = await heading.boundingBox();
-  await page.mouse.click(box.x + 4, box.y + Math.min(10, box.height / 2));
+  await pressToType(page, frame, box.x + 4, box.y + Math.min(10, box.height / 2));
   await page.keyboard.press('Meta+ArrowDown');
   await page.keyboard.type(' сегодня');
   await page.waitForTimeout(500);
@@ -242,7 +253,7 @@ const isState = (seen, name) => seen.status === STATES[name].status && seen.note
   // Unsaved: leaving asks first.
   const heading = page.locator('#page-editor .sf-editor-page h1').first();
   const box = await heading.boundingBox();
-  await page.mouse.click(box.x + 4, box.y + Math.min(10, box.height / 2));
+  await pressToType(page, page, box.x + 4, box.y + Math.min(10, box.height / 2));
   await page.keyboard.type('!');
   await page.waitForTimeout(300);
   let asked = false;

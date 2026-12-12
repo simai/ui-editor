@@ -136,6 +136,10 @@ function driver(page) {
       await settle(200);
       return page.evaluate(() => (document.querySelector('#gut').classList.contains('on') ? gutId : null));
     },
+    /** The prototype shows the gutter on hover; sf-editor at the chosen block (S4). */
+    gutterAt: (id) => d.hover(id),
+    /** The prototype shows a type's variants as cards; sf-editor one row per type (S3). */
+    rowPerType: false,
     gutterPlus: async (id) => {
       await d.hover(id);
       await page.locator('#gut [data-g="add"]').click();
