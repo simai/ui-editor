@@ -2529,6 +2529,11 @@ class SfEditor extends EditorElement {
             // puts the caret in its first field, as Enter on a paragraph
             // puts it in the text (S4: a table follows the paragraph's rule).
             if (!result.ok && this.focusFirstField(id)) return;
+            // Enter on an empty box (a section after its variant was chosen)
+            // goes down into a line typed in its first empty place (1.13.0,
+            // remark 12: the landing built by hand had no way in).
+            const inside = !result.ok ? this.firstEmptyPlace(id) : null;
+            if (inside) return void this.insertChoice({type: "content.paragraph"}, inside);
             this.choose(this.model.selected);
             return;
         }
@@ -3006,8 +3011,23 @@ class SfEditor extends EditorElement {
         });
     }
 
+    /**
+     * Whether the gear has anything to open (owner remark 10, 1.13.0): a
+     * field of the panel, a variant to choose, or own classes in developer
+     * mode, as the panel's «no parameters» hint asks. With none the gear
+     * stands with + and the grip, off, its title saying why.
+     */
+    hasSettings(id) {
+        const node = this.model.node(id);
+        if (!node) return false;
+        if (!this.model.isForeign(id) && this.formOf(id).some((field) => field.visibility !== "hidden")) return true;
+        if (this.model.variants(id).list.length) return true;
+        return Boolean(this.rights.layout && !this.model.manifestOf(node.type)?.composed && this.developerMode);
+    }
+
     /** The gear (S3): its quick fields beside the block; with none, the panel. */
     onGear(id) {
+        if (!this.hasSettings(id)) return;
         if (this.quickFor === id) return this.closeQuick(true);
         // The gear shows while typing too (one state with + and the grip): its
         // press leaves the typing and chooses the block whose fields it opens.

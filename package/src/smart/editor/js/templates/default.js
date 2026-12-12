@@ -529,10 +529,13 @@ function toolbar(component, view, w) {
     const id = component.chromeBlock();
     const node = id ? {id} : null;
     const show = node && !view.lock && !component.drag;
+    // A block with nothing to set keeps its gear in place, off, and says why (remark 10).
+    const none = show && !component.hasSettings(node.id);
+    const title = none ? w("gear-none", {block: component.typeLabel(component.model.node(node.id)?.type)}) : w("gear-label");
     return html`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
-            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings"
-                                          aria-label=${w("gear-label")} title=${w("gear-label")} aria-expanded=${component.quickFor === node.id ? "true" : "false"}
+            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings" ?disabled=${none}
+                                          aria-label=${title} title=${title} aria-expanded=${component.quickFor === node.id ? "true" : "false"}
                                           @click=${() => component.onGear(node.id)}></sf-button-icon>` : nothing}
             ${show && component.quickFor === node.id ? quickFields(component, view, w) : nothing}
         </div>

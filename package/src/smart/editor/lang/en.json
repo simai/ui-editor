@@ -44,6 +44,7 @@
     "favourites": "Favourites",
     "favourites-empty": "Star a block and it shows up here.",
     "gear-label": "Block settings",
+    "gear-none": "The «{block}» block has nothing to set",
     "grip-label": "Drag to move, press for the menu",
     "gutter-hint": "Drag ⠿ to move a block · press it for the menu",
     "gutter-label": "Block actions",
