@@ -147,6 +147,19 @@ function host(first, {rights = {save: true}, refuse = '', capabilities = []} = {
   };
 }
 
+// The owner's remark 8 (2026-12-12): the edited table cell, three looks to
+// compare on the round's page (?opt=cell-none, cell-ring; the editor's own
+// is the light fill). The stand's style only, never the editor's.
+const CELL_LOOKS = {
+  'cell-none': '.sf-editor-page :is(td, th)[data-sf-editor-field]:focus { outline: none !important; background-color: transparent !important; }',
+  'cell-ring': '.sf-editor-page :is(td, th)[data-sf-editor-field]:focus { outline: none !important; background-color: transparent !important; box-shadow: inset 0 0 0 var(--sf-focus--width, 2px) var(--sf-focus--color, var(--sf-primary)); }'
+    + ' .sf-editor-page .table-frame > .table > :first-child > tr:first-child > :first-child { border-start-start-radius: calc(var(--sf-table-frame-radius) - 1px); }'
+    + ' .sf-editor-page .table-frame > .table > :first-child > tr:first-child > :last-child { border-start-end-radius: calc(var(--sf-table-frame-radius) - 1px); }'
+    + ' .sf-editor-page .table-frame > .table > :last-child > tr:last-child > :first-child { border-end-start-radius: calc(var(--sf-table-frame-radius) - 1px); }'
+    + ' .sf-editor-page .table-frame > .table > :last-child > tr:last-child > :last-child { border-end-end-radius: calc(var(--sf-table-frame-radius) - 1px); }',
+};
+if (CELL_LOOKS[option]) document.head.insertAdjacentHTML('beforeend', `<style>${CELL_LOOKS[option]}</style>`);
+
 async function editorFor({heading, caption, document: page, setup}) {
   stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
   await customElements.whenDefined('sf-editor');
