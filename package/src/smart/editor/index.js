@@ -928,7 +928,12 @@ class SfEditor extends EditorElement {
         if (isValueProblem(first)) {
             const {node, key} = this.main.atPath(first.path);
             const field = node && key ? this.main.fields(node.id).find((entry) => entry.target === key || entry.key === key) : null;
-            return this.sfWord("invalid-reason-value", {vars: {block: node ? this.typeLabel(node.type) : "", field: field ? this.word(field.label_key) : key ?? ""}});
+            const block = node ? this.typeLabel(node.type) : "";
+            // A field with no name in the panel (code, a formula's source,
+            // typed in place) is the block's own text: «the block is empty»,
+            // never its data key (owner remark 7, 2026-12-12).
+            if (!field) return this.sfWord("invalid-reason-empty", {vars: {block}});
+            return this.sfWord("invalid-reason-value", {vars: {block, field: this.word(field.label_key)}});
         }
         return this.sfWord("invalid-reason", {vars: {code: first.code}});
     }
@@ -1252,6 +1257,8 @@ class SfEditor extends EditorElement {
         // A Framework part draws itself after the page (a form's fields): not blank.
         if ([...element.querySelectorAll("*")].some((part) => part.localName.includes("-") && part.localName !== "sf-icon")) return;
         if (element.textContent.trim() || element.offsetHeight >= 8) return;
+        // A field typed in place is where it is filled: not «fill in the settings».
+        if (element.matches("[data-sf-composition-field]") || element.querySelector("[data-sf-composition-field]")) return;
         const type = this.model.node(id)?.type;
         if (!type) return;
         const slots = Object.keys(this.model.manifestOf(type)?.slots ?? {}).length > 0;
@@ -2896,7 +2903,9 @@ class SfEditor extends EditorElement {
             this.finishSession(false);
             const result = this.model.insertFromSlash(choice, pop.slashId);
             this.remember(item);
-            return this.run(result, "inserted-text");
+            const done = this.run(result, "inserted-text");
+            if (result.ok) this.typeInInserted();
+            return done;
         }
         return this.insertChoice(choice, pop?.place ?? null, item);
     }
@@ -2906,12 +2915,26 @@ class SfEditor extends EditorElement {
         const result = this.model.insert(choice, place);
         if (result.ok) this.remember(item ?? choice);
         const done = this.run(result, "inserted-text");
-        // A block not typed in keeps the keys on the canvas: the catalogue's
-        // item that had the focus is gone (1.12.0 usability pass).
-        if (result.ok && !this.model.typing) requestAnimationFrame(() => {
-            if (!this.session && !this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
-        });
+        if (result.ok) this.typeInInserted();
         return done;
+    }
+
+    /**
+     * After an insert, a block with no typing session of its own (code, a
+     * formula, a step's title) gets the caret in its first field typed in
+     * place, so what is typed next goes in it (owner remark 7, 2026-12-12:
+     * the text typed after /код was lost). A block with no such field keeps
+     * the keys on the canvas: the catalogue's item that had the focus is
+     * gone (1.12.0 usability pass).
+     */
+    typeInInserted() {
+        if (this.model.typing) return;
+        const id = this.model.selected;
+        this.afterDraw(() => {
+            if (this.model.typing || this.model.selected !== id || this.session) return;
+            if (id && this.focusFirstField(id)) return;
+            if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
+        });
     }
 
     /** The gear (S3): its quick fields beside the block; with none, the panel. */

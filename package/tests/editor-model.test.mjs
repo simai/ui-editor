@@ -95,6 +95,27 @@ test("one history: a run of typing is one step, structure is one step each, and 
     assert.equal(model.canRedo, true);
 });
 
+test("Enter on an empty last paragraph of a quote leaves it, as an empty last item leaves a list (owner remark 7)", () => {
+    const doc = emptyDocument("page");
+    doc.root.slots.default = [{id: "q1", type: "content.quote", slots: {default: [{id: "a", type: "content.paragraph", data: {content: t("Said once.")}}]}}];
+    const model = new EditorModel({document: doc, now: () => 0});
+    const line = model.splitText("a", 10);
+    assert.equal(line.ok, true);
+    assert.equal(model.node("q1").slots.default.length, 2);
+    const out = model.splitText(line.id, 0);
+    assert.equal(out.ok, true);
+    assert.deepEqual(ids(model.doc.root.slots.default), ["q1", line.id]);
+    assert.deepEqual(ids(model.node("q1").slots.default), ["a"]);
+    assert.deepEqual(model.typing, {id: line.id, key: "content"});
+    // The only paragraph of a quote stays: a quote is never left empty.
+    const only = model.splitText("a", 0);
+    assert.equal(only.ok, true);
+    assert.equal(model.node("q1").slots.default.length, 2);
+    model.undo();
+    model.undo();
+    assert.deepEqual(ids(model.node("q1").slots.default), ["a", line.id]);
+});
+
 test("Enter splits a paragraph at the caret, Backspace at its start joins it back, in one history", () => {
     const model = editor();
     const split = model.splitText("p1", 5);

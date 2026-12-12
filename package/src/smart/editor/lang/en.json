@@ -296,6 +296,7 @@
     "conflict-repeat": "This save was already sent with other content. Your changes are not saved yet.",
     "conflict-keep": "Keep mine",
     "conflict-take": "Take the saved version",
+    "invalid-reason-empty": "Not saved yet: the «{block}» block is empty; type its text in it.",
     "invalid-reason-value": "Not saved yet: «{field}» of «{block}» is empty.",
     "invalid-reason": "Not saved yet: the page does not pass the check ({code}).",
     "read-only": "Read only",

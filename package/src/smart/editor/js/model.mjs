@@ -25,6 +25,9 @@ import {inlineLength, normalizeInline, sliceInline} from "./composition.mjs";
 import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, removeAt, same, slotList, walk} from "./tree.mjs";
 import {FIELD_MARK, blankValue, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
 
+/** The text boxes an empty last paragraph leaves on Enter, as a list. */
+const TEXT_BOXES = Object.freeze(["content.quote", "content.alert", "content.details"]);
+
 export const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
 export const SCREENS = Object.freeze({phone: "xs", tablet: "md", desktop: "lg"});
@@ -1112,6 +1115,23 @@ export class EditorModel {
             this.selected = paragraph.id;
             this.changed("split");
             return done({id: paragraph.id, offset: 0});
+        }
+        // Enter on an empty last paragraph of a quote, a note or a details'
+        // body leaves it, as an empty last item leaves a list (owner remark 7,
+        // 2026-12-12: all typed after a quote stayed in it). The paragraph
+        // goes after the box; the box keeps what was typed before it.
+        if (node.type === "content.paragraph" && !inlineLength(content) && at.index > 0
+            && at.index === at.parent.slots[at.slot].length - 1 && TEXT_BOXES.includes(at.parent.type)) {
+            const box = locate(this.doc.root, at.parent.id);
+            if (box?.parent && !this.lockOf(box.node.id)) {
+                this.remember();
+                removeAt(at.parent, at.slot, at.index);
+                insertAt(box.parent, box.slot, box.index + 1, node);
+                this.typing = {id: node.id, key: "content"};
+                this.selected = node.id;
+                this.changed("split");
+                return done({id: node.id, offset: 0});
+            }
         }
         if (!["content.paragraph", "content.heading", "content.list-item"].includes(node.type)) return refused("not-text");
         this.remember();
