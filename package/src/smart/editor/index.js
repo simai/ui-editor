@@ -3899,6 +3899,10 @@ class SfEditor extends EditorElement {
         // «show on this screen», with the value turned over (yes = not hidden).
         return this.model.fields(id, this.breakpoint).map((field) => ({
             ...field,
+            // The block the field was drawn for: a value committed as the
+            // field loses the focus to a press on another block goes to its
+            // own block, not to the one the press chose (1.13.0, remark 12).
+            blockId: id,
             ...(field.target === "hidden" && field.kind === "toggle" ? {shown: true} : {}),
             label: field.target === "hidden" && field.kind === "toggle" ? this.sfWord("show-on-screen") : this.word(field.label_key),
             originLabel: this.sfWord(`origin-${field.origin}`),
@@ -3915,7 +3919,8 @@ class SfEditor extends EditorElement {
 
     onField(event, field) {
         event.stopPropagation();
-        const id = this.model.selected;
+        const id = field.blockId ?? this.model.selected;
+        if (!this.model.node(id)) return;
         const element = event.currentTarget;
         let value = event.detail?.value ?? element.value;
         if (Array.isArray(value)) value = value[0];
@@ -3937,7 +3942,7 @@ class SfEditor extends EditorElement {
     }
 
     onReset(field) {
-        this.model.resetParam(this.model.selected, field.key, this.breakpoint);
+        this.model.resetParam(field.blockId ?? this.model.selected, field.key, this.breakpoint);
         this.redraw();
     }
 
