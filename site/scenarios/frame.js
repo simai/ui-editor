@@ -2,6 +2,7 @@
 // released sf-editor with a page, and for some scenarios a tiny host of the
 // document port kept in localStorage. Nothing leaves the browser.
 import {documents} from './documents.js';
+import {HAND} from './hand.js';
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get('s') || 'empty';
@@ -254,6 +255,10 @@ const inserter112 = () => pageOf('inserter-1120', [
 ]);
 
 const run = {
+  // Owner remark 7: the pages built by hand through the UI, as each run left them.
+  'hand-text': () => editorFor({heading: 'Собрано вручную: виды текста', caption: 'ничего не сохраняется', document: {...DOC, id: 'hand-text', root: HAND['hand-text']}}),
+  'hand-landing': () => editorFor({heading: 'Собрано вручную: лендинг', caption: 'ничего не сохраняется', document: {...DOC, id: 'hand-landing', root: HAND['hand-landing']}}),
+  'hand-complex': () => editorFor({heading: 'Собрано вручную: правка сложной страницы', caption: 'ничего не сохраняется', document: {...DOC, id: 'hand-complex', root: HAND['hand-complex']}}),
   'inserter-1120': async () => {
     await editorFor({heading: 'Вставка: что показать рядом с названием блока', caption: 'ничего не сохраняется', document: inserter112()});
   },

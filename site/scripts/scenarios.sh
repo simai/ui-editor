@@ -32,7 +32,7 @@ fi
 smart=${3:-$repo/package/dist/smart}
 cp -R "$smart" "$out/pkg/editor/smart"
 node "$here/scenarios/build.mjs" "$out/fw/core/js/composition"
-for name in index.html index.js play.html play.js frame.html frame.js list.js documents.js stand.js; do cp "$here/scenarios/$name" "$out/$name"; done
+for name in index.html index.js play.html play.js frame.html frame.js list.js documents.js hand.js stand.js; do cp "$here/scenarios/$name" "$out/$name"; done
 if [ -n "${4:-}" ]; then
   printf "export const stand = {next: true, label: '%s'};\n" "$4" > "$out/stand.js"
   sed -i '' "s/version: '1.7.1'/version: 'next-$(echo "$4" | tr -c 'a-zA-Z0-9.\n' '-')'/" "$out/frame.html"

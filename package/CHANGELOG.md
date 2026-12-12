@@ -5,6 +5,8 @@ versions in brackets.
 
 ## Unreleased — 1.12.0
 
+- Pages built by hand (owner remark 7, 2026-12-12): after an insert the caret goes where the next typing belongs - an inserted block's first field typed in place (code, a formula; a table's first cell, not its caption), a line inside an empty section or columns, a line below a divider or a gap typed with /, or a button's quick fields; an empty last paragraph leaves a quote, a note, details or a tab on Enter; ↑↓ lead out of a code or formula field, ↓ out of the page's last block or table adds a line; a block whose field is typed in place is no «fill in the settings» blank; an empty required field with no panel name says the block is empty.
+
 - The inserter's second level shows each block's own icon, as the sections do on the first level (owner remark 3, 2026-12-12); the variant pictures stay where a variant is chosen, in the right panel. A table cell typed in has a light fill and no outline (remark 8).
 
 The owner's remarks 1, 2, 4, 5 and 6 of 2026-12-12, on the 1.12.0 round stand.
