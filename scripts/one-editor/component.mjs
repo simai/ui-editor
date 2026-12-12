@@ -246,6 +246,8 @@ function driver(page, origin) {
     /** S4 (1.11.0): the + and the grip stand at the chosen block, not the one under the pointer. */
     gutterAt: async (id) => {
       if ((await d.selected()) !== id) await d.choose(id);
+      // The gutter stands only where the block is in view, as the pointer found it before.
+      await reveal(block(id));
       await settle(200);
       return model((editor) => (editor.querySelector('.sf-editor-gutter')?.hidden ? null : editor.gutterId || null));
     },
@@ -333,6 +335,18 @@ function driver(page, origin) {
       const typed = options.filter({has: page.locator('.sf-editor-option-sub', {hasText: entry})});
       if (await wanted().count()) await wanted().first().click();
       else if (!variant && (await typed.count())) await typed.first().click();
+      else if (variant) {
+        // S3 (1.11.0): one row per type; it goes in as its first variant and the
+        // variant is chosen after the insert, in the right panel's «Вариант».
+        if (await pop.locator('sf-input input').count()) {
+          await pop.locator('sf-input input').fill(entry);
+          await settle();
+        }
+        await options.filter({has: page.locator(`.sf-editor-option-name[data-label="${entry}"]`)}).first().click();
+        await settle(300);
+        const button = right.locator(`sf-button[text="${variant}"] button`).first();
+        if (await button.count()) await button.click();
+      }
       await settle(300);
     },
     pickerSearch: async (query) => {
