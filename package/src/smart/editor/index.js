@@ -418,7 +418,11 @@ class SfEditor extends EditorElement {
             const row = this.querySelector(selector);
             if (row === (this[field]?.row ?? null)) continue;
             this[field]?.keys.destroy();
-            this[field] = row ? {row, keys: roving(row, {items})} : null;
+            // Only a drawn control's own button: a host not started yet would take the
+            // tab stop itself and keep it (an aria-expanded on a focusable host, axe
+            // aria-allowed-attr); the row is refreshed when the button is drawn.
+            const drawn = () => [...row.querySelectorAll(items)].map((host) => host.querySelector(":scope > button, :scope > a[href]")).filter(Boolean);
+            this[field] = row ? {row, keys: roving(row, {items: drawn})} : null;
         }
     }
 
