@@ -1105,7 +1105,7 @@ function popover(component, view, w) {
                     // there from another section says which (also_in).
                     const from = open && item.group !== open.id ? w("from-section", {name: component.word(groupWordKey(item.group))}) : "";
                     return option(index, {item: `${item.type}${item.variant ? `#${item.variant}` : ""}`, click: () => component.chooseItem(item)}, html`
-                        <div class="sf-editor-preview sf-editor-preview--small" aria-hidden="true">${skeleton(component.skeleton(item))}</div>
+                        <sf-icon class="sf-editor-option-icon" icon=${item.icon} size="1/2" aria-hidden="true"></sf-icon>
                         <span class="sf-editor-option-text">
                             <span class="sf-editor-option-name" data-label=${item.label}>${item.label}</span>
                             ${item.variant || from ? html`<span class="sf-editor-option-sub">${[item.variant ? item.typeLabel : "", from].filter(Boolean).join(" · ")}</span>` : nothing}

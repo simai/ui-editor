@@ -160,41 +160,6 @@ const CELL_LOOKS = {
 };
 if (CELL_LOOKS[option]) document.head.insertAdjacentHTML('beforeend', `<style>${CELL_LOOKS[option]}</style>`);
 
-// The owner's remark 3 (2026-12-12): what the inserter's second level shows
-// beside a block's name. The stand re-dresses the drawn rows (?opt=): today's
-// pictures (''), none, the block's own icon, the pictures shrunk to an icon's
-// size, or a hybrid (a picture for blocks made of parts, the icon for the
-// rest). The stand's style only, never the editor's.
-const THUMB_COMPOSED = new Set(['layout', 'page-parts', 'marketing']);
-function dressInserter(editor, mode) {
-  document.head.insertAdjacentHTML('beforeend', `<style>
-    .sf-editor-preview--small[data-thumb="none"] { display: none; }
-    .sf-editor-preview--small[data-thumb="icon"] { inline-size: 20px; block-size: 20px; padding: 0; border: 0; background: none; overflow: visible; display: flex; align-items: center; justify-content: center; color: var(--sf-on-surface-variant); }
-    .sf-editor-preview--small[data-thumb="icon"] > :not(.stand-thumb) { display: none !important; }
-    .sf-editor-preview--small:not([data-thumb="icon"]) > .stand-thumb { display: none !important; }
-    .sf-editor-preview--small[data-thumb="micro"] { zoom: 0.55; }
-  </style>`);
-  let busy = false;
-  const apply = () => {
-    if (busy) return;
-    busy = true;
-    const items = new Map((editor.pop ? editor.popItems() : []).map((item) => [`${item.type}${item.variant ? `#${item.variant}` : ''}`, item]));
-    for (const row of editor.querySelectorAll('.sf-editor-pop li[data-item]')) {
-      const preview = row.querySelector('.sf-editor-preview--small');
-      const item = items.get(row.dataset.item);
-      if (!preview || !item) continue;
-      const look = mode === 'thumb-none' ? 'none' : mode === 'thumb-icon' ? 'icon' : mode === 'thumb-micro' ? 'micro' : THUMB_COMPOSED.has(item.group) ? 'micro' : 'icon';
-      if (preview.dataset.thumb !== look) preview.dataset.thumb = look;
-      if (look === 'icon' && preview.querySelector(':scope > .stand-thumb')?.getAttribute('icon') !== item.icon) {
-        preview.querySelector(':scope > .stand-thumb')?.remove();
-        preview.insertAdjacentHTML('beforeend', `<sf-icon class="stand-thumb" icon="${item.icon}" size="1/2" aria-hidden="true"></sf-icon>`);
-      }
-    }
-    busy = false;
-  };
-  new MutationObserver(apply).observe(editor, {childList: true, subtree: true});
-}
-
 async function editorFor({heading, caption, document: page, setup}) {
   stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
   await customElements.whenDefined('sf-editor');
@@ -291,7 +256,6 @@ const inserter112 = () => pageOf('inserter-1120', [
 const run = {
   'inserter-1120': async () => {
     await editorFor({heading: 'Вставка: что показать рядом с названием блока', caption: 'ничего не сохраняется', document: inserter112()});
-    if (option) dressInserter(stage.querySelector('#editor'), option);
   },
   'round-1120': () => editorFor({heading: '1.12.0: ручки, перетаскивание, таблица', caption: 'ничего не сохраняется', document: round112()}),
   'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),

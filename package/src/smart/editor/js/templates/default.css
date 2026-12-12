@@ -634,13 +634,6 @@
     pointer-events: none;
   }
 
-  .sf-editor-preview--small {
-    inline-size: calc(var(--sf-space-6) + var(--sf-space-1\/3));
-    block-size: var(--sf-ui-1\/2--control-height);
-    flex: none;
-    padding: var(--sf-space-1\/4);
-  }
-
   .sf-editor-shape-stack {
     display: flex;
     flex-direction: column;
