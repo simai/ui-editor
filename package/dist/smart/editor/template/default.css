@@ -429,11 +429,10 @@
     --sf-tree--padding-bottom: var(--sf-space-1\/4);
   }
 
-  /* The library: rows of 36 (an icon, the name, a count or a star), the
-     sections that open in place, a type's variants as cards. */
+  /* The library: rows of 36 (an icon, the name, a count or a star) and the
+     sections that open in place (two levels, S3). */
   .sf-editor-items,
-  .sf-editor-sections,
-  .sf-editor-variants {
+  .sf-editor-sections {
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -580,31 +579,33 @@
     opacity: 1;
   }
 
-  .sf-editor-variants {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sf-space-1\/3);
-    padding: var(--sf-space-1\/4) var(--sf-space-1\/3) var(--sf-space-1\/2);
-  }
-
-  .sf-editor-variant {
+  /* The gear's quick fields (S3): a small sheet under the gear. */
+  .sf-editor-quick {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 3;
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: var(--sf-space-1\/4);
-    min-block-size: 0;
-    padding: 0;
+    gap: var(--sf-space-1\/3);
+    inline-size: calc(var(--sf-space-6) * 5);
+    max-inline-size: 80vw;
+    margin-block-start: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/2);
+    border: var(--sf-border--width) solid var(--sf-outline-variant);
+    border-radius: var(--sf-radius-1);
+    /* The popup surface, opaque: the chosen block's frame never shows
+       through it (owner 2026-12-11, 1.11.0 round 3). */
+    background: var(--sf-surface-popup);
+    box-shadow: var(--sf-shadow-overlay);
+    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
   }
 
-  .sf-editor-variant:hover {
-    background: transparent;
-  }
-
-  .sf-editor-variant:hover .sf-editor-preview {
-    border-color: var(--sf-editor-accent);
-  }
-
-  .sf-editor-variant .sf-editor-item-name > button * {
-    font-size: var(--sf-editor-small);
+  /* The variant, chosen after the insert (S3): one choice per row. */
+  .sf-editor-variant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
   }
 
   /* «Make your own block»: a quiet link under the search, not a box. */
@@ -617,7 +618,7 @@
     padding-inline: var(--sf-space-1\/3);
   }
 
-  /* A variant's picture, drawn from its own tree. */
+  /* A block's picture, drawn from its own tree (its first variant's). */
   .sf-editor-preview {
     display: flex;
     flex-direction: column;
@@ -768,11 +769,6 @@
     outline: 0;
   }
 
-  /* The tablet and phone previews keep the sheet's edge: there its width is
-     the point (owner, S3 A2). */
-  .sf-editor-canvas:has(> .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"])) {
-    background: var(--sf-surface-area);
-  }
 
   .sf-editor-canvas:focus-visible {
     outline: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
@@ -787,12 +783,23 @@
     transition: inline-size var(--sf-editor-motion) var(--sf-ease-move);
   }
 
+  /* The tablet and phone previews as the desktop (owner 2026-12-11, 1.11.0
+     round 3): one white sheet around them too, so +, the grip, the gear and
+     the menus never sit half on a grey canvas; the device's width is a thin
+     line, and its content keeps an inner margin, never on the edge. The
+     margin is added to the width, so the page is drawn at the device's. */
   .sf-editor-frame:is([data-screen="tablet"], [data-screen="phone"]) {
-    box-shadow: var(--sf-shadow-raised);
+    --sf-editor-device-inset: var(--sf-space-1);
+    box-sizing: border-box;
+    padding-inline: var(--sf-editor-device-inset);
+    /* The border system's own hairline step (its .outline, .border and
+       .divider draw with --sf-px); --sf-border--width is the context
+       variable, 0 by default (desk return, round 4). */
+    outline: var(--sf-px) dashed var(--sf-outline-variant);
   }
 
-  .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, var(--sf-h2)); }
-  .sf-editor-frame[data-screen="phone"] { inline-size: min(100%, var(--sf-g2)); }
+  .sf-editor-frame[data-screen="tablet"] { inline-size: min(100%, calc(var(--sf-h2) + var(--sf-editor-device-inset) * 2)); }
+  .sf-editor-frame[data-screen="phone"] { inline-size: min(100%, calc(var(--sf-g2) + var(--sf-editor-device-inset) * 2)); }
 
   .sf-editor-page {
     position: relative;
@@ -818,6 +825,27 @@
     content: attr(data-placeholder);
     color: var(--sf-on-surface-variant);
     pointer-events: none;
+  }
+
+  /* An empty paragraph not typed in: the start line (S3, owner 2026-12-11). */
+  .sf-editor-page [data-placeholder-start]:empty:not([contenteditable="true"], [contenteditable="plaintext-only"])::before {
+    content: attr(data-placeholder-start);
+  }
+
+  .sf-editor-page [data-placeholder-start]:empty:not([contenteditable="true"], [contenteditable="plaintext-only"]) {
+    cursor: text;
+  }
+
+  /* An empty section or column: the start line, quiet, no box (S3). */
+  /* Its words stand where the typed paragraph's will (owner 2026-12-11,
+     1.11.0 round 3): no inset, so nothing moves when the line becomes one;
+     the line keeps its height to be pressed. */
+  .sf-editor-empty[data-sf-editor-start] {
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 0;
+    border-width: 0;
+    cursor: text;
   }
 
   .sf-editor-page a {
@@ -1022,32 +1050,31 @@
        end up, so a click as they appear lands where it is aimed. */
   }
 
-  .sf-editor-grip,
-  .sf-editor-toolbar-grip {
+  .sf-editor-grip {
     cursor: grab;
     touch-action: none;
   }
 
+  /* + , the grip and the gear at the frame: no plate on hover or press,
+     only the ink changes, so they never cover each other or the text; the
+     keyboard's focus ring stays (owner 2026-12-11, 1.11.0 round 3). */
+  .sf-editor-gutter > sf-button-icon > .sf-icon-button.sf-icon-button--ghost,
+  .sf-editor-toolbar > .sf-editor-gear > .sf-icon-button.sf-icon-button--ghost {
+    background-color: transparent;
+  }
 
-  /* The chosen block's floating bar: where it stands, the grip, up, down,
-     duplicate, more. */
+  .sf-editor-gutter > sf-button-icon > .sf-icon-button.sf-icon-button--ghost:is(:hover, :active, [aria-expanded="true"]),
+  .sf-editor-toolbar > .sf-editor-gear > .sf-icon-button.sf-icon-button--ghost:is(:hover, :active, [aria-expanded="true"]) {
+    --sf-icon--color: var(--sf-on-surface);
+  }
+
+
+  /* The chosen block's gear on the end of its frame (S4 frame a, owner
+     2026-12-11): a plain button as the gutter's + and grip, no plate. */
   .sf-editor-toolbar {
     position: absolute;
     z-index: var(--sf-layer--sticky);
     display: flex;
-    align-items: center;
-    gap: var(--sf-space-1\/4);
-    padding: var(--sf-space-1\/4);
-    border: var(--sf-border--width) solid var(--sf-outline-variant);
-    border-radius: var(--sf-radius-1);
-    background: var(--sf-surface-popup);
-    box-shadow: var(--sf-shadow-overlay);
-    /* An overlay place (C20): the popup surface and the overlay shadow; dimmed
-       ink on it keeps 4.5:1 in the dark theme. */
-    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
-    font-size: var(--sf-editor-small);
-    line-height: var(--sf-editor-small-height);
-    white-space: nowrap;
   }
 
   /* The table's own bar while a cell has the caret (block standard, 1.10.0):
@@ -1098,48 +1125,13 @@
     white-space: pre-wrap;
   }
 
-  .sf-editor-toolbar-row {
-    display: flex;
-    align-items: center;
-    gap: var(--sf-space-1\/4);
-  }
-
   .sf-editor-toolbar[hidden] {
     display: none;
   }
 
-  /* No free side above, below or beside the block (a short line between
-     close neighbours): the bar stands in the canvas's margin as a column of
-     its buttons, without the crumbs (S2 option A, 1.9.0). The status line
-     still names the block. */
-  .sf-editor-toolbar[data-side="margin"] .sf-editor-toolbar-row {
-    flex-direction: column;
-  }
-
-  .sf-editor-toolbar[data-side="margin"] .sf-editor-crumbs {
-    display: none;
-  }
-
-  .sf-editor-crumbs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0;
-    padding-inline: var(--sf-space-1\/3);
-    margin-inline-end: var(--sf-space-1\/4);
-    border-inline-end: var(--sf-border--width) solid var(--sf-outline-variant);
-    color: var(--sf-on-surface-variant);
-  }
-
   /* Steps of a path: a step of the ladder apart, not a button's width. */
-  .sf-editor-crumbs > sf-button,
   .sf-editor-path > sf-button {
     --sf-button-padding-inline: var(--sf-space-1\/4);
-  }
-
-  .sf-editor-crumb-here {
-    padding-inline-end: var(--sf-space-1\/3);
-    color: var(--sf-on-surface);
-    font-weight: var(--sf-font-weight-medium);
   }
 
   /* Two blocks touching in a text flow: parted in the editor (owner B13). */
@@ -1444,6 +1436,9 @@
 
   .sf-editor-field-head {
     display: flex;
+    /* Short of room, the origin and reset go under the label: the label's
+       words are never broken (round 4). */
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sf-space-1\/3);
     min-block-size: var(--sf-ui-1\/2--control-height);
@@ -1453,13 +1448,13 @@
      sf-form's label; 14 on a phone too. */
   .sf-editor-field-label {
     flex: 1 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
+    min-inline-size: min-content;
     color: var(--sf-on-surface);
     font-size: var(--sf-text-size-1\/2);
     line-height: var(--sf-text-height-1\/2);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* The whole name of the setting reads: a long one goes on a second line
+       at a space instead of being cut (desk return, round 4). */
+    white-space: normal;
   }
 
   @media not all and (min-width: 60rem) {

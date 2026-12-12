@@ -95,7 +95,7 @@ export function renderEditorTemplate(component) {
                     <div class="sf-editor-canvas" tabindex="0" role=${view.landmarks ? "group" : "region"} aria-roledescription=${w("canvas-role")}
                          aria-label=${view.landmarks ? nothing : component.label || w("label")} aria-describedby="sf-editor-help">
                         <div class="sf-editor-frame" data-screen=${component.screenName}>
-                            <div class="sf-editor-page" data-sf-density="compact"></div>
+                            <div class="sf-editor-page"></div>
                         </div>
                         <div class="sf-editor-hover" hidden aria-hidden="true"></div>
                         <div class="sf-editor-chosen" hidden aria-hidden="true"></div>
@@ -438,32 +438,13 @@ function library(component, view, w) {
     `;
 }
 
-/** A type in an open section: its row, and under it its variants as cards (open unless the person closed them). */
+/** A type in an open section: one row (S3: the variant is chosen after the insert). */
 function typeEntry(component, type, w, from = "") {
-    const variants = type.items.filter((item) => item.variant);
-    if (!variants.length) return rows(component, type.items, w, from ? {note: () => from} : undefined);
-    const closed = component.libraryClosed.has(type.type);
-    const first = variants[0];
-    return html`
-        ${rows(component, [{...first, label: type.label, variant: first.variant}], w, {
-            note: () => [w("variants-count", {count: String(variants.length)}), from].filter(Boolean).join(" · "),
-            toggle: {open: !closed, onToggle: () => component.toggleVariants(type.type)},
-            favourite: false,
-        })}
-        ${closed ? nothing : html`<ul class="sf-editor-variants" role="list" aria-label=${type.label}>${repeat(variants, (item) => item.variant, (item) => html`
-            <li class="sf-editor-item sf-editor-variant" data-item=${`${item.type}#${item.variant}`} title=${w("item-drag-hint")}
-                @pointerdown=${(event) => component.onLibraryDown(event, item)}>
-                <div class="sf-editor-preview" aria-hidden="true">${skeleton(component.skeleton(item))}</div>
-                <sf-button class="sf-editor-item-name" size="1/3" appearance="ghost" scheme="on-surface" text-position="start" overflow="truncate" text=${item.label}
-                           @click=${(event) => {
-                               if (event.detail === 0) component.insertChoice({type: item.type, variant: item.variant}, null, item);
-                           }}></sf-button>
-            </li>`)}</ul>`}
-    `;
+    return rows(component, type.items, w, from ? {note: () => from} : {note: () => ""});
 }
 
 /** Library rows: the type's icon, its name (a press inserts it), a note, the star. */
-function rows(component, list, w, {note = (item) => (item.variant ? item.typeLabel : ""), toggle = null, favourite = true} = {}) {
+function rows(component, list, w, {note = (item) => (item.variant ? item.typeLabel : ""), favourite = true} = {}) {
     return html`<ul class="sf-editor-items" role="list">${repeat(list, (item) => `${item.type}#${item.variant ?? ""}`, (item) => {
         const key = `${item.type}${item.variant ? `#${item.variant}` : ""}`;
         const starred = component.favourites.includes(key);
@@ -491,9 +472,6 @@ function rows(component, list, w, {note = (item) => (item.variant ? item.typeLab
                                 aria-label=${w("favourite", {name: item.label})}
                                 @click=${() => component.favourite(item)}></sf-button-icon>`
                     : nothing}
-                ${toggle ? html`<sf-button-icon class="sf-editor-variants-toggle" size="1/3" appearance="ghost" scheme="on-surface-variant" icon=${toggle.open ? "expand_less" : "expand_more"}
-                                aria-expanded=${toggle.open ? "true" : "false"} aria-label=${w("variants-label", {name: item.label})}
-                                @click=${() => toggle.onToggle()}></sf-button-icon>` : nothing}
             </li>`;
     })}</ul>`;
 }
@@ -543,29 +521,42 @@ function structure(component, view, w) {
 
 /** The chosen block's bar: where it stands (the last three steps of its path), the grip, up, down, duplicate, more. */
 function toolbar(component, view, w) {
+    // S4 frame a (owner 2026-12-11): the chosen block's frame carries its
+    // buttons -- + and the grip on its start (the gutter), the gear on its
+    // end. The gear alone stands here; the grip's menu holds the actions,
+    // and where the block stands is told by the status line only (S4 c).
     const node = view.selected;
     const show = node && !view.lock && !view.model.typing && !component.drag;
-    const crumbs = node ? view.path.filter((entry) => view.model.choosable(entry)).slice(-3) : [];
-    const at = node ? view.position : null;
     return html`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
-            ${show ? html`<div class="sf-editor-toolbar-row" role="toolbar" aria-label=${w("toolbar-label")}>
-                <span class="sf-editor-crumbs">${crumbs.map((entry, index) => index === crumbs.length - 1
-                    ? html`<strong class="sf-editor-crumb-here">${component.typeLabel(entry.type)}</strong>`
-                    : html`<sf-button size="1/3" appearance="ghost" scheme="on-surface-variant" text=${component.typeLabel(entry.type)} @click=${() => component.choose(entry.id)}></sf-button>
-                        <sf-icon class="sf-editor-path-sep" icon="chevron_right" size="1/3" aria-hidden="true"></sf-icon>`)}</span>
-                <sf-button-icon class="sf-editor-toolbar-grip" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="drag_indicator"
-                                aria-label=${w("grip-label")} title=${w("grip-label")} aria-haspopup="menu"
-                                @pointerdown=${(event) => component.onToolbarGrip(event)}
-                                @keydown=${(event) => component.onGripKey(event, node.id)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_upward" aria-label=${w("menu-up")} title=${`${w("menu-up")} (${keysText(KEYMAP.up)})`}
-                                ?disabled=${!at || at.first} @click=${() => component.moveBy(node.id, -1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="arrow_downward" aria-label=${w("menu-down")} title=${`${w("menu-down")} (${keysText(KEYMAP.down)})`}
-                                ?disabled=${!at || at.last} @click=${() => component.moveBy(node.id, 1)}></sf-button-icon>
-                <sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon="content_copy" aria-label=${w("menu-duplicate")} title=${`${w("menu-duplicate")} (${keysText(KEYMAP.duplicate)})`}
-                                @click=${() => component.run(component.model.duplicate(node.id), "duplicated-text")}></sf-button-icon>
-                <sf-button-icon class="sf-editor-toolbar-more" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="more_horiz" aria-label=${w("menu-more")} title=${w("menu-more")} aria-haspopup="menu"
-                                @click=${(event) => component.openGripMenu(node.id, event.currentTarget)}></sf-button-icon></div>` : nothing}
+            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings"
+                                          aria-label=${w("gear-label")} title=${w("gear-label")} aria-expanded=${component.quickFor === node.id ? "true" : "false"}
+                                          @click=${() => component.onGear(node.id)}></sf-button-icon>` : nothing}
+            ${show && component.quickFor === node.id ? quickFields(component, view, w) : nothing}
+        </div>
+    `;
+}
+
+/**
+ * The gear's quick fields (S3, owner 2026-12-11; block standard F5): the
+ * block's 3-5 main fields beside it, the rest in the panel; the fields the
+ * editor manifest marks quick: true (component.quickFields).
+ */
+function quickFields(component, view, w) {
+    const fields = component.quickFields(view);
+    return html`
+        <div class="sf-editor-quick" role="dialog" aria-label=${w("quick-label")} data-sf-density="compact"
+             @keydown=${(event) => {
+                 if (event.key !== "Escape") return;
+                 event.stopPropagation();
+                 component.closeQuick(true);
+             }}>
+            ${fields.map((field) => fieldRow(component, field, w))}
+            <sf-button class="sf-editor-quick-all" size="1/2" appearance="ghost" scheme="primary" text-position="start" text=${w("quick-all")}
+                       @click=${() => {
+                           component.closeQuick(false);
+                           component.showSettings();
+                       }}></sf-button>
         </div>
     `;
 }
@@ -701,8 +692,7 @@ function right(component, view, w) {
     const tabs = [
         {id: "parameters", label: w("tab-parameters")},
         ...(view.hasData ? [{id: "data", label: w("tab-data")}] : []),
-        {id: "json", label: w("tab-json")},
-        {id: "html", label: w("tab-html")},
+        ...(component.developerMode ? [{id: "json", label: w("tab-json")}, {id: "html", label: w("tab-html")}] : []),
     ];
     const tab = tabs.some((entry) => entry.id === component.rightTab) ? component.rightTab : "parameters";
     // A block the site does not print: said above its fields (printedTypes).
@@ -710,7 +700,10 @@ function right(component, view, w) {
     const sub = [view.sectionLabel, view.typeManifest?.composed ? w("site-block") : "", view.lock ? w("locked") : ""].filter(Boolean).join(" · ");
     return html`
         <aside class="sf-editor-right" aria-label=${w("right-label")}>
-            ${panelHead(view.typeIcon, component.typeLabel(view.selected.type), sub)}
+            ${component.model.conversions(view.selected.id).length ? panelHead(view.typeIcon, html`<sf-button class="sf-editor-convert" size="1/2" appearance="ghost" scheme="on-surface" icon-end="expand_more"
+                    text=${component.typeLabel(view.selected.type)} aria-haspopup="menu" title=${w("menu-convert")}
+                    @click=${(event) => component.openConvertMenu(view.selected.id, event.currentTarget)}></sf-button>`, sub)
+                : panelHead(view.typeIcon, component.typeLabel(view.selected.type), sub)}
             ${unprinted}
             <sf-tabs class="sf-editor-right-tabs" type="underline" size="1/2" .items=${tabs} active-index=${Math.max(0, tabs.findIndex((entry) => entry.id === tab))}
                      @sf-tabs-change=${(event) => {
@@ -848,13 +841,28 @@ function parameters(component, view, w) {
     // A site block's instance shows its author the exposed parameters only
     // (1.2.0, the ui-editor host's G-42): no own classes, nothing else.
     const instance = Boolean(view.typeManifest?.composed);
-    const modifiers = component.main.rights.layout && !instance;
-    if (!view.form.length && !modifiers) return html`<p class="sf-editor-hint">${w("no-parameters")}</p>`;
+    const modifiers = component.main.rights.layout && !instance && component.developerMode;
+    const variants = component.model.variants(view.selected.id);
+    // The catalogue's second step (S3): the variant, chosen after the insert.
+    const variantRow = variants.list.length ? html`
+        <section class="sf-editor-group sf-editor-fields sf-editor-variant-pick" data-sf-density="compact" aria-labelledby="sf-editor-h-variant">
+            <h3 class="sf-editor-heading" id="sf-editor-h-variant">${w("variant-title")}</h3>
+            ${variants.open ? html`
+                <div class="sf-editor-variant-list" role="radiogroup" aria-labelledby="sf-editor-h-variant">
+                    ${variants.list.map((variant) => html`
+                        <sf-button size="1/2" appearance=${variants.current?.id === variant.id ? "tonal" : "ghost"} scheme=${variants.current?.id === variant.id ? "primary" : "on-surface"}
+                                   text-position="start" role="radio" aria-checked=${variants.current?.id === variant.id ? "true" : "false"} data-variant=${variant.id}
+                                   text=${component.word(variant.label_key)} @click=${() => component.chooseVariant(view.selected.id, variant.id)}></sf-button>`)}
+                </div>` : html`
+                <p class="sf-editor-hint">${variants.current ? w("variant-fixed", {name: component.word(variants.current.label_key)}) : w("variant-none")}</p>`}
+        </section>` : nothing;
+    if (!view.form.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
     const sets = [...new Set(view.form.map((field) => /^sf\.composition\.set_([a-z_]+)\./u.exec(String(field.label_key ?? ""))?.[1]).filter(Boolean))];
     return html`
-        <p class="sf-editor-card sf-editor-sets"><sf-icon icon="link" size="1/2" aria-hidden="true"></sf-icon><span>${sets.length
+        ${component.developerMode ? html`<p class="sf-editor-card sf-editor-sets"><sf-icon icon="link" size="1/2" aria-hidden="true"></sf-icon><span>${sets.length
             ? w("sets-note", {sets: sets.map((set) => w(`set-${set.replace(/_/gu, "-")}`)).join(" · ")})
-            : w("sets-none")}</span></p>
+            : w("sets-none")}</span></p>` : nothing}
+        ${variantRow}
         ${SECTIONS.map((id) => (bySection[id].length || (id === "extra" && modifiers)) ? html`
             <section class="sf-editor-group sf-editor-fields" data-sf-density="compact" aria-labelledby=${`sf-editor-h-${id}`}>
                 <h3 class="sf-editor-heading" id=${`sf-editor-h-${id}`}>${w(`section-${id}`)}</h3>
@@ -949,7 +957,7 @@ function fieldRow(component, field, w) {
             ${control}
             ${(field.min !== undefined || field.max !== undefined) && !steps(field) ? html`<span class="sf-editor-hint">${w("range-hint", {min: String(field.min ?? ""), max: String(field.max ?? "")})}</span>` : nothing}
             ${field.responsive && field.screens.length ? html`<span class="sf-editor-hint">${w("set-for", {screens: field.screensLabel})}</span>` : nothing}
-            ${field.utility ? html`<code class="sf-editor-utility" title=${w("utility-help")}>${w("binding", {classes: field.utility})}</code>` : nothing}
+            ${field.utility && component.developerMode ? html`<code class="sf-editor-utility" title=${w("utility-help")}>${w("binding", {classes: field.utility})}</code>` : nothing}
             ${builder ? html`<sf-switch class="sf-editor-expose" label=${w("expose")} .checked=${Boolean(exposed)}
                     @change=${(event) => {
                         event.stopPropagation();
