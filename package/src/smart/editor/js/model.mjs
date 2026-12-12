@@ -1526,7 +1526,14 @@ export class EditorModel {
         const list = node ? this.manifestOf(node.type)?.variants ?? [] : [];
         if (list.length < 2 || isComposed(this.manifestOf(node.type))) return {list: [], current: null, open: false};
         const current = this.variantOf(node);
-        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : entry));
+        // An empty line is no change of the author's: the typed-in line an
+        // inserted empty box gets (1.12.0, owner remark 7) keeps the variant open.
+        const blank = (entry) => entry?.type === "content.paragraph" && !entry.props && !String(entry.data?.text ?? "").trim() && !(entry.data?.content ?? []).length;
+        const slotsOf = (slots) => {
+            const kept = Object.entries(slots).map(([name, list]) => [name, list.filter((item) => !blank(item))]).filter(([, list]) => list.length);
+            return kept.length ? Object.fromEntries(kept) : undefined;
+        };
+        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : key === "slots" && isPlainObject(entry) ? slotsOf(entry) : entry));
         const open = Boolean(current) && shape(node) === shape(this.sample({type: node.type, variant: current.id}));
         return {list, current, open};
     }

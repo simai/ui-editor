@@ -1212,6 +1212,24 @@ test("a press chooses as in Figma (S4): the outermost content block, then one le
     assert.equal(model.pressTarget("s1"), "s1", "a press on layout alone chooses the layout");
 });
 
+test("1.12.0: the empty typed-in line an inserted box gets keeps its variant open; a typed word closes it", () => {
+    const model = editor();
+    const first = model.manifestOf("layout.section").variants[0];
+    const section = model.insert({type: "layout.section", variant: first.id}, model.placeAfter("s1"));
+    assert.equal(section.ok, true);
+    const {list, current} = model.variants(section.id);
+    assert.ok(list.length >= 2 && current, "the section offers its variants");
+    const line = model.insert({type: "content.paragraph"}, model.placeInside(section.id));
+    assert.equal(line.ok, true);
+    assert.equal(model.variants(section.id).open, true, "an empty line is no change of the author's");
+    const other = list.find((variant) => variant.id !== current.id);
+    assert.equal(model.setVariant(section.id, other.id).ok, true);
+    assert.equal(model.variantOf(model.node(section.id)).id, other.id);
+    model.undo();
+    model.setText(line.id, "content", [{type: "text", value: "Hello"}]);
+    assert.equal(model.variants(section.id).open, false, "typed words keep the variant fixed");
+});
+
 test("S3: a block's variant is chosen after the insert while it is untouched; a text block converts both ways", () => {
     const model = editor();
     const cards = model.insert({type: "sample.cards", variant: "three-columns"}, model.placeAfter("s1"));
