@@ -167,15 +167,11 @@ if (CELL_LOOKS[option]) document.head.insertAdjacentHTML('beforeend', `<style>${
 // rest). The stand's style only, never the editor's.
 const THUMB_COMPOSED = new Set(['layout', 'page-parts', 'marketing']);
 function dressInserter(editor, mode) {
-  const font = () => {
-    const probe = editor.querySelector('sf-icon .sf-icon, sf-icon i, .sf-icon');
-    return probe ? getComputedStyle(probe).fontFamily : '';
-  };
   document.head.insertAdjacentHTML('beforeend', `<style>
     .sf-editor-preview--small[data-thumb="none"] { display: none; }
-    .sf-editor-preview--small[data-thumb="icon"] { inline-size: var(--sf-space-1); block-size: var(--sf-space-1); padding: 0; border: 0; background: none; align-items: center; color: var(--sf-on-surface-variant); }
-    .sf-editor-preview--small[data-thumb="icon"] > * { display: none !important; }
-    .sf-editor-preview--small[data-thumb="icon"]::before { content: attr(data-icon); font-family: var(--stand-icon-font); font-size: var(--sf-space-1); line-height: 1; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; }
+    .sf-editor-preview--small[data-thumb="icon"] { inline-size: 20px; block-size: 20px; padding: 0; border: 0; background: none; overflow: visible; display: flex; align-items: center; justify-content: center; color: var(--sf-on-surface-variant); }
+    .sf-editor-preview--small[data-thumb="icon"] > :not(.stand-thumb) { display: none !important; }
+    .sf-editor-preview--small:not([data-thumb="icon"]) > .stand-thumb { display: none !important; }
     .sf-editor-preview--small[data-thumb="micro"] { zoom: 0.55; }
   </style>`);
   let busy = false;
@@ -183,15 +179,16 @@ function dressInserter(editor, mode) {
     if (busy) return;
     busy = true;
     const items = new Map((editor.pop ? editor.popItems() : []).map((item) => [`${item.type}${item.variant ? `#${item.variant}` : ''}`, item]));
-    const family = font();
-    if (family) document.documentElement.style.setProperty('--stand-icon-font', family);
     for (const row of editor.querySelectorAll('.sf-editor-pop li[data-item]')) {
       const preview = row.querySelector('.sf-editor-preview--small');
       const item = items.get(row.dataset.item);
       if (!preview || !item) continue;
       const look = mode === 'thumb-none' ? 'none' : mode === 'thumb-icon' ? 'icon' : mode === 'thumb-micro' ? 'micro' : THUMB_COMPOSED.has(item.group) ? 'micro' : 'icon';
       if (preview.dataset.thumb !== look) preview.dataset.thumb = look;
-      if (preview.dataset.icon !== item.icon) preview.dataset.icon = item.icon ?? '';
+      if (look === 'icon' && preview.querySelector(':scope > .stand-thumb')?.getAttribute('icon') !== item.icon) {
+        preview.querySelector(':scope > .stand-thumb')?.remove();
+        preview.insertAdjacentHTML('beforeend', `<sf-icon class="stand-thumb" icon="${item.icon}" size="1/2" aria-hidden="true"></sf-icon>`);
+      }
     }
     busy = false;
   };
