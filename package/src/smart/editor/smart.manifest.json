@@ -610,11 +610,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "443cbea5a472c763bb0783ffa23f43a320c417a1804cf7ba3052176596b567fa"
+        "sha256": "7168bea8ecd74ce7719f7927fa7228ad8a61bd775a8aacc6d4a056f556dbb5ed"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "9707ce017ff00a7b9beebc900b924f9d778e6ce529e792f277fb231aa99667f7"
+        "sha256": "c56cd654dc6c0962da06dd5c3f53b368633ba191ee3e3f02f70aaf26900f5b4c"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",

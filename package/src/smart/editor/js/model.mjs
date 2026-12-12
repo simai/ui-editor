@@ -26,7 +26,7 @@ import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, 
 import {FIELD_MARK, blankValue, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
 
 /** The text boxes an empty last paragraph leaves on Enter, as a list. */
-const TEXT_BOXES = Object.freeze(["content.quote", "content.alert", "content.details"]);
+const TEXT_BOXES = Object.freeze(["content.quote", "content.alert", "content.details", "content.tab"]);
 
 export const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
@@ -1116,14 +1116,16 @@ export class EditorModel {
             this.changed("split");
             return done({id: paragraph.id, offset: 0});
         }
-        // Enter on an empty last paragraph of a quote, a note or a details'
-        // body leaves it, as an empty last item leaves a list (owner remark 7,
+        // Enter on an empty last paragraph of a quote, a note, a details' body
+        // or a tab leaves it, as an empty last item leaves a list (owner remark 7,
         // 2026-12-12: all typed after a quote stayed in it). The paragraph
         // goes after the box; the box keeps what was typed before it.
         if (node.type === "content.paragraph" && !inlineLength(content) && at.index > 0
             && at.index === at.parent.slots[at.slot].length - 1 && TEXT_BOXES.includes(at.parent.type)) {
-            const box = locate(this.doc.root, at.parent.id);
-            if (box?.parent && !this.lockOf(box.node.id)) {
+            // A tab's paragraph leaves the whole tabs: a tab holds only tabs beside it.
+            let box = locate(this.doc.root, at.parent.id);
+            if (box?.node.type === "content.tab") box = box.parent ? locate(this.doc.root, box.parent.id) : null;
+            if (box?.parent && !this.lockOf(box.node.id) && this.accepts(box.parent.id, box.slot, node.type)) {
                 this.remember();
                 removeAt(at.parent, at.slot, at.index);
                 insertAt(box.parent, box.slot, box.index + 1, node);

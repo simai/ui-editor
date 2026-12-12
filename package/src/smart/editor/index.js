@@ -2078,9 +2078,14 @@ class SfEditor extends EditorElement {
         return true;
     }
 
-    /** The caret in a block's first field typed in place; false when it draws none. */
+    /**
+     * The caret in a block's first field typed in place; false when it draws
+     * none. A table's first cell comes before its caption (owner remark 7,
+     * 2026-12-12: what was typed after /таблица went into the caption).
+     */
     focusFirstField(id) {
-        const element = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find((entry) => entry.dataset.sfEditorOwner === id);
+        const own = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].filter((entry) => entry.dataset.sfEditorOwner === id);
+        const element = own.find((entry) => /\.\d+\.\d+$/u.test(entry.dataset.sfEditorField)) ?? own[0];
         if (!element) return false;
         element.focus({preventScroll: true});
         setCaret(element, "end");
@@ -2194,7 +2199,7 @@ class SfEditor extends EditorElement {
                 event.stopPropagation();
                 if (nr < 0 || nr >= rows.length) {
                     const caret = range.getClientRects()[0] ?? null;
-                    this.goNeighbour(id, key, caret ? caret.left : null);
+                    if (!this.goNeighbour(id, key, caret ? caret.left : null) && key === "ArrowDown") this.paragraphAfter(id, element);
                     return;
                 }
                 this.focusField(id, `${tableKey}.${nr}.${nc}`, back && (key === "ArrowLeft") ? "end" : key === "ArrowRight" ? 0 : "end");
@@ -2229,12 +2234,17 @@ class SfEditor extends EditorElement {
             event.preventDefault();
             const caret = range.getClientRects()[0] ?? null;
             if (this.goNeighbour(id, key, caret ? caret.left : null) || back) return;
-            const place = this.model.place(id);
-            if (!place?.parent) return;
-            element.blur();
-            this.fieldFocus = null;
-            this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
+            this.paragraphAfter(id, element);
         }
+    }
+
+    /** ↓ out of the page's last block: a paragraph after it, typed in. */
+    paragraphAfter(id, element) {
+        const place = this.model.place(id);
+        if (!place?.parent) return;
+        element.blur();
+        this.fieldFocus = null;
+        this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
     }
 
     /**
