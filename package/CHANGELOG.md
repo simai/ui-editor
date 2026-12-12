@@ -3,11 +3,16 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.11.0
+## 1.11.0 — 2026-12-12
 
-The study S3 and S4 decisions (owner 2026-12-11), built against the SIMAI
-Framework block standard candidate F1-F5 (ui-source b5d72f235,
-core.runtime 1.84.0); released after the Framework releases it (GB31).
+`sf-editor` 1.11.0 (head 65f4eff, accepted by the acceptance desk in
+round 6), released over the SIMAI Framework pair `ui-a3ed606b08dc` (group
+build 32; ui-source `cc540c024`; npm `@simai-studio/ui@5.20261212.755`;
+core.runtime 1.86.0), built against the block standard candidate F1-F5
+(ui-source b5d72f235, core.runtime 1.84.0), which group build 31 released.
+Evidence: ui-control `control/evidence/2026-12-12-editor-1.11.0-release`.
+
+The study S3 and S4 decisions (owner 2026-12-11).
 
 - Start line: an empty page and an empty place offer a line to type in.
 - Catalogue: one row per type; the variant is chosen in the panel while the
