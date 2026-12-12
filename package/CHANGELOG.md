@@ -5,6 +5,20 @@ versions in brackets.
 
 ## Unreleased — 1.12.0
 
+The owner's remarks 1, 2, 4, 5 and 6 of 2026-12-12, on the 1.12.0 round stand.
+
+- One state for the block's buttons: +, the grip and the gear stand at the
+  chosen block or the one typed in (a table's cell included), and show, hide
+  and move together. The gear no longer hides while typing; its press leaves
+  the typing and opens the block's fields.
+- A block being typed in, or a field of it edited, has no block frame: the
+  field's own ring says where the person is (a table's cell as a paragraph).
+- The gear's sheet floats with core Position (Floating UI flip and shift
+  against the window, fixed): it stays in the window and never widens the
+  page. In the sheet a heading's level is one list of H1-H6.
+- The inserter's «back» starts where the search field starts and keeps its
+  own padding.
+
 The owner's remarks 4 and 5 of 2026-12-11, on 1.11.0.
 
 - The arrows go across text blocks while typing: up on the first line and

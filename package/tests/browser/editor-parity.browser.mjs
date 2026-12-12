@@ -406,13 +406,18 @@ try {
     await tab.mouse.move(block.x + block.width / 2, block.y + 6, {steps: 3});
     await settle(tab, 150);
     check('5: a hover over another block leaves + and the grip at the chosen one', await tab.evaluate(() => document.getElementById('editor').gutterId) === 'a2', await tab.evaluate(() => document.getElementById('editor').gutterId));
-    // Typing hides the gear; a press on the chosen block's text puts the caret.
+    // A press on the chosen block's text puts the caret; the gear stays with
+    // + and the grip, at the block typed in (owner 2026-12-12, 1.12.x remark 2).
     const text = await box(tab, '#editor [data-sf-composition-id="p2"]');
     await tab.mouse.click(text.x + text.width - 4, text.y + text.height / 2);
     await settle(tab, 150);
     await tab.mouse.click(text.x + text.width - 4, text.y + text.height / 2);
     await settle(tab, 200);
-    check('5: while typing the gear is hidden', await tab.evaluate(() => getComputedStyle(document.querySelector('#editor .sf-editor-toolbar')).visibility !== 'visible' || document.querySelector('#editor .sf-editor-toolbar').hidden), null);
+    check('5: while typing the gear shows with + and the grip', await tab.evaluate(() => {
+      const editor = document.getElementById('editor');
+      const bar = editor.querySelector('.sf-editor-toolbar');
+      return Boolean(editor.model.typing) && !bar.hidden && getComputedStyle(bar).visibility === 'visible' && !editor.querySelector('.sf-editor-gutter').hidden && editor.gutterId === 'p2';
+    }), null);
     // 1.9.0: the gutter of a deleted block comes back at once, at the block
     // under the pointer or the chosen one, without crossing into another block.
     await tab.keyboard.press('Escape');
