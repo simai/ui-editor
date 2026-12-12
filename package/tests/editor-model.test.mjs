@@ -100,14 +100,32 @@ test("Enter splits a paragraph at the caret, Backspace at its start joins it bac
     const split = model.splitText("p1", 5);
     assert.equal(split.ok, true);
     assert.equal(model.node("p1").data.content[0].value, "Hello");
-    assert.equal(model.node(split.id).data.content[0].value, " world");
+    // The space at the cut is drawn by neither block, so it is not kept: what the author sees.
+    assert.equal(model.node(split.id).data.content[0].value, "world");
     assert.deepEqual(model.typing, {id: split.id, key: "content"});
     const joined = model.joinBack(split.id);
     assert.deepEqual({id: joined.id, offset: joined.offset}, {id: "p1", offset: 5});
+    assert.equal(model.node("p1").data.content[0].value, "Helloworld");
+    model.undo();
+    assert.equal(model.node("p1").data.content[0].value, "Hello");
+    model.undo();
     assert.equal(model.node("p1").data.content[0].value, "Hello world");
-    model.undo();
-    model.undo();
     assert.equal(model.node("a1").slots.default.length, 3);
+    valid(model);
+});
+
+test("Enter drops the collapsible white space at the cut on both sides, never a no-break space or the marks", () => {
+    const model = editor();
+    model.setText("p1", "content", [{type: "text", value: "Hello  "}, {type: "text", value: " \tworld", marks: ["strong"]}]);
+    const split = model.splitText("p1", 6);
+    assert.deepEqual(model.node("p1").data.content, [{type: "text", value: "Hello"}]);
+    assert.deepEqual(model.node(split.id).data.content, [{type: "text", value: "world", marks: ["strong"]}]);
+    model.setText(split.id, "content", [{type: "text", value: "a\u00a0b"}]);
+    const kept = model.splitText(split.id, 1);
+    assert.equal(model.node(kept.id).data.content[0].value, "\u00a0b");
+    const spaces = model.splitText(kept.id, 0);
+    assert.equal(model.node(kept.id).data.content.length, 0);
+    assert.equal(model.node(spaces.id).data.content[0].value, "\u00a0b");
     valid(model);
 });
 
@@ -413,11 +431,13 @@ test("the catalogue: tab by place, hidden what the place cannot take, search in 
     assert.equal(between.tab, "blocks");
     assert.ok(between.items.some((item) => item.type === "layout.section"));
     const cards = searchItems(between.items, "карточки", {word});
-    assert.deepEqual(cards.map(itemKey), ["sample.cards#three-columns", "sample.cards#list"]);
-    assert.deepEqual(searchItems(between.items, "data", {word}).map((item) => item.type).filter((type) => type === "sample.cards").length, 2);
-    let recent = pushRecent([], cards[1]);
+    // Two levels (S3): a type with variants is one row, as its first variant.
+    assert.deepEqual(cards.map(itemKey), ["sample.cards#three-columns"]);
+    assert.deepEqual(searchItems(between.items, "data", {word}).map((item) => item.type).filter((type) => type === "sample.cards").length, 1);
+    const listCards = {...cards[0], variant: "list"};
+    let recent = pushRecent([], listCards);
     recent = pushRecent(recent, cards[0]);
-    recent = pushRecent(recent, cards[1]);
+    recent = pushRecent(recent, listCards);
     assert.deepEqual(recent, ["sample.cards#list", "sample.cards#three-columns"]);
     const favourites = toggleFavourite(toggleFavourite([], "content.paragraph"), "layout.section");
     assert.deepEqual(pick(inText.items, favourites).map(itemKey), ["content.paragraph"], "a favourite the place cannot take is not offered");
@@ -427,7 +447,7 @@ test("the catalogue: tab by place, hidden what the place cannot take, search in 
     const [columns] = skeletonOf(model, cards[0]);
     assert.deepEqual(columns.children.map((part) => part.kind), ["heading", "row"], "the intro, then the records");
     assert.equal(columns.children[1].children.length, 3, "three columns draw three cards");
-    const [list] = skeletonOf(model, cards[1]);
+    const [list] = skeletonOf(model, listCards);
     assert.deepEqual(list, {kind: "stack", children: [{kind: "card"}, {kind: "card"}]}, "one column draws the records one under another");
 });
 
@@ -1149,5 +1169,92 @@ test("printedTypes, desk return R2: a part (a list's item, a tab) follows its pa
         assert.equal(warned.length, before);
     } finally {
         console.warn = warn;
+    }
+});
+
+test("a press chooses as in Figma (S4): the outermost content block, then one level deeper, layout passed over", () => {
+    const model = editor();
+    const quote = model.insert({type: "content.quote"}, model.placeAfter("p2"));
+    assert.equal(quote.ok, true);
+    model.finishTyping?.();
+    model.typing = null;
+    const inner = model.node(quote.id).slots.default[0].id;
+    model.select(null);
+    assert.equal(model.pressTarget("p1"), "p1", "a paragraph in an area: the paragraph itself");
+    assert.equal(model.pressTarget(inner), quote.id, "a paragraph in a quote: the quote first");
+    model.select(quote.id);
+    assert.equal(model.pressTarget(inner), inner, "inside the chosen quote: one level deeper");
+    model.select(inner);
+    assert.equal(model.pressTarget(inner), inner, "the chosen block stays; the caller puts the caret");
+    model.select("p1");
+    assert.equal(model.pressTarget(inner), quote.id, "a press elsewhere starts again from the outermost");
+    assert.equal(model.pressTarget("s1"), "s1", "a press on layout alone chooses the layout");
+});
+
+test("S3: a block's variant is chosen after the insert while it is untouched; a text block converts both ways", () => {
+    const model = editor();
+    const cards = model.insert({type: "sample.cards", variant: "three-columns"}, model.placeAfter("s1"));
+    assert.equal(cards.ok, true);
+    const id = cards.id;
+    const variants = model.variants(id);
+    assert.equal(variants.open, true);
+    assert.equal(variants.current.id, "three-columns");
+    assert.ok(variants.list.some((variant) => variant.id === "list"));
+    assert.equal(model.setVariant(id, "list").ok, true);
+    assert.equal(model.variantOf(model.node(id)).id, "list");
+    assert.equal(model.node(id) !== null, true, "the block keeps its id");
+    model.undo();
+    assert.equal(model.variantOf(model.node(id)).id, "three-columns");
+
+    const words = (value) => [{type: "text", value}];
+    const at = model.insert({type: "content.paragraph"}, model.placeInside("a1"));
+    model.setText(at.id, "content", words("Hello"));
+    // The targets are the block's converts_to (block standard F5), own type left out.
+    const kinds = model.conversions(at.id);
+    const types = kinds.map((kind) => kind.type);
+    assert.ok(["content.heading", "content.list", "content.quote", "content.code"].every((type) => types.includes(type)) && !types.includes("content.paragraph"));
+    assert.equal(kinds.find((kind) => kind.type === "content.heading").lost, false);
+    assert.equal(kinds.find((kind) => kind.type === "content.code").lost, true, "rich text to code loses formatting: the editor asks first");
+    const plain = (value) => (value ?? []).map((entry) => entry.value ?? "").join("");
+    assert.equal(model.convert(at.id, "content.list").ok, true, "text into a place starts its first block");
+    const list = model.node(at.id);
+    assert.equal(list.type, "content.list");
+    assert.deepEqual(list.slots.items.map((item) => [item.type, plain(item.data.content)]), [["content.list-item", "Hello"]]);
+    assert.equal(model.convert(at.id, "content.heading").ok, true, "a place into text keeps its first block's text");
+    assert.equal(model.node(at.id).type, "content.heading");
+    assert.equal(plain(model.node(at.id).data.content), "Hello");
+    assert.equal(model.node(at.id).data.level, 2, "an unmapped target field starts by kind");
+    assert.equal(model.convert(at.id, "content.code").ok, true);
+    assert.equal(model.node(at.id).data.code, "Hello", "rich text onto plain keeps the words");
+    assert.equal(model.convert(at.id, "content.paragraph").ok, true);
+    assert.equal(plain(model.node(at.id).data.content), "Hello");
+    assert.equal(model.convert(at.id, "content.paragraph").ok, false, "a block does not become its own type");
+    model.undo();
+    assert.equal(model.node(at.id).type, "content.code", "one undo returns the block before the conversion");
+    // The gear's fields are the ones the editor manifest marks quick (F5).
+    assert.equal(model.node("s1").type, "layout.section");
+    assert.deepEqual(model.fields("s1").filter((field) => field.quick).map((field) => field.key).sort(), ["background", "padding_y", "width"]);
+    const bare = editor({document: {...emptyDocument("bare"), root: {id: "root", type: "layout.page", slots: {default: []}}}});
+    const started = bare.startPage();
+    assert.equal(started.ok, true);
+    assert.equal(bare.node(started.id).type, "content.paragraph");
+    assert.equal(bare.typing?.id, started.id, "the caret is in the new line at once");
+    assert.deepEqual(bare.doc.root.slots.default.map((node) => node.type), ["content.paragraph"], "just a paragraph on the page: no section the author did not add (owner, round 3)");
+});
+
+test("every declared conversion loss is named in words, never by its bare key (desk 1.11.0 R1)", async () => {
+    const {readFile} = await import("node:fs/promises");
+    for (const lang of ["ru", "en"]) {
+        const words = JSON.parse(await readFile(new URL(`../src/smart/editor/lang/${lang}.json`, import.meta.url), "utf8")).runtime;
+        assert.ok(words["convert-loss-other"], `${lang}: a loss with no word and no label is "other fields"`);
+        assert.ok(!/\{losses\}$/u.test(words["convert-confirm"]) || /:\s*\{losses\}$/u.test(words["convert-confirm"]), `${lang}: the losses follow a colon, so one or many read alike`);
+        for (const manifest of Composition.BUILTIN_EDITOR_MANIFESTS) {
+            for (const entry of manifest.converts_to ?? []) {
+                for (const loss of entry.losses ?? []) {
+                    const field = (manifest.fields ?? []).find((item) => item?.key === loss || item?.target === loss);
+                    assert.ok(words[`convert-loss-${loss}`] || field?.label_key, `${lang}: ${manifest.type} → ${entry.type} loses "${loss}" with no word; it falls back to "other fields"`);
+                }
+            }
+        }
     }
 });

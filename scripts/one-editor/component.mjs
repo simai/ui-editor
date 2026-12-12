@@ -176,6 +176,12 @@ function driver(page, origin) {
       await page.mouse.move(box.x + 4, y, {steps: 3});
       await settle(150);
       await page.mouse.click(box.x + 4, y);
+      // S4 (1.11.0): a press chooses the outermost block first, one level deeper each press;
+      // the press on the chosen text block puts the caret. Press again until it is there.
+      for (let presses = 1; presses < 5 && !(await d.typing()); presses += 1) {
+        await settle(400);
+        await page.mouse.click(box.x + 4, y);
+      }
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
       await settle();
     },
@@ -235,19 +241,29 @@ function driver(page, origin) {
       await settle(200);
       return model((editor) => (editor.querySelector('.sf-editor-gutter')?.hidden ? null : editor.gutterId || null));
     },
+    /** S3 (1.11.0): the catalogue lists one row per type, no variant cards. */
+    rowPerType: true,
+    /** S4 (1.11.0): the + and the grip stand at the chosen block, not the one under the pointer. */
+    gutterAt: async (id) => {
+      if ((await d.selected()) !== id) await d.choose(id);
+      // The gutter stands only where the block is in view, as the pointer found it before.
+      await reveal(block(id));
+      await settle(200);
+      return model((editor) => (editor.querySelector('.sf-editor-gutter')?.hidden ? null : editor.gutterId || null));
+    },
     gutterPlus: async (id) => {
-      await d.hover(id);
+      await d.gutterAt(id);
       await page.locator(`${ed} .sf-editor-plus button`).click();
       await settle();
     },
     gripMenu: async (id) => {
-      await d.hover(id);
+      await d.gutterAt(id);
       await page.locator(`${ed} .sf-editor-grip button`).click();
       await settle();
     },
     /** Drag a block by its grip: before or after another block, or to its left or right edge. */
     dragGrip: async (id, target, where) => {
-      await d.hover(id);
+      await d.gutterAt(id);
       const grip = await page.locator(`${ed} .sf-editor-grip button`).boundingBox();
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
       await page.mouse.down();
@@ -319,6 +335,18 @@ function driver(page, origin) {
       const typed = options.filter({has: page.locator('.sf-editor-option-sub', {hasText: entry})});
       if (await wanted().count()) await wanted().first().click();
       else if (!variant && (await typed.count())) await typed.first().click();
+      else if (variant) {
+        // S3 (1.11.0): one row per type; it goes in as its first variant and the
+        // variant is chosen after the insert, in the right panel's «Вариант».
+        if (await pop.locator('sf-input input').count()) {
+          await pop.locator('sf-input input').fill(entry);
+          await settle();
+        }
+        await options.filter({has: page.locator(`.sf-editor-option-name[data-label="${entry}"]`)}).first().click();
+        await settle(300);
+        const button = right.locator(`sf-button[text="${variant}"] button`).first();
+        if (await button.count()) await button.click();
+      }
       await settle(300);
     },
     pickerSearch: async (query) => {

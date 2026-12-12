@@ -54,6 +54,9 @@ function boxOf(element) {
 }
 const INLINE_EVENTS = ["sf-editor-inline-input", "sf-editor-inline-change", "sf-editor-inline-cancel", "sf-inline-editor-input", "sf-inline-editor-change", "sf-inline-editor-cancel", "sf-inline-edit-input", "sf-inline-edit-commit", "sf-inline-edit-cancel"];
 const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list-item"]);
+/** The gear's quick fields (block standard F5): at most five. */
+const QUICK_MAX = 5;
+/** The icons of «Convert to…» (S3). */
 // The part of a block's width a drop near its side counts as a side drop.
 const SIDE_ZONE = 0.18;
 const DRAG_THRESHOLD = 4;
@@ -159,7 +162,6 @@ class SfEditor extends EditorElement {
         this.pageLandmarks = false;
         this.dropped = null;
         this.librarySection = "";
-        this.libraryClosed = new Set();
         this.helpOpen = null;
         this.codeCache = new Map();
         this.hintSeen = false;
@@ -194,6 +196,16 @@ class SfEditor extends EditorElement {
      * hiding, simple blocks), and columns, the template and the block
      * builder say they are for a tablet or a computer.
      */
+    /**
+     * Developer mode (owner 2026-12-11, 1.11.0 round 3): the editor's
+     * technical parts -- a field's Framework classes, the parameter sets
+     * card, the classes field, the JSON and HTML tabs -- show only with the
+     * developer attribute (or property); an author never sees them.
+     */
+    get developerMode() {
+        return this.developer === true || this.hasAttribute("developer");
+    }
+
     get layout() {
         const media = globalThis.matchMedia;
         // The Framework's ladder (core/js/breakpoints.js): wide from xl (72rem,
@@ -338,7 +350,6 @@ class SfEditor extends EditorElement {
         this.pageObserver?.disconnect();
         this.pageObserver = null;
         cancelAnimationFrame(this.pageFrame);
-        clearTimeout(this.gutterTimer);
         this.watchedToolbar = null;
         for (const key of Object.values(this.layerKeys ?? {})) if (key) closeLayer(key, {restoreFocus: false});
         this.layerKeys = null;
@@ -407,7 +418,11 @@ class SfEditor extends EditorElement {
             const row = this.querySelector(selector);
             if (row === (this[field]?.row ?? null)) continue;
             this[field]?.keys.destroy();
-            this[field] = row ? {row, keys: roving(row, {items})} : null;
+            // Only a drawn control's own button: a host not started yet would take the
+            // tab stop itself and keep it (an aria-expanded on a focusable host, axe
+            // aria-allowed-attr); the row is refreshed when the button is drawn.
+            const drawn = () => [...row.querySelectorAll(items)].map((host) => host.querySelector(":scope > button, :scope > a[href]")).filter(Boolean);
+            this[field] = row ? {row, keys: roving(row, {items: drawn})} : null;
         }
     }
 
@@ -722,7 +737,13 @@ class SfEditor extends EditorElement {
                 element.dataset.sfEditorHidden = this.sfWord("hidden-here");
             }
             const node = this.model.textNode(id);
-            if (node && TEXT_TAGS.has(node.type) && !element.textContent.trim()) element.dataset.placeholder = this.sfWord(node.type === "content.heading" ? "heading-placeholder" : "text-placeholder");
+            if (node && TEXT_TAGS.has(node.type) && !element.textContent.trim()) {
+                element.dataset.placeholder = this.sfWord(node.type === "content.heading" ? "heading-placeholder" : "text-placeholder");
+                // S3 (owner 2026-12-11): an empty line not typed in says how to
+                // start; a press gives the caret at once, a paragraph whose
+                // type changes later through conversion.
+                if (node.type === "content.paragraph") element.dataset.placeholderStart = this.sfWord("start-line");
+            }
             if (id.includes(":")) element.classList.add("sf-editor-part");
             const own = locate(this.model.doc.root, id)?.node;
             if (own && !lock) this.drawEmptyPlaces(own, element);
@@ -743,7 +764,9 @@ class SfEditor extends EditorElement {
             if (node.slots?.[slot]?.length) continue;
             // A place that takes nothing (the block standard's accepts: "none") is never offered.
             if (rule?.accepts === "none") continue;
-            const container = ["layout.area", "layout.region"].includes(node.type) && slot === "default";
+            // An empty page (nothing at all) starts as the empty page's own line (S3).
+            const page = node.type === "layout.page" && slot === "default" && node.id === this.model.doc.root.id;
+            const container = page || (["layout.area", "layout.region"].includes(node.type) && slot === "default");
             const marked = [...element.querySelectorAll(`[data-sf-composition-slot="${cssEscape(slot)}"]`)]
                 .find((candidate) => candidate.closest(`[${ID}]`) === element);
             // Nested places (E4): a place the renderer marks where it stands is offered there, empty_key or not.
@@ -758,13 +781,20 @@ class SfEditor extends EditorElement {
             place.className = "sf-editor-empty";
             place.dataset.sfEditorEmpty = node.id;
             place.dataset.sfEditorSlot = slot;
-            const plus = this.ownerDocument.createElement("sf-icon");
-            plus.setAttribute("icon", "add");
-            plus.setAttribute("size", "1/2");
-            plus.setAttribute("aria-hidden", "true");
             const words = this.ownerDocument.createElement("span");
-            words.textContent = this.word(rule?.empty_key ?? "empty-place");
-            place.append(plus, words);
+            if (container && !rule?.empty_key && (page || this.model.accepts(node.id, slot, "content.paragraph"))) {
+                // An empty section or column: the plain start line (S3).
+                place.dataset.sfEditorStart = page ? "page" : "";
+                words.textContent = this.sfWord("start-line");
+                place.append(words);
+            } else {
+                const plus = this.ownerDocument.createElement("sf-icon");
+                plus.setAttribute("icon", "add");
+                plus.setAttribute("size", "1/2");
+                plus.setAttribute("aria-hidden", "true");
+                words.textContent = this.word(rule?.empty_key ?? "empty-place");
+                place.append(plus, words);
+            }
             holder.append(place);
         }
     }
@@ -1191,22 +1221,9 @@ class SfEditor extends EditorElement {
         const hover = this.hoverId && this.hoverId !== this.model.selected ? this.blockElement(this.hoverId) : null;
         place(this.querySelector(".sf-editor-hover"), hover, 2);
         const gutter = this.querySelector(".sf-editor-gutter");
-        // The gutter's block was deleted (or moved away): the gutter goes to
-        // the block under the pointer, else to the chosen one -- never stays
-        // hidden until the pointer crosses into another block (1.9.0).
-        if (!this.drag && this.gutterId && !this.blockElement(this.gutterId)) {
-            this.gutterAtPointer(box);
-            // The page settles after a delete (its parts draw, the blocks
-            // below move up): asked again a moment later, so the gutter ends
-            // at the block that is under the pointer then.
-            clearTimeout(this.gutterTimer);
-            this.gutterTimer = setTimeout(() => {
-                if (this.drag || !this.canvasElement) return;
-                const before = this.gutterId;
-                this.gutterAtPointer(this.canvasElement.getBoundingClientRect());
-                if (this.gutterId !== before) this.placeOverlays();
-            }, 160);
-        }
+        // S4 frame a (owner 2026-12-11): + and the grip stand at the frame of
+        // the chosen block, or of the block being typed in; nowhere else.
+        if (!this.drag) this.gutterId = this.frameGutter();
         // The grip stays where it was pressed while it is held.
         const gutterTarget = this.blockElement(this.gutterId);
         if (gutter) {
@@ -1249,55 +1266,26 @@ class SfEditor extends EditorElement {
             bar.style.visibility = "hidden";
             return;
         }
-        // S2 option A (owner 2026-12-10): the bar stays above the block, at
-        // its end, as before; where that would cover text it moves to the
-        // first free side -- below, then above or below at the start, then
-        // beside the page in the canvas's margin. The gap is a space token.
+        // S4 frame a (owner 2026-12-11): the gear stands beside the block's
+        // end at its first line; where there is no room there, above the
+        // block at its end, then below it -- never over text (0 of 64 in the
+        // S4 study). The gap is a space token.
         const rect = chosen.getBoundingClientRect();
-        // Measured in its full form: the margin column is tried only when no side is free.
-        if (bar.dataset.side === "margin") delete bar.dataset.side;
         const height = bar.offsetHeight;
         const width = bar.offsetWidth;
-        const gap = this.space("--sf-space-1\\/2");
-        const frame = this.querySelector(".sf-editor-frame")?.getBoundingClientRect() ?? box;
+        const gap = this.space("--sf-space-1\\/4");
         const end = this.isRtl ? rect.left : rect.right - width;
-        const start = this.isRtl ? rect.right - width : rect.left;
-        const visibleTop = Math.max(rect.top, box.top + gap);
+        const beside = this.isRtl ? rect.left - width - gap : rect.right + gap;
+        const top = Math.max(rect.top, box.top + gap);
         const gutter = this.querySelector(".sf-editor-gutter");
         const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
         const candidates = [
+            {left: beside, top, side: "beside"},
             {left: end, top: rect.top - height - gap, side: "above"},
             {left: end, top: rect.bottom + gap, side: "below"},
-            {left: start, top: rect.top - height - gap, side: "above"},
-            {left: start, top: rect.bottom + gap, side: "below"},
-            {left: this.isRtl ? frame.left - width - gap : frame.right + gap, top: visibleTop, side: "beside"},
-            {left: this.isRtl ? frame.right + gap : frame.left - width - gap, top: visibleTop, side: "beside"},
         ];
-        // A block taller than the canvas: the bar at the top of what shows of it, at its end.
-        if (rect.top < box.top) candidates.splice(2, 0, {left: end, top: box.top + gap, side: "inside"});
-        let spot = this.freeSpot(candidates, {width, height}, box, avoid);
-        let size = {width, height};
-        if (!spot) {
-            // The column in the margin: at the start under the gutter, or at the end.
-            bar.dataset.side = "margin";
-            size = {width: bar.offsetWidth, height: bar.offsetHeight};
-            // Under the gutter, or ending above it near the window's bottom
-            // edge, kept inside what shows of the canvas.
-            const fit = (top) => Math.max(box.top + gap, Math.min(top, box.bottom - size.height - gap));
-            const atStart = this.isRtl ? frame.right + gap : frame.left - size.width - gap;
-            const atEnd = this.isRtl ? frame.left - size.width - gap : frame.right + gap;
-            const under = avoid.length ? Math.max(rect.top, avoid[0].bottom + gap) : rect.top;
-            const over = avoid.length ? avoid[0].top - gap - size.height : rect.bottom - size.height;
-            spot = this.freeSpot([
-                {left: atStart, top: fit(under), side: "margin"},
-                {left: atStart, top: fit(over), side: "margin"},
-                {left: atEnd, top: fit(rect.top), side: "margin"},
-            ], size, box, avoid);
-            if (!spot) {
-                size = {width, height};
-                spot = this.leastCovered(candidates, size, box, avoid);
-            }
-        }
+        const size = {width, height};
+        const spot = this.freeSpot(candidates, size, box, avoid) ?? this.leastCovered(candidates, size, box, avoid);
         Object.assign(bar.style, {
             visibility: "visible",
             insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
@@ -1329,22 +1317,13 @@ class SfEditor extends EditorElement {
         this.toolbarTimer = setTimeout(check, 100);
     }
 
-    /**
-     * The gutter after its block left the page: the block under the pointer;
-     * over the gap the block left (the pointer is then over the area that
-     * held it) the area's block nearest the pointer, never the area whose
-     * start may be out of sight or over text (desk return R1, 1.9.0 round
-     * 2); else the chosen one -- each only where its gutter has room.
-     */
-    gutterAtPointer(box) {
-        const point = this.pointerAt && this.ownerDocument.elementFromPoint(this.pointerAt.x, this.pointerAt.y);
-        let under = point && this.pageElement?.contains(point) ? this.blockAt(point)?.id ?? "" : "";
-        if (under) under = this.nearestInside(under, this.pointerAt) || under;
-        if (under) this.hoverId = under;
-        const usable = (id) => id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "")
-            && this.gutterSpot(this.blockElement(id), box);
-        this.gutterId = [under && this.gutterFor(under), this.model.selected].find(usable) || "";
+    /** The block whose frame carries + and the grip: the chosen one, or the one typed in, where its place is not locked. */
+    frameGutter() {
+        const typing = this.model.typing?.id;
+        const id = typing ? this.model.place(String(typing).split(":")[0])?.node.id : this.model.selected;
+        return id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "") ? id : "";
     }
+
 
     /** Where a block's gutter can stand: beside its start, else above or below it, never over text; null when nowhere. */
     gutterSpot(target, box) {
@@ -1356,10 +1335,10 @@ class SfEditor extends EditorElement {
         const height = gutter.offsetHeight;
         const startX = this.isRtl ? rect.right : rect.left - width;
         const atStart = this.isRtl ? rect.right + gap : rect.left - width - gap;
-        // Beside the block, centred on its first line of text, so + and the
-        // grip stand level with what they act on (owner B1, 1.9.0 round 2).
-        const line = this.firstLine(target);
-        const level = line && line.top < rect.top + height ? line.top + line.height / 2 - height / 2 : rect.top;
+        // Beside the block, level with the top of its frame, as the gear on
+        // its end: one level for all three buttons, which a tall first line
+        // or a tall block never moves (owner 2026-12-11, 1.11.0 round 3).
+        const level = rect.top;
         // Never into a block standing beside this one (the next column): its
         // gutter there would cover the column before it, and a pointer on its
         // way to the second column would take the first's (owner B3).
@@ -1372,56 +1351,9 @@ class SfEditor extends EditorElement {
         }
         return this.freeSpot([
             {left: atStart, top: level},
-            ...(level === rect.top ? [] : [{left: atStart, top: rect.top}]),
             {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
             {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
         ], {width, height}, box, beside);
-    }
-
-    /** The box of a block's first line of text, or null when it shows none. */
-    firstLine(target) {
-        const walker = this.ownerDocument.createTreeWalker(target, NodeFilter.SHOW_TEXT, {
-            acceptNode: (node) => (/\S/u.test(node.data) && node.parentElement?.closest("[hidden]") == null ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
-        });
-        const text = walker.nextNode();
-        if (!text) return null;
-        const range = this.ownerDocument.createRange();
-        const at = text.data.search(/\S/u);
-        range.setStart(text, at);
-        range.setEnd(text, at + 1);
-        const box = range.getClientRects()[0];
-        return box && box.height ? box : null;
-    }
-
-    /**
-     * Inside a block holding others, the innermost choosable block nearest a
-     * point (by its rows first, then across); "" when it holds none.
-     */
-    nearestInside(id, point) {
-        const element = this.blockElement(id);
-        if (!element || !point) return "";
-        let best = "";
-        let score = Infinity;
-        for (const inner of element.querySelectorAll(`[${ID}]`)) {
-            const innerId = inner.getAttribute(ID);
-            const at = this.model.place(innerId);
-            if (!at || !this.model.choosable(at.node) || innerId === id) continue;
-            const holds = [...inner.querySelectorAll(`[${ID}]`)].some((e) => {
-                const deeper = this.model.place(e.getAttribute(ID));
-                return deeper && deeper.node.id !== innerId && this.model.choosable(deeper.node);
-            });
-            if (holds) continue;
-            const r = inner.getBoundingClientRect();
-            if (!r.width && !r.height) continue;
-            const dy = point.y < r.top ? r.top - point.y : point.y > r.bottom ? point.y - r.bottom : 0;
-            const dx = point.x < r.left ? r.left - point.x : point.x > r.right ? point.x - r.right : 0;
-            const value = dy * 1000 + dx;
-            if (value < score) {
-                score = value;
-                best = innerId;
-            }
-        }
-        return best;
     }
 
     /**
@@ -1600,40 +1532,12 @@ class SfEditor extends EditorElement {
         const block = this.blockAt(event.target);
         const id = block?.id ?? "";
         if (id === this.hoverId) return;
+        // S4 frame a: hover draws only the block's outline; + and the grip
+        // stay at the chosen block's frame.
         this.hoverId = id;
-        const gutter = this.gutterFor(id);
-        if (gutter && !this.model.placeLock(this.model.place(gutter)?.parent?.id ?? "")) this.gutterId = gutter;
-        else if (!gutter) this.gutterId = this.gutterId && this.model.place(this.gutterId) ? this.gutterId : "";
         this.placeOverlays();
     }
 
-    /**
-     * The block whose gutter (+ and grip) a pointer over a block shows: the
-     * hovered one, except over a block that fills the chosen block it stands
-     * in. A section its hero fills has no point of its own, so its grip menu
-     * was the hero's, and «Make a site block» on the chosen section made a
-     * block of the hero alone (G-38); there the gutter stays the chosen
-     * block's. Enter, or a press on the block inside, goes down to it. While
-     * typing, the gutter is the hovered block's.
-     */
-    gutterFor(id) {
-        const chosen = this.model.typing ? "" : this.model.selected;
-        if (!id || !chosen || id === chosen) return id;
-        let inside = false;
-        for (let at = this.model.place(id); at?.parent; at = this.model.place(at.parent.id)) {
-            if (at.parent.id === chosen) {
-                inside = true;
-                break;
-            }
-        }
-        if (!inside) return id;
-        const outer = this.blockElement(chosen)?.getBoundingClientRect();
-        const inner = this.blockElement(id)?.getBoundingClientRect();
-        if (!outer || !inner) return id;
-        const fills = Math.abs(outer.left - inner.left) <= 4 && Math.abs(outer.right - inner.right) <= 4
-            && Math.abs(outer.top - inner.top) <= 4 && Math.abs(outer.bottom - inner.bottom) <= 4;
-        return fills ? chosen : id;
-    }
 
     // ------------------------------------------------------------ pressing on the page
 
@@ -1643,12 +1547,30 @@ class SfEditor extends EditorElement {
         if (empty) {
             event.preventDefault();
             const place = this.model.placeInside(empty.dataset.sfEditorEmpty, empty.dataset.sfEditorSlot || undefined);
-            this.openCatalogue(empty, place, "plus");
+            // An empty section or column: a press gives a paragraph at once
+            // (S3 start line); a named place (a picture) offers its catalogue.
+            if (empty.dataset.sfEditorStart === "page") this.run(this.model.startPage(), "inserted-text");
+            else if (empty.dataset.sfEditorStart !== undefined) this.insertChoice({type: "content.paragraph"}, place);
+            else this.openCatalogue(empty, place, "plus");
             return;
         }
-        // A field typed in place (a table cell, code, a list item's text): the
-        // browser puts the caret; focus chooses the block.
-        if (event.target.closest?.("[data-sf-editor-field]")) return;
+        // S4 (owner 2026-12-11, as in Figma): the first press chooses the
+        // outermost content block, each next press goes one level deeper; a
+        // press on the chosen block, on the one being typed in, or a double
+        // press puts the caret at once.
+        // An empty line has nothing to choose: a press on it types (S3 start line).
+        const direct = (id) => event.detail > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
+        // A field typed in place (a table cell, code, a list item's text): on
+        // its chosen block the browser puts the caret and focus keeps it.
+        const field = event.target.closest?.("[data-sf-editor-field]");
+        if (field) {
+            const owner = field.dataset.sfEditorOwner;
+            if (direct(owner) || this.fieldFocus?.id === owner) return;
+            event.preventDefault();
+            this.choose(this.model.pressTarget(owner) ?? owner);
+            this.canvasElement?.focus({preventScroll: true});
+            return;
+        }
         const raw = event.target.closest?.(`[${ID}]`);
         if (!raw) {
             this.choose(null);
@@ -1666,8 +1588,16 @@ class SfEditor extends EditorElement {
             return;
         }
         this.lockNote = null;
-        if (textNode && TEXT_TAGS.has(textNode.type) && (raw === event.target || raw.contains(event.target)) && !event.target.closest?.(".sf-editor-empty")) {
-            if (this.textElement(rawId) === this.sessionElement) return;
+        const press = this.blockAt(raw);
+        const inText = textNode && TEXT_TAGS.has(textNode.type) && (raw === event.target || raw.contains(event.target)) && !event.target.closest?.(".sf-editor-empty");
+        if (inText && this.textElement(rawId) === this.sessionElement) return;
+        if (press && !direct(press.id)) {
+            event.preventDefault();
+            this.choose(this.model.pressTarget(press.id) ?? press.id);
+            this.canvasElement?.focus({preventScroll: true});
+            return;
+        }
+        if (inText) {
             const at = caretAt(this.ownerDocument, this.textElement(rawId) ?? raw, event.clientX, event.clientY);
             const started = this.model.startTyping(rawId);
             if (started.ok) {
@@ -1677,7 +1607,7 @@ class SfEditor extends EditorElement {
             }
         }
         event.preventDefault();
-        const block = this.blockAt(raw);
+        const block = press;
         // A site block's instance is closed: its texts are typed in place.
         // A press on the chosen instance away from its texts types in the
         // nearest one (G-40); the first press only chooses it.
@@ -1876,6 +1806,15 @@ class SfEditor extends EditorElement {
         if (!element) return false;
         element.focus({preventScroll: true});
         setCaret(element, at);
+        return true;
+    }
+
+    /** The caret in a block's first field typed in place; false when it draws none. */
+    focusFirstField(id) {
+        const element = [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find((entry) => entry.dataset.sfEditorOwner === id);
+        if (!element) return false;
+        element.focus({preventScroll: true});
+        setCaret(element, "end");
         return true;
     }
 
@@ -2170,6 +2109,12 @@ class SfEditor extends EditorElement {
             this.querySelector(".sf-editor-help-open button")?.focus();
             return;
         }
+        // The gear's quick fields close on Escape wherever the focus is (S3).
+        if (this.quickFor && key === "Escape") {
+            event.preventDefault();
+            this.closeQuick(true);
+            return;
+        }
         if (pressed(event, KEYMAP.undo) && !inPanel) {
             event.preventDefault();
             event.stopPropagation();
@@ -2220,15 +2165,10 @@ class SfEditor extends EditorElement {
             }
             // Enter on a site block's instance goes into its first text (G-40).
             if (result.reason === "closed" && this.typeInInstance(id)) return;
-            // Enter on a block with nothing inside but a field typed in place
-            // (a code block) puts the caret in it (desk return R3).
-            const field = result.reason === "leaf" ? [...(this.blockElement(id)?.querySelectorAll("[data-sf-editor-field]") ?? [])]
-                .find((candidate) => candidate.dataset.sfEditorOwner === id) : null;
-            if (field) {
-                field.focus({preventScroll: true});
-                setCaret(field, "end");
-                return;
-            }
+            // Enter on a block typed in its fields (a table, code, a list)
+            // puts the caret in its first field, as Enter on a paragraph
+            // puts it in the text (S4: a table follows the paragraph's rule).
+            if (!result.ok && this.focusFirstField(id)) return;
             this.choose(this.model.selected);
             return;
         }
@@ -2558,6 +2498,40 @@ class SfEditor extends EditorElement {
         return this.run(result, "inserted-text");
     }
 
+    /** The gear (S3): its quick fields beside the block; with none, the panel. */
+    onGear(id) {
+        if (this.quickFor === id) return this.closeQuick(true);
+        const fields = this.quickFields({selected: this.model.node(id), form: this.model.isForeign(id) ? [] : this.formOf(id)});
+        if (!fields.length) return this.showSettings();
+        this.quickFor = id;
+        this.refresh();
+        this.afterDraw(() => this.querySelector(".sf-editor-quick :is(input, textarea, select, button, [tabindex])")?.focus({preventScroll: true}));
+    }
+
+    closeQuick(focusGear) {
+        if (!this.quickFor) return;
+        this.quickFor = null;
+        this.refresh();
+        if (focusGear) this.afterDraw(() => this.querySelector(".sf-editor-gear button")?.focus({preventScroll: true}));
+    }
+
+    /**
+     * The gear's fields (block standard F5): those the editor manifest marks
+     * quick, at most five; a site block's first five exposed parameters.
+     * Hidden fields are skipped; none, and the gear opens the panel.
+     */
+    quickFields(view) {
+        const form = (view.form ?? []).filter((field) => field.visibility !== "hidden");
+        const site = isComposed(this.model.manifestOf(view.selected?.type));
+        return (site ? form : form.filter((field) => field.quick === true)).slice(0, QUICK_MAX);
+    }
+
+    /** The catalogue's second step: the chosen block becomes another variant of its type (S3). */
+    chooseVariant(id, variantId) {
+        this.finishSession(false);
+        return this.run(this.model.setVariant(id, variantId), "variant-changed");
+    }
+
     remember(item) {
         this.recent = pushRecent(this.recent, itemKey(item));
         this.writePreferences();
@@ -2594,13 +2568,6 @@ class SfEditor extends EditorElement {
         }
     }
 
-    /** The floating bar's grip: a press opens the chosen block's menu, a pull moves it. */
-    onToolbarGrip(event) {
-        const id = this.model.selected;
-        if (event.button !== 0 || !id) return;
-        this.hintUsed();
-        this.startDrag(event, {kind: "move", id});
-    }
 
     onPlus(event) {
         this.hintUsed();
@@ -3051,6 +3018,7 @@ class SfEditor extends EditorElement {
             {id: "down", text: this.sfWord("menu-down"), icon: "arrow_downward", shortcut: KEYMAP.down, disabled: !at?.parent || at.index >= at.parent.slots[at.slot].length - 1},
             {id: "move-to", text: this.sfWord("move-to"), icon: "move_down", shortcut: KEYMAP.stepDown, disabled: !at?.parent},
             {id: "duplicate", text: this.sfWord("menu-duplicate"), icon: "content_copy", shortcut: KEYMAP.duplicate},
+            ...(this.model.conversions(id).length ? [{id: "convert-to", text: this.sfWord("menu-convert"), icon: "swap_horiz"}] : []),
             ...(this.model.rights.layout ? [{id: "columns", text: this.sfWord(columns ? "menu-add-column" : "menu-columns"), icon: "view_column", disabled: phone || (columns && node.slots?.columns?.length >= MAX_COLUMNS), ...wideOnly}] : []),
             ...(this.model.rights.builder && !this.builder ? [{id: "build", text: this.sfWord(isComposed(this.model.manifestOf(node?.type)) ? "menu-change-block" : "menu-make-block"), icon: "dashboard_customize", ...wideOnly}] : []),
             {id: "remove", text: this.sfWord("menu-remove"), icon: "delete", danger: true, shortcut: KEYMAP.remove},
@@ -3060,6 +3028,64 @@ class SfEditor extends EditorElement {
         // sf-button-icon's host is display: contents: the menu stands by its button.
         const button = anchor?.closest?.("sf-button-icon")?.querySelector(":scope > button, button") ?? anchor;
         menu.openFor?.(button, {side: "block-end", align: "start"});
+    }
+
+    /**
+     * «Convert to…» (block standard F5): the grip's menu and the block's name
+     * in the panel open the targets the block's converts_to declares; one
+     * that may lose content says so and asks first.
+     */
+    openConvertMenu(id, anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        const kinds = this.model.conversions(id);
+        if (!menu || !kinds.length) return;
+        menu.entries = kinds.map((kind) => {
+            const manifest = this.model.manifestOf(kind.type);
+            return {id: `convert:${kind.type}`, text: this.typeLabel(kind.type) + (kind.lost ? ` · ${this.sfWord("convert-lossy")}` : ""),
+                icon: (manifest ? catalogueEntry(manifest)?.icon : null) ?? "text_fields"};
+        });
+        this.openMenuAt(menu, id, anchor);
+    }
+
+    /** The second step of a conversion that may lose content: say what goes and ask. */
+    askConvert(id, type, anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        const kind = this.model.conversions(id).find((entry) => entry.type === type);
+        if (!menu || !kind) return;
+        const fields = this.model.editorManifest(this.model.node(id)?.type)?.fields ?? [];
+        // A loss is named by the editor's own word for it, else the field's label; a
+        // loss with neither is "other fields", never the bare key (desk 1.11.0 R1).
+        const losses = [...new Set((kind.entry.losses ?? []).map((loss) => {
+            const own = this.sfWord(`convert-loss-${loss}`);
+            if (own !== `convert-loss-${loss}`) return own;
+            const field = fields.find((entry) => entry?.key === loss || entry?.target === loss);
+            return field?.label_key ? this.word(field.label_key) : this.sfWord("convert-loss-other");
+        }))];
+        menu.entries = [
+            {id: `convert-yes:${type}`, text: this.sfWord("convert-confirm", {vars: {type: this.typeLabel(type), losses: losses.join(", ")}}), icon: "warning"},
+            {id: "convert-no", text: this.sfWord("cancel"), icon: "close"},
+        ];
+        this.openMenuAt(menu, id, anchor);
+    }
+
+    openMenuAt(menu, id, anchor) {
+        menu.dataset.for = id;
+        this.convertAnchor = anchor;
+        const button = anchor?.closest?.("sf-button-icon, sf-button")?.querySelector(":scope > button, button") ?? anchor;
+        menu.openFor?.(button, {side: "block-end", align: "start"});
+    }
+
+    convert(id, type, confirmed = false) {
+        const kind = this.model.conversions(id).find((entry) => entry.type === type);
+        if (kind?.lost && !confirmed) {
+            const anchor = this.convertAnchor?.isConnected ? this.convertAnchor : this.querySelector(".sf-editor-grip");
+            queueMicrotask(() => this.askConvert(id, type, anchor));
+            return {ok: false, reason: "ask"};
+        }
+        this.finishSession(false);
+        const result = this.run(this.model.convert(id, type), "converted-text");
+        if (result.ok) this.afterDraw(() => this.choose(id));
+        return result;
     }
 
     /**
@@ -3126,6 +3152,23 @@ class SfEditor extends EditorElement {
                 else if (action === "bar:output") this.openOutput("json");
                 else if (action === "bar:theme") this.showTheme();
             });
+            return;
+        }
+        if (typeof action === "string" && (action.startsWith("convert:") || action.startsWith("convert-yes:"))) {
+            const confirmed = action.startsWith("convert-yes:");
+            queueMicrotask(() => {
+                if (confirmed) this.canvasElement?.focus({preventScroll: true});
+                this.convert(id, action.slice(action.indexOf(":") + 1), confirmed);
+            });
+            return;
+        }
+        if (action === "convert-no") {
+            queueMicrotask(() => this.canvasElement?.focus({preventScroll: true}));
+            return;
+        }
+        if (action === "convert-to") {
+            const anchor = this.querySelector(".sf-editor-grip") ?? this.querySelector(".sf-editor-gear");
+            queueMicrotask(() => this.openConvertMenu(id, anchor));
             return;
         }
         if (typeof action === "string" && action.startsWith("step:")) {
@@ -3325,6 +3368,23 @@ class SfEditor extends EditorElement {
         this.screen = name;
     }
 
+    /**
+     * The chosen block's full settings (the gear's «Все настройки», owner
+     * 2026-12-11 round 3): on a wide screen the docked right panel, opened if
+     * closed, on its Parameters tab; elsewhere the right drawer.
+     */
+    showSettings() {
+        this.rightTab = "parameters";
+        if (this.layout !== "wide") return this.openPanel("right");
+        if (this.closedPanels?.right) this.togglePanels("right");
+        else this.refresh();
+        this.afterDraw(() => {
+            const panel = this.querySelector(".sf-editor-right");
+            panel?.scrollIntoView?.({block: "nearest"});
+            panel?.querySelector(":is(input, textarea, select, button, [tabindex]):not([disabled])")?.focus({preventScroll: true});
+        });
+    }
+
     setRightTab(tab) {
         this.rightTab = tab;
         this.refresh();
@@ -3390,12 +3450,6 @@ class SfEditor extends EditorElement {
         this.librarySection = id;
         this.refresh();
         requestAnimationFrame(() => this.querySelector(id ? ".sf-editor-back button" : `.sf-editor-section-row[data-section] sf-button button`)?.focus({preventScroll: true}));
-    }
-
-    toggleVariants(type) {
-        if (this.libraryClosed.has(type)) this.libraryClosed.delete(type);
-        else this.libraryClosed.add(type);
-        this.refresh();
     }
 
     /** The groups a site block may be filed under: the Framework's, in its order. */
@@ -3587,6 +3641,8 @@ class SfEditor extends EditorElement {
         const model = this.model;
         const selected = model.selected ? model.node(model.selected) : null;
         const lock = selected ? model.lockOf(selected.id) : null;
+        // The gear's quick fields close when another block is chosen.
+        if (this.quickFor && this.quickFor !== selected?.id) this.quickFor = null;
         const typeManifest = selected ? model.manifestOf(selected.type) : null;
         const data = selected && !lock ? model.dataOf(selected.id) : {bindings: [], runtime: []};
         const libraryAt = this.catalogue(null);

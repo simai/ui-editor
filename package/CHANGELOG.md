@@ -3,6 +3,50 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.11.0
+
+The study S3 and S4 decisions (owner 2026-12-11), built against the SIMAI
+Framework block standard candidate F1-F5 (ui-source b5d72f235,
+core.runtime 1.84.0); released after the Framework releases it (GB31).
+
+- Start line: an empty page and an empty place offer a line to type in.
+- Catalogue: one row per type; the variant is chosen in the panel while the
+  block is untouched.
+- Conversion (F5 `converts_to`): the grip's menu and the block's name in the
+  panel offer the targets the block declares; one whose `content_lost` is
+  true says what goes and asks first. The same id in the same place, one
+  undo step, unmapped target fields start by kind. The editor's own list of
+  text kinds is gone.
+- The gear (F5 `quick`): the fields the editor manifest marks quick, at most
+  five; a site block's first five exposed parameters; none, and the gear
+  opens the panel. The editor's own pick of fields is gone.
+- S4: the block frame, Figma-like choice by depth, the status line chain.
+- Enter in the middle of a line drops the collapsible white space at the cut
+  (the browser draws neither block's edge space); the loss question reads
+  in words ("Будет потеряно: …", desk R1).
+- Round 3 (owner review 2026-12-11):
+  - the empty page's start line becomes just a paragraph where it stands:
+    no section the author did not add, no inset, nothing moves;
+  - the gear's sheet is opaque (the popup surface), so the chosen block's
+    frame never shows through it;
+  - «All settings» opens the docked right panel on Parameters, opened if it
+    was closed (a drawer on a narrower screen);
+  - +, the grip and the gear stand at the top of the frame, one level, with
+    no plate on hover or press (the ink changes, the focus ring stays);
+  - the tablet and phone previews stand on the same white sheet as the
+    desktop, the device's width a thin line, its content off the edge;
+  - developer mode (`developer` attribute or property, off by default): a
+    field's Framework classes, the parameter sets card, the classes field and
+    the JSON and HTML tabs show only there; an author sees none of them.
+- The set needs core.runtime 1.84.0 or newer (`set.json`, was 1.43.0): the
+  F5 block standard (converts_to, quick). Catalogue names are one line cut by
+  the Framework's `overflow="truncate"`, the whole name in its tooltip (as
+  1.10.0 over buttons 1.24.0).
+- Round 4 (desk return): the device edge of the tablet and phone preview
+  is drawn with the border system's hairline step (`--sf-px`, as its
+  `.outline` and `.border`), not the context width that is 0; the gear's
+  and the panel's field labels go on a second line instead of being cut.
+
 ## 1.10.0 — 2026-12-11
 
 `sf-editor` 1.10.0 (head f287476: 985d217, accepted by the acceptance

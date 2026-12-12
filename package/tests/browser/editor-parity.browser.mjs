@@ -133,6 +133,8 @@ async function open({viewport = {width: 1440, height: 900}, theme = 'light', slo
     editor.addEventListener('change', (event) => window.changes.push(event.detail.document));
     editor.document = doc;
     editor.rights = {layout: true, template: true, builder: true};
+    // The technical parts this probe checks (classes, sets, JSON, HTML) show in developer mode only (owner, 1.11.0 round 3).
+    editor.developer = true;
     editor.theme = {name: 'brand', label: 'Фирменная', defaults: {}};
     // The page's name and caption, as the host gives them.
     editor.setAttribute('heading', 'Главная');
@@ -250,13 +252,20 @@ try {
 
   await scenario('3 variant previews', async () => {
     const tab = await open();
-    await tab.locator('#editor .sf-editor-section-row[data-section="layout"] .sf-editor-section-name button').click();
-    await settle(tab, 300);
-    const previews = await tab.evaluate(() => Object.fromEntries([...document.querySelectorAll('#editor .sf-editor-variant')].map((card) => {
-      const preview = card.querySelector('.sf-editor-preview');
-      const shape = (element) => [...element.children].map((child) => `${child.className}|${child.getAttribute('style') ?? ''}|${child.dataset.background ?? ''}|${child.dataset.width ?? ''}|${child.dataset.look ?? ''}[${shape(child)}]`).join(',');
-      return [card.dataset.item, {shape: shape(preview), cells: preview.querySelectorAll('.sf-editor-shape-card, .sf-editor-shape-cell').length, gap: preview.querySelectorAll('.sf-editor-shape-gap').length, height: Math.round(preview.getBoundingClientRect().height)}];
-    })));
+    // Two levels (S3): the catalogue lists a type once; each variant's
+    // picture is still drawn from its own tree (editor.skeleton).
+    const previews = await tab.evaluate(() => {
+      const editor = document.getElementById('editor');
+      const entries = [];
+      for (const type of ['layout.section', 'layout.grid', 'layout.container']) {
+        for (const variant of editor.model.manifestOf(type)?.variants ?? []) {
+          const shapes = editor.skeleton({type, variant: variant.id});
+          const count = (list, kinds) => list.reduce((sum, shape) => sum + (kinds.includes(shape.kind) ? 1 : 0) + count(shape.children ?? [], kinds), 0);
+          entries.push([`${type}#${variant.id}`, {shape: JSON.stringify(shapes), cells: count(shapes, ['card', 'cell']), gap: count(shapes, ['gap'])}]);
+        }
+      }
+      return Object.fromEntries(entries);
+    });
     const of = (type) => Object.entries(previews).filter(([key]) => key.startsWith(`${type}#`));
     const distinct = (entries) => new Set(entries.map(([, value]) => value.shape)).size === entries.length;
     const sections = of('layout.section');
@@ -265,7 +274,6 @@ try {
     check('3: layout.grid variants draw a row by their columns (2, 3, 4 cards)', grids.length >= 3 && distinct(grids) && grids.map(([, value]) => value.cells).join() === '2,3,4', grids.map(([key, value]) => [key, value.cells]));
     const containers = of('layout.container');
     check('3: layout.container variants look different', containers.length < 2 || distinct(containers), containers.map(([key, value]) => [key, value.shape.slice(0, 120)]));
-    check('3: a preview is 56 high', Object.values(previews).every((value) => value.height === 56), Object.values(previews).map((value) => value.height));
     const spacer = await tab.evaluate(() => {
       const editor = document.getElementById('editor');
       const item = editor.catalogue(null).items.find((entry) => entry.type === 'layout.spacer');
@@ -313,7 +321,8 @@ try {
     });
     check('4: the header: the block\'s icon in a 32 square, its name and section', panel.icon === 'crop_landscape' && panel.iconBox === 32 && panel.title === 'Секция' && /Макет/u.test(panel.sub ?? ''), panel);
     check('4: tabs Параметры, JSON, HTML', ['Параметры', 'JSON', 'HTML'].every((word) => panel.tabs.includes(word)), panel.tabs);
-    check('4: field groups under Содержимое / Расположение / Дополнительно', panel.groups.includes('Расположение') && panel.groups.includes('Дополнительно') && panel.groups.every((word) => ['Содержимое', 'Расположение', 'Дополнительно'].includes(word)), panel.groups);
+    // A type with variants opens with its variant (S3: chosen after the insert), then the field groups.
+    check('4: field groups under Содержимое / Расположение / Дополнительно', panel.groups.includes('Расположение') && panel.groups.includes('Дополнительно') && panel.groups.every((word, index) => ['Содержимое', 'Расположение', 'Дополнительно'].includes(word) || (word === 'Вариант' && index === 0)), panel.groups);
     check('4: every field has its origin dot', panel.fields.length > 3 && panel.fields.every((field) => field.dot), panel.fields);
     check('4: a utility field names its SIMAI Framework binding in monospace', panel.fields.some((field) => /^SIMAI Framework: /u.test(field.binding) && /mono/iu.test(field.bindingFont)), panel.fields.map((field) => [field.key, field.binding, field.bindingFont]));
     check('4: the type\'s effective value: width normal and padding 8 from parameter_defaults, origin type', String(panel.width) === 'normal' && String(panel.padding) === '8' && panel.fields.find((field) => field.key === 'width')?.origin === 'type', {width: panel.width, padding: panel.padding, origin: panel.fields.find((field) => field.key === 'width')});
@@ -340,8 +349,10 @@ try {
 
   await scenario('5 selection', async () => {
     const tab = await open();
-    const block = await box(tab, '#editor [data-sf-composition-id="h2"]');
-    await tab.mouse.move(block.x + block.width / 2, block.y + 6, {steps: 3});
+    // 1.11.0 S4 frame a (owner 2026-12-11): the chosen block's frame carries
+    // + and the grip on its start and the gear on its end; hover draws only
+    // an outline; where the block stands is told by the status line only.
+    await choose(tab, 'h2');
     await settle(tab, 200);
     const hint = await tab.evaluate(() => {
       const element = document.querySelector('#editor .sf-editor-keys[data-tip]');
@@ -363,48 +374,45 @@ try {
     const bar = await tab.evaluate(() => {
       const toolbar = document.querySelector('#editor .sf-editor-toolbar');
       const chosen = document.querySelector('#editor [data-sf-composition-id="a2"]').getBoundingClientRect();
+      const gutter = document.querySelector('#editor .sf-editor-gutter').getBoundingClientRect();
       const frame = document.querySelector('#editor .sf-editor-chosen');
       const rect = toolbar.getBoundingClientRect();
       return {
-        visible: getComputedStyle(toolbar).visibility === 'visible' && !toolbar.hidden, frame: !frame.hidden,
-        side: toolbar.dataset.side, above: Math.round(chosen.top - rect.bottom), endGap: Math.round(chosen.right - rect.right), height: Math.round(rect.height),
-        crumbs: toolbar.querySelector('.sf-editor-crumbs')?.textContent.replace(/\s+/gu, ' ').trim(),
+        visible: getComputedStyle(toolbar).visibility === 'visible' && !toolbar.hidden, frame: !frame.hidden, side: toolbar.dataset.side,
+        gearAtEnd: rect.left >= chosen.right - rect.width - 1, gutterAtStart: gutter.right <= chosen.left + 1 || gutter.bottom <= chosen.top + 1 || gutter.top >= chosen.bottom - 1,
         buttons: [...toolbar.querySelectorAll('sf-button-icon')].map((button) => button.getAttribute('icon')),
-        role: toolbar.querySelector('[role="toolbar"]')?.getAttribute('aria-label'),
+        crumbs: Boolean(toolbar.querySelector('.sf-editor-crumbs')),
       };
     });
-    check('5: a frame and a floating bar above the chosen block, at its end edge', bar.visible && bar.frame && bar.side === 'above' && bar.above >= 4 && bar.above <= 12 && Math.abs(bar.endGap) <= 1 && bar.height <= 36, bar);
-    check('5: the floating bar: the path, grip, up, down, duplicate, more', /Секция.*Текстовая область/u.test(bar.crumbs ?? '') && bar.buttons.join() === 'drag_indicator,arrow_upward,arrow_downward,content_copy,more_horiz' && Boolean(bar.role), bar);
-    await choose(tab, 'p2');
+    check('5: the chosen block\'s frame: + and the grip on its start, the gear alone on its end, no crumbs on it', bar.visible && bar.frame && bar.gearAtEnd && bar.gutterAtStart && bar.buttons.join() === 'settings' && !bar.crumbs, bar);
+    await tab.locator('#editor .sf-editor-gear button').click();
     await settle(tab, 300);
-    await tab.locator('#editor .sf-editor-toolbar sf-button-icon[icon="arrow_upward"] button').click();
-    await settle(tab, 300);
-    const moved = await tab.evaluate(() => document.getElementById('editor').model.node('a2').slots.default.map((node) => node.id));
-    check('5: «up» on the floating bar moves the chosen block', moved.join() === 'p2,h2', moved);
+    const panel = await tab.evaluate(() => {
+      const right = document.querySelector('#editor .sf-editor-right');
+      return Boolean(right?.checkVisibility?.());
+    });
+    check('5: the gear opens the block\'s parameters', panel, panel);
     await choose(tab, 'a2');
     await settle(tab, 200);
-    await tab.keyboard.press(`${MOD}+z`);
-    await settle(tab, 300);
-    await tab.locator('#editor .sf-editor-toolbar sf-button-icon[icon="more_horiz"] button').click();
+    await tab.locator('#editor .sf-editor-grip button').click();
     await settle(tab, 300);
     const menu = await tab.evaluate(() => ({for: document.querySelector('#editor .sf-editor-menu')?.dataset.for, items: [...document.querySelectorAll('#editor .sf-editor-menu [role="menuitem"]')].length}));
-    check('5: «more» opens the chosen block\'s menu', menu.for === 'a2' && menu.items >= 4, menu);
+    check('5: a press on the grip opens the chosen block\'s menu', menu.for === 'a2' && menu.items >= 4, menu);
     await tab.keyboard.press('Escape');
     await settle(tab, 150);
-    // The grip was used: the hint is not shown again.
+    check('5: after the grip is used the hint is gone', await tab.evaluate(() => !document.querySelector('#editor .sf-editor-keys[data-tip]')), null);
+    // A hover over another block draws its outline only; the buttons stay.
+    const block = await box(tab, '#editor [data-sf-composition-id="h2"]');
     await tab.mouse.move(block.x + block.width / 2, block.y + 6, {steps: 3});
     await settle(tab, 150);
-    await tab.locator('#editor .sf-editor-grip button').click();
-    await settle(tab, 200);
-    await tab.keyboard.press('Escape');
-    await tab.mouse.move(block.x + block.width / 2, block.y + 30, {steps: 3});
-    await settle(tab, 200);
-    check('5: after the grip is used the hint is gone', await tab.evaluate(() => !document.querySelector('#editor .sf-editor-keys[data-tip]')), null);
-    // Typing hides the floating bar.
+    check('5: a hover over another block leaves + and the grip at the chosen one', await tab.evaluate(() => document.getElementById('editor').gutterId) === 'a2', await tab.evaluate(() => document.getElementById('editor').gutterId));
+    // Typing hides the gear; a press on the chosen block's text puts the caret.
     const text = await box(tab, '#editor [data-sf-composition-id="p2"]');
     await tab.mouse.click(text.x + text.width - 4, text.y + text.height / 2);
+    await settle(tab, 150);
+    await tab.mouse.click(text.x + text.width - 4, text.y + text.height / 2);
     await settle(tab, 200);
-    check('5: while typing the floating bar is hidden', await tab.evaluate(() => getComputedStyle(document.querySelector('#editor .sf-editor-toolbar')).visibility !== 'visible' || document.querySelector('#editor .sf-editor-toolbar').hidden), null);
+    check('5: while typing the gear is hidden', await tab.evaluate(() => getComputedStyle(document.querySelector('#editor .sf-editor-toolbar')).visibility !== 'visible' || document.querySelector('#editor .sf-editor-toolbar').hidden), null);
     // 1.9.0: the gutter of a deleted block comes back at once, at the block
     // under the pointer or the chosen one, without crossing into another block.
     await tab.keyboard.press('Escape');
@@ -652,10 +660,17 @@ try {
       });
       check(`6 ${label}: the canvas keeps the gutter's room (it follows the 1/3 control) at its start`, canvas.room > 0 && canvas.start >= canvas.room, canvas);
       check(`6 ${label}: the sheet fills the canvas beside the gutter's room`, Math.abs(canvas.sheet - canvas.fills) <= 1, canvas);
+      // 1.11.0: the canvas draws at the published page's density (owner's
+      // white sheet); the editor's own field groups stay compact.
+      const density = await tab.evaluate(() => ({
+        canvas: document.querySelector('#editor .sf-editor-canvas .sf-editor-page')?.closest('[data-sf-density]')?.dataset.sfDensity ?? 'normal',
+        panels: document.querySelector('#editor .sf-editor-template.sf-editor-right [data-sf-density], #editor [data-sf-density="compact"]')?.dataset.sfDensity ?? null,
+      }));
+      check(`6 ${label}: the canvas at normal density`, density.canvas === 'normal', density);
       // The gutter beside the first and a lower block stays inside the window (C27: never off screen).
       for (const id of ['h1', 'p2']) {
-        const block = await box(tab, `#editor [data-sf-composition-id="${id}"]`);
-        await tab.mouse.move(block.x + block.width / 2, block.y + Math.min(6, block.height / 2), {steps: 3});
+        // The block chosen: its frame carries the gutter (1.11.0 S4 frame a).
+        await choose(tab, id);
         await settle(tab, 250);
         const gutter = await tab.evaluate(() => {
           const element = document.querySelector('#editor .sf-editor-gutter');
@@ -726,8 +741,8 @@ try {
       canvas.scrollTop += block.getBoundingClientRect().top - 560;
     });
     await settle(tab, 200);
-    const at = await box(tab, '#editor [data-sf-composition-id="p2"]');
-    await tab.mouse.move(at.x + at.width / 2, at.y + Math.min(10, at.height / 2), {steps: 3});
+    // p2 chosen: its frame carries + (1.11.0 S4 frame a).
+    await choose(tab, 'p2');
     await settle(tab, 200);
     await tab.locator('#editor .sf-editor-plus button').click();
     await settle(tab, 400);

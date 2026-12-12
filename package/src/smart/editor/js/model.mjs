@@ -43,7 +43,7 @@ const HISTORY = new Set(["undo", "redo"]);
 // What writes into one block's own content or settings, its id first: never
 // into a foreign or unknown block (desk return R1, 1.8.0 round 1). Moving and
 // deleting such a block stay open.
-const OWN_WRITES = new Set(["editListField", "editTableField", "setField", "joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
+const OWN_WRITES = new Set(["convert", "setVariant", "editListField", "editTableField", "setField", "joinBack", "markdownShortcut", "resetParam", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitText", "startTyping", "writeText"]);
 // The changes that write a value into a block that is already there. They
 // may not leave a value the block's own schema requires empty (G-31: a
 // required field cleared). Every other change (a block inserted, moved,
@@ -150,6 +150,46 @@ const problemKey = (diagnostic) => `${diagnostic.code}${isValueProblem(diagnosti
 
 const text = (value) => (value ? [{type: "text", value}] : []);
 const refused = (reason) => ({ok: false, reason});
+/** Inline content as plain text (F5: rich to plain keeps the words, a line break becomes sep). */
+function inlinePlain(content, sep = " ") {
+    const walk = (list) => (Array.isArray(list) ? list : []).map((entry) => (entry?.type === "text" ? String(entry.value ?? "")
+        : entry?.type === "break" ? sep : Array.isArray(entry?.children) ? walk(entry.children) : "")).join("");
+    return walk(content);
+}
+
+/** Plain text as inline content: one run, a new line a line break. */
+function plainInline(value) {
+    return normalizeInline(String(value ?? "").split("\n").flatMap((line, index) => [...(index ? [{type: "break"}] : []), ...(line ? [{type: "text", value: line}] : [])]));
+}
+
+/**
+ * How many collapsible white-space characters (space, tab, line feed; not a
+ * no-break space) the content starts with (fromEnd: ends with). The browser
+ * draws none of them at a block's edge, so a split drops them: the next
+ * letter typed is never glued to a word the author sees apart.
+ */
+function edgeSpace(content, fromEnd = false) {
+    let count = 0;
+    const walk = (list) => {
+        const entries = Array.isArray(list) ? [...list] : [];
+        if (fromEnd) entries.reverse();
+        for (const entry of entries) {
+            if (entry?.type === "link" && Array.isArray(entry.children)) {
+                if (!walk(entry.children)) return false;
+                continue;
+            }
+            if (entry?.type !== "text") return false;
+            const value = String(entry.value ?? "");
+            const match = (fromEnd ? /[ \t\n\r\f]*$/u : /^[ \t\n\r\f]*/u).exec(value)[0].length;
+            count += match;
+            if (match < value.length) return false;
+        }
+        return true;
+    };
+    walk(content);
+    return count;
+}
+
 const done = (extra = {}) => ({ok: true, ...extra});
 
 /** An empty page: one section with one text area and one line to type in. */
@@ -234,6 +274,9 @@ export function withoutStarter(document) {
  * The frame every page is built of: the editor makes and needs these, so they
  * stand whatever a host's printed types say.
  */
+/** Layout a press on the page passes over to the content in it (S4). */
+const PRESS_PASSES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
+
 export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
 const PRINTED_ENTRY = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*(?:\.\*)?$/u;
 
@@ -285,7 +328,7 @@ export function normalizeRights(rights) {
 // a change after which the Document fails Composition.validate where it did
 // not fail before is undone before anyone hears of it and refused as
 // 'invalid' (a list item dragged out of its list, a required field cleared).
-const MUTATORS = ["addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
+const MUTATORS = ["startPage", "convert", "setVariant", "addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
 
 export class EditorModel {
     /**
@@ -612,6 +655,23 @@ export class EditorModel {
 
     choosable(node) {
         return node !== this.doc.root && !["layout.regions", "layout.region"].includes(node.type);
+    }
+
+    /**
+     * The block a press on the page chooses (S4, owner 2026-12-11, as in
+     * Figma): the outermost content block under the pointer first, then one
+     * level deeper with each press inside the chosen one. Layout (the page,
+     * sections, areas, columns, regions) is passed over: it is chosen only
+     * where the press meets no content block. The caller puts the caret
+     * when the press lands on the chosen block itself.
+     */
+    pressTarget(id) {
+        const at = this.place(id);
+        if (!at) return null;
+        const line = [...at.ancestors, at.node].filter((node) => this.choosable(node) && !PRESS_PASSES.has(node.type));
+        if (!line.length) return this.choosable(at.node) ? at.node.id : null;
+        const chosen = line.findIndex((node) => node.id === this.selected);
+        return (chosen >= 0 ? line[chosen + 1] ?? line[chosen] : line[0]).id;
     }
 
     /** Esc: one level up -- text to its block, a block to its container, up to the section. */
@@ -1055,8 +1115,12 @@ export class EditorModel {
         }
         if (!["content.paragraph", "content.heading", "content.list-item"].includes(node.type)) return refused("not-text");
         this.remember();
-        const before = sliceInline(content, 0, offset);
-        const after = sliceInline(content, offset, inlineLength(content));
+        const cut = Math.min(offset, inlineLength(content));
+        let before = sliceInline(content, 0, cut);
+        let after = sliceInline(content, cut, inlineLength(content));
+        // The white space at the cut is drawn by neither block: it goes.
+        before = sliceInline(before, 0, inlineLength(before) - edgeSpace(before, true));
+        after = sliceInline(after, edgeSpace(after), inlineLength(after));
         node.data = {...(node.data ?? {}), content: normalizeInline(before)};
         const type = node.type === "content.list-item" ? "content.list-item" : "content.paragraph";
         const fresh = {id: this.next(), type, data: {content: normalizeInline(after)}};
@@ -1131,6 +1195,121 @@ export class EditorModel {
             return done({id: caret, offset: 0});
         }
         return refused("none");
+    }
+
+    /**
+     * A page with nothing at all starts as the empty page does (S3 start
+     * line): a section, its area and a paragraph to type in.
+     */
+    startPage() {
+        const root = this.doc.root;
+        if (root?.type !== "layout.page" || root.slots?.default?.length) return refused("place");
+        if (this.placeLock(root.id)) return refused(this.placeLock(root.id));
+        // Just a paragraph, where the line was (owner 2026-12-11, 1.11.0 round 3):
+        // no section the author did not add, so nothing jumps and no frame appears.
+        const line = {id: this.next(), type: "content.paragraph", data: {content: []}};
+        if (!this.accepts(root.id, "default", line.type)) return refused("place");
+        this.remember();
+        root.slots = {...(root.slots ?? {}), default: [line]};
+        this.selected = line.id;
+        this.typing = this.typingTarget(line);
+        this.changed("insert", {id: line.id});
+        return done({id: line.id, typing: Boolean(this.typing)});
+    }
+
+    /**
+     * What a block may become (block standard F5): the converts_to entries of
+     * its editor manifest whose target is registered, printed and taken where
+     * the block stands: [{type, entry, lost}], lost when content may go.
+     */
+    conversions(id) {
+        const node = this.node(id);
+        const entries = node ? this.editorManifest(node.type)?.converts_to : null;
+        if (!Array.isArray(entries) || !entries.length || this.isForeign(id)) return [];
+        const at = locate(this.doc.root, id);
+        if (!at?.parent || this.placeLock(at.parent.id) || this.lockOf(id)) return [];
+        const seen = new Set();
+        return entries.filter((entry) => isPlainObject(entry) && typeof entry.type === "string" && entry.type !== node.type && !seen.has(entry.type)
+            && seen.add(entry.type) && this.manifestOf(entry.type) && this.prints(entry.type) && this.accepts(at.parent.id, at.slot, entry.type))
+            .map((entry) => ({type: entry.type, entry, lost: entry.content_lost === true}));
+    }
+
+    /**
+     * A block becomes another by its converts_to entry (F5 rules): the same
+     * id in the same place, mapped values copied (text onto text, text into
+     * a place's first block, a place's first block's text into text, a
+     * place's blocks into a place), every other target field as a new block
+     * starts. One undo returns it. The editor asks first when content_lost.
+     */
+    convert(id, type) {
+        const kind = this.conversions(id).find((entry) => entry.type === type);
+        if (!kind) return refused("convert");
+        const at = locate(this.doc.root, id);
+        const source = at.node;
+        const from = this.manifestOf(source.type);
+        const to = this.manifestOf(type);
+        const toFields = inPlaceFields(this.editorManifest(type));
+        const made = this.blank(type);
+        made.id = id;
+        let caret = id;
+        const planeOf = (manifest, key) => (manifest?.data_schema?.properties?.[key] ? "data" : manifest?.props_schema?.properties?.[key] ? "props" : null);
+        const slotOf = (address) => (/^slot:/u.test(address) ? address.slice(5) : null);
+        const read = (address) => {
+            const slot = slotOf(address);
+            if (slot) return {blocks: clone(source.slots?.[slot] ?? [])};
+            const plane = planeOf(from, address);
+            return plane ? {value: clone(source[plane]?.[address])} : null;
+        };
+        const firstText = (block) => {
+            const key = block ? textFields(this.manifestOf(block.type))[0] : null;
+            return key ? block.data?.[key] : undefined;
+        };
+        const asText = (value, plain, newline) => {
+            if (plain) return typeof value === "string" ? value : inlinePlain(value, newline ? "\n" : " ");
+            return typeof value === "string" ? plainInline(value) : normalizeInline(Array.isArray(value) ? value : []);
+        };
+        for (const [sourceAddress, targetAddress] of Object.entries(kind.entry.map ?? {})) {
+            const got = read(sourceAddress);
+            if (!got) continue;
+            const slot = slotOf(targetAddress);
+            if (slot) {
+                const place = to?.slots?.[slot] ?? {};
+                if (got.blocks) {
+                    const types = Array.isArray(place.types) && place.types.length ? place.types : null;
+                    const blocks = got.blocks.filter((block) => !types || types.includes(block.type));
+                    made.slots = {...(made.slots ?? {}), [slot]: Number.isInteger(place.max) ? blocks.slice(0, place.max) : blocks};
+                } else {
+                    const blockType = Array.isArray(place.types) && place.types.length === 1 ? place.types[0] : "content.paragraph";
+                    const block = this.blank(blockType);
+                    const key = textFields(this.manifestOf(blockType))[0];
+                    if (key) {
+                        const field = inPlaceFields(this.editorManifest(blockType)).get(key);
+                        const plain = field ? field.constraints?.inline === "plain" : typeof block.data?.[key] === "string";
+                        block.data = {...(block.data ?? {}), [key]: asText(got.value, plain, field?.constraints?.enter === "newline")};
+                    }
+                    made.slots = {...(made.slots ?? {}), [slot]: [block]};
+                }
+                caret = made.slots[slot][0]?.id ?? id;
+                continue;
+            }
+            const plane = planeOf(to, targetAddress);
+            if (!plane) continue;
+            const field = toFields.get(targetAddress);
+            const isText = got.blocks || Array.isArray(got.value) || (typeof got.value === "string" && field);
+            let value = got.blocks ? firstText(got.blocks[0]) ?? [] : got.value;
+            if (value === undefined) continue;
+            if (isText) value = asText(value, field ? field.constraints?.inline === "plain" : typeof made[plane]?.[targetAddress] === "string", field?.constraints?.enter === "newline");
+            made[plane] = {...(made[plane] ?? {}), [targetAddress]: value};
+        }
+        const extensions = {...(source.extensions ?? {})};
+        delete extensions[VARIANT_EXTENSION];
+        if (Object.keys(extensions).length) made.extensions = extensions;
+        this.remember();
+        at.parent.slots[at.slot][at.index] = made;
+        this.selected = id;
+        this.typing = null;
+        this.changed("convert", {id});
+        return done({id, caret, lost: kind.lost});
     }
 
     // ------------------------------------------------------------ places and insert
@@ -1311,6 +1490,42 @@ export class EditorModel {
         this.typing = this.typingTarget(node);
         this.changed("insert", {id: node.id});
         return done({id: node.id, typing: Boolean(this.typing)});
+    }
+
+    /**
+     * A block's variants as the catalogue's second step (S3, owner
+     * 2026-12-11): {list, current, open}. The catalogue inserts a type as its
+     * first variant; the variant is chosen afterwards, while the block is
+     * still as its variant made it (open); once the author changed it the
+     * variant is only named, so nothing typed is ever thrown away.
+     */
+    variants(id) {
+        const node = this.node(id);
+        const list = node ? this.manifestOf(node.type)?.variants ?? [] : [];
+        if (list.length < 2 || isComposed(this.manifestOf(node.type))) return {list: [], current: null, open: false};
+        const current = this.variantOf(node);
+        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : entry));
+        const open = Boolean(current) && shape(node) === shape(this.sample({type: node.type, variant: current.id}));
+        return {list, current, open};
+    }
+
+    /** The block becomes another of its type's variants, while it is open (variants). */
+    setVariant(id, variantId) {
+        const at = locate(this.doc.root, id);
+        if (!at?.parent) return refused("unknown");
+        const lock = this.placeLock(at.parent.id) ?? this.lockOf(id);
+        if (lock) return refused(lock);
+        const {list, open} = this.variants(id);
+        if (!open || !list.some((variant) => variant.id === variantId)) return refused("variant");
+        if (this.variantOf(at.node)?.id === variantId) return done({id});
+        const node = this.make({type: at.node.type, variant: variantId});
+        node.id = id;
+        this.remember();
+        at.parent.slots[at.slot][at.index] = node;
+        this.selected = id;
+        this.typing = null;
+        this.changed("variant", {id});
+        return done({id});
     }
 
     remove(id) {
@@ -1765,6 +1980,7 @@ export class EditorModel {
         const screens = responsive && isBreakpointValue(own) ? Object.keys(own).filter((key) => key !== "xs") : [];
         return {
             key: field.key,
+            quick: field.quick === true,
             target: field.target,
             plane: field.plane,
             kind,

@@ -85,6 +85,12 @@ const check = (label, condition, got) => { if (!condition) failures.push({case: 
 const browser = await chromium.launch();
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const END = MOD === 'Meta' ? 'Meta+ArrowDown' : 'Control+End';
+/** A press meant to type: pressed again where the first one only chose the block (1.11.0 S4, as in Figma). */
+const pressText = async (tab, x, y) => {
+  await tab.mouse.click(x, y);
+  await tab.waitForTimeout(60);
+  if (!(await tab.evaluate(() => Boolean(document.getElementById('editor').model.typing)))) await tab.mouse.click(x, y);
+};
 
 const STORED = {
   schema: 'simai.composition.document', schema_version: 1, id: 'delivery', profile: 'ui-layout', locale: 'ru',
@@ -158,7 +164,7 @@ try {
   check('the page is loaded from the port', (await tab.evaluate(() => document.querySelector('#editor [data-sf-composition-id="p1"]')?.textContent.trim())) === 'Привезём заказ за два дня.');
   check('the save line says saved after the load', await status(tab) === 'Сохранено', await status(tab));
   const p1 = await tab.locator('#editor [data-sf-composition-id="p1"]').boundingBox();
-  await tab.mouse.click(p1.x + p1.width - 4, p1.y + p1.height / 2);
+  await pressText(tab, p1.x + p1.width - 4, p1.y + p1.height / 2);
   await tab.waitForTimeout(100);
   await tab.keyboard.press(END);
   await tab.keyboard.type(' Бесплатно.');
@@ -179,7 +185,7 @@ try {
     store.values.ru.root.slots.default[0].slots.default[0].slots.default[0].data.content = [{type: 'text', value: 'Чужой заголовок'}];
     store.revision = '9';
   });
-  await tab.mouse.click(p1.x + p1.width - 4, p1.y + p1.height / 2);
+  await pressText(tab, p1.x + p1.width - 4, p1.y + p1.height / 2);
   await tab.waitForTimeout(100);
   await tab.keyboard.press(END);
   await tab.keyboard.type('!');
@@ -226,7 +232,7 @@ try {
   }));
   check('a reader without rights.save gets the page read only, without undo and the library', view.readonly && view.mark === 'Только просмотр' && !view.undo && !view.library, view);
   const r1 = await reader.locator('#editor [data-sf-composition-id="p1"]').boundingBox();
-  await reader.mouse.click(r1.x + r1.width - 4, r1.y + r1.height / 2);
+  await pressText(reader, r1.x + r1.width - 4, r1.y + r1.height / 2);
   await reader.keyboard.type('x');
   await reader.waitForTimeout(1200);
   check('a reader types nothing and nothing is saved', (await reader.evaluate(() => window.host.sent.filter(({intent}) => intent === 'document.save').length)) === 0
@@ -294,7 +300,7 @@ try {
   check('R1: a put-aside formula the site does not print shows both chips, apart', marks.unfinished && marks.unprinted && marks.chips.length === 2 && marks.chips.some((text) => text.includes('Не заполнен')) && marks.chips.some((text) => text.includes('Не на сайте')) && marks.apart, marks);
   check('R2: the items of a printed list follow it: only the formula is marked', JSON.stringify(marks.parts) === JSON.stringify(['m1']), marks.parts);
   const line = await site.locator('#editor [data-sf-composition-id="p1"]').boundingBox();
-  await site.mouse.click(line.x + line.width - 2, line.y + line.height / 2);
+  await pressText(site, line.x + line.width - 2, line.y + line.height / 2);
   await site.keyboard.press(END);
   await site.keyboard.press('Enter');
   await site.keyboard.type('> цитата');

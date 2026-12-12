@@ -79,8 +79,22 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 // Home and End of a line: on macOS the browser moves the caret with ⌘← and ⌘→.
 const HOME = MOD === 'Meta' ? 'Meta+ArrowLeft' : 'Home';
 const END = MOD === 'Meta' ? 'Meta+ArrowRight' : 'End';
+// 1.11.0 S4 (owner 2026-12-11, as in Figma): the first press chooses the
+// block, a press on the chosen block puts the caret. A press meant to type
+// presses again where the first one only chose.
+const pressText = async (page, x, y) => {
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(60);
+  if (!(await page.evaluate(() => Boolean(document.getElementById('editor').model.typing)))) await page.mouse.click(x, y);
+};
+// + and the grip stand at the chosen block's frame (S4 frame a): one press
+// on the block chooses it.
+const chooseAt = async (page, x, y) => {
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(120);
+};
 try {
-  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT} = {}) => {
+  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT, ready = '#editor [data-sf-composition-id="p1"]'} = {}) => {
     const page = await browser.newPage({viewport: {width: 1400, height: 900}, reducedMotion});
     page.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) errors.push(error.message); });
     // A secure page: the renderers hash with crypto.subtle, which a blank page lacks.
@@ -106,7 +120,7 @@ try {
       editor.theme = {name: 'brand', label: 'Brand', defaults: {}};
       document.getElementById('box').append(editor);
     }, {doc: source, rights});
-    await page.waitForSelector('#editor [data-sf-composition-id="p1"]', {timeout: 10000});
+    await page.waitForSelector(ready, {timeout: 10000});
     await page.waitForTimeout(300);
     return page;
   };
@@ -136,7 +150,7 @@ try {
   }));
   check('the page is drawn by the renderers, the header dimmed with a lock, the main region not', drawn.heading === 'H1' && drawn.lockedHeader && drawn.lockMark && drawn.mainOpen && drawn.page, drawn);
   let at = await box(page, 'logo');
-  await page.mouse.click(at.x + 10, at.y + at.height / 2);
+  await pressText(page, at.x + 10, at.y + at.height / 2);
   await page.waitForTimeout(150);
   const lockNote = await page.evaluate(() => document.querySelector('#editor .sf-editor-lock-note')?.textContent.trim() ?? '');
   check('a press on the template says why it is locked', /template/iu.test(lockNote), lockNote);
@@ -144,7 +158,7 @@ try {
 
   // 2. Depth: a press on text types; Esc goes up; Enter goes down.
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press(END);
   await page.keyboard.type(' typed');
@@ -186,6 +200,31 @@ try {
   now = await doc(page);
   check('undo goes back through typing and structure in one history', childIds(now, 'a1').length === 3 && textOf(find(now.root, 'p1')) === 'First paragraph of the page', {ids: childIds(now, 'a1'), text: textOf(find(now.root, 'p1'))});
 
+  // 3b. Enter in the middle of a line, before a space: the space at the cut
+  // is drawn by neither block, so it goes; the next letter starts the word.
+  at = await box(page, 'p2');
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(100);
+  await page.keyboard.press(END);
+  for (let step = 0; step < 'Second paragraph of the page'.length - 'Second'.length; step += 1) await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+  await page.keyboard.type('X');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  list = childIds(now, 'a1');
+  const seen = await page.evaluate((id) => document.querySelector(`#editor [data-sf-composition-id="${id}"]`)?.innerText ?? null, list[3]);
+  check('Enter before a space drops it: the typed letter starts the next word, in the Document and on the screen',
+    list.length === 4 && textOf(find(now.root, 'p2')) === 'Second' && textOf(find(now.root, list[3])) === 'Xparagraph of the page' && seen?.trim() === 'Xparagraph of the page',
+    {ids: list, left: textOf(find(now.root, 'p2')), right: textOf(find(now.root, list[3])), seen});
+  await page.keyboard.press(`${MOD}+z`);
+  await page.keyboard.press(`${MOD}+z`);
+  await page.waitForTimeout(250);
+  now = await doc(page);
+  check('two undos bring the line back whole', childIds(now, 'a1').length === 3 && textOf(find(now.root, 'p2')) === 'Second paragraph of the page', {ids: childIds(now, 'a1'), text: textOf(find(now.root, 'p2'))});
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
   // 4. Alt+arrows move a chosen block; Alt+Shift+arrows while typing.
   await page.evaluate(() => document.getElementById('editor').choose('p2'));
   await page.locator('#editor .sf-editor-canvas').focus();
@@ -193,7 +232,7 @@ try {
   await page.waitForTimeout(250);
   check('Alt+↑ moves the chosen block up', JSON.stringify(childIds(await doc(page), 'a1')) === JSON.stringify(['h1', 'p2', 'p1']), childIds(await doc(page), 'a1'));
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + 20, at.y + at.height / 2);
+  await pressText(page, at.x + 20, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press('Alt+Shift+ArrowUp');
   await page.waitForTimeout(300);
@@ -204,8 +243,8 @@ try {
   // 5. The grip drags a block with a drop line; a side drop makes columns.
   const dragGrip = async (id, to, {hold} = {}) => {
     const block = await box(page, id);
-    await page.mouse.move(block.x + 30, block.y + block.height / 2);
-    await page.waitForTimeout(120);
+    await page.evaluate(() => document.getElementById('editor').choose(null));
+    await chooseAt(page, block.x + block.width - 4, block.y + block.height / 2);
     const grip = await page.locator('#editor .sf-editor-grip button').boundingBox();
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
@@ -236,8 +275,8 @@ try {
 
   // 6. Insert: + between blocks, / in an empty line, a library card dragged.
   at = await box(page, 'h1');
-  await page.mouse.move(at.x + 30, at.y + at.height / 2);
-  await page.waitForTimeout(120);
+  await page.evaluate(() => document.getElementById('editor').choose(null));
+  await chooseAt(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.locator('#editor .sf-editor-plus button').click();
   await page.waitForTimeout(200);
   const pop = await page.evaluate(() => ({
@@ -255,7 +294,7 @@ try {
   await page.keyboard.press('Escape');
   await page.evaluate(() => document.getElementById('editor').choose(null));
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(250);
@@ -311,7 +350,8 @@ try {
   await page.waitForTimeout(400);
   const phone = await page.evaluate(() => ({
     screen: document.getElementById('editor').screenName,
-    width: Math.round(document.querySelector('#editor .sf-editor-frame').getBoundingClientRect().width),
+    // The page inside the device's inner margin (round 3) is drawn at the phone's width.
+    width: Math.round(document.querySelector('#editor .sf-editor-frame > .sf-editor-page').getBoundingClientRect().width),
     origin: document.querySelector('#editor .sf-editor-field[data-key="padding_y"]')?.dataset.origin,
   }));
   check('the screen switch draws the phone width; a desktop value is not the phone\'s', phone.screen === 'phone' && phone.width <= 390 && phone.origin !== 'screen', phone);
@@ -360,7 +400,7 @@ try {
   await page.locator('#editor .sf-editor-bar-start sf-button button').first().click();
   await page.waitForTimeout(400);
   at = await box(page, 'logo');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.type('!');
   await page.waitForTimeout(200);
@@ -383,7 +423,7 @@ try {
   check('an author: the section locked, the text in the area open and not dimmed, no template or builder buttons', author.section && author.text === null && !author.dimmed && author.templateButton === 0 && !author.make, author);
   check('the words follow the page language', /Блоки/u.test(author.words), author.words);
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.type('!');
   await page.waitForTimeout(200);
@@ -393,8 +433,7 @@ try {
   // 12. RTL and reduced motion.
   page = await open({dir: 'rtl', reducedMotion: 'reduce'});
   at = await box(page, 'p1');
-  await page.mouse.move(at.x + at.width - 30, at.y + at.height / 2);
-  await page.waitForTimeout(150);
+  await chooseAt(page, at.x + 4, at.y + at.height / 2);
   const rtl = await page.evaluate(() => {
     const gutter = document.querySelector('#editor .sf-editor-gutter').getBoundingClientRect();
     const block = document.querySelector('#editor [data-sf-composition-id="p1"]').getBoundingClientRect();
@@ -407,13 +446,13 @@ try {
   // is chosen (it showed the text of before the typing until a redraw).
   page = await open();
   at = await box(page, 'p1');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press(END);
   await page.keyboard.type(' kept');
   await page.waitForTimeout(150);
   at = await box(page, 'p2');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(200);
   const kept = await page.evaluate(() => document.querySelector('#editor [data-sf-composition-id="p1"]')?.textContent ?? null);
   check('1.7.1: typed text stays on the canvas when another block is chosen', kept === 'First paragraph of the page kept' && textOf(find((await doc(page)).root, 'p1')) === kept, kept);
@@ -431,7 +470,7 @@ try {
   });
   const before13 = await cells();
   at = await box(page, 'p2');
-  await page.mouse.click(at.x + at.width - 4, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
   await page.keyboard.press('ArrowDown');
@@ -440,6 +479,82 @@ try {
   await page.waitForTimeout(200);
   const after13 = await cells();
   check('1.7.1: Enter on a chosen table leaves it drawn and types nothing', onTable === 't1' && before13.cells.length === 4 && JSON.stringify(after13.cells) === JSON.stringify(before13.cells) && (await state(page)).typing === null, {onTable, before13, after13, state: await state(page)});
+  await page.close();
+
+  // 1.11.0 round 3 (owner review 2026-12-11), by real presses.
+  // R3-1: the empty page's start line becomes just a paragraph where it stands.
+  page = await open({source: {...DOCUMENT, root: {id: 'root', type: 'layout.page', slots: {default: []}}}, ready: '#editor .sf-editor-empty[data-sf-editor-start="page"]'});
+  const startLine = page.locator('#editor .sf-editor-empty[data-sf-editor-start="page"]').first();
+  const lineBox = await startLine.boundingBox();
+  await page.mouse.click(lineBox.x + 20, lineBox.y + lineBox.height / 2);
+  await page.waitForTimeout(250);
+  await page.keyboard.type('Hi');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  const started = (now?.root?.slots?.default ?? []).map((node) => node.type);
+  check('R3-1: the start line types into a plain paragraph on the page, no section added', JSON.stringify(started) === '["content.paragraph"]' && textOf(now.root.slots.default[0]) === 'Hi', started);
+  await page.close();
+
+  page = await open();
+  // R3-2, R3-7, R3-8: the gear's sheet is opaque, the three buttons stand at one level, no class lines.
+  await page.evaluate(() => document.getElementById('editor').choose('p1'));
+  await page.waitForTimeout(250);
+  const level = await page.evaluate(() => {
+    const top = (selector) => document.querySelector(selector)?.getBoundingClientRect().top ?? null;
+    return {plus: top('#editor .sf-editor-gutter .sf-editor-plus button'), grip: top('#editor .sf-editor-gutter .sf-editor-grip button'), gear: top('#editor .sf-editor-gear button')};
+  });
+  check('R3-7: +, the grip and the gear stand at one level', level.plus !== null && level.gear !== null && Math.abs(level.plus - level.gear) <= 1 && Math.abs(level.grip - level.gear) <= 1, level);
+  const gearAt = await page.locator('#editor .sf-editor-gear button').boundingBox();
+  await page.mouse.move(gearAt.x + gearAt.width / 2, gearAt.y + gearAt.height / 2);
+  await page.waitForTimeout(200);
+  const plate = await page.evaluate(() => getComputedStyle(document.querySelector('#editor .sf-editor-gear button')).backgroundColor);
+  check('R3-7: no plate under the gear on hover', /rgba\(\d+, \d+, \d+, 0\)|transparent/u.test(plate), plate);
+  await page.evaluate(() => document.getElementById('editor').choose('s1'));
+  await page.waitForTimeout(200);
+  await page.locator('#editor .sf-editor-gear button').click();
+  await page.waitForTimeout(250);
+  const sheet = await page.evaluate(() => {
+    const quick = document.querySelector('#editor .sf-editor-quick');
+    const cut = [...(quick?.querySelectorAll('.sf-editor-field-label') ?? [])].filter((label) => label.scrollWidth > label.clientWidth + 1).map((label) => label.textContent.trim());
+    return {background: quick ? getComputedStyle(quick).backgroundColor : null, classes: quick?.querySelectorAll('.sf-editor-utility').length ?? -1, text: quick?.textContent ?? '', cut, labels: quick?.querySelectorAll('.sf-editor-field-label').length ?? 0};
+  });
+  check('round 4: the gear\'s field labels read whole, none cut', sheet.labels > 0 && sheet.cut.length === 0, sheet.cut);
+  check('R3-2: the gear\'s sheet is opaque, so the frame never shows through', sheet.background !== null && !/rgba\(\d+, \d+, \d+, 0\)|transparent/u.test(sheet.background), sheet.background);
+  check('R3-8: no Framework class lines for an author', sheet.classes === 0 && !/SIMAI Framework/u.test(sheet.text), sheet);
+  // R3-3: «All settings» opens the docked right panel even when it was closed, on Parameters.
+  await page.evaluate(() => {
+    const editor = document.getElementById('editor');
+    if (!editor.closedPanels?.right) editor.togglePanels('right');
+  });
+  await page.waitForTimeout(200);
+  const quickOpen = await page.locator('#editor .sf-editor-quick').count();
+  if (!quickOpen) {
+    await page.locator('#editor .sf-editor-gear button').click();
+    await page.waitForTimeout(250);
+  }
+  await page.locator('#editor .sf-editor-quick-all button, #editor .sf-editor-quick-all').first().click();
+  await page.waitForTimeout(400);
+  const panel = await page.evaluate(() => {
+    const right = document.querySelector('#editor .sf-editor-right');
+    const rect = right?.getBoundingClientRect();
+    const tabs = [...(right?.querySelector('.sf-editor-right-tabs')?.items ?? [])].map((entry) => entry.id);
+    return {shown: Boolean(rect && rect.width > 0 && getComputedStyle(right).visibility !== 'hidden'), closed: document.getElementById('editor').closedPanels?.right ?? null,
+      fields: right?.querySelectorAll('.sf-editor-field').length ?? 0, classes: right?.querySelectorAll('.sf-editor-utility, .sf-editor-sets, .sf-editor-modifiers').length ?? -1, tabs};
+  });
+  check('R3-3: «All settings» opens the closed right panel with the block\'s fields', panel.shown && panel.closed === false && panel.fields > 0, panel);
+  check('R3-8: the panel shows no classes, sets card, classes field or JSON and HTML tabs to an author', panel.classes === 0 && !panel.tabs.includes('json') && !panel.tabs.includes('html'), panel);
+  // R3-6: the phone preview stands on the same white sheet, its content off the edge.
+  await page.evaluate(() => { const editor = document.getElementById('editor'); editor.setScreen('phone'); editor.redraw?.(); editor.refresh?.(); });
+  await page.waitForTimeout(400);
+  const device = await page.evaluate(() => {
+    const canvas = document.querySelector('#editor .sf-editor-canvas');
+    const frame = document.querySelector('#editor .sf-editor-frame');
+    const p = document.querySelector('#editor [data-sf-composition-id="p1"]');
+    return {screen: frame?.dataset.screen, canvas: getComputedStyle(canvas).backgroundColor, frame: getComputedStyle(frame).backgroundColor, edge: parseFloat(getComputedStyle(frame).outlineWidth), edgeStyle: getComputedStyle(frame).outlineStyle,
+      inset: p ? p.getBoundingClientRect().left - frame.getBoundingClientRect().left : null};
+  });
+  check('R3-6: the phone preview is on the same white as the page, its text off the device edge', device.screen === 'phone' && device.canvas === device.frame && device.inset > 4, device);
+  check('round 4: the device edge is drawn, a dashed line wider than 0', device.edge >= 1 && device.edgeStyle === 'dashed', device);
   await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));
