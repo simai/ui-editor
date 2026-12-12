@@ -983,7 +983,7 @@ function uploadRow(component, field, control, w) {
             ${control}
             <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="upload" aria-label=${w("upload-label", {name: field.label})} title=${w("upload")}
                             ?disabled=${busy} @click=${pick}></sf-button-icon>
-            ${field.value ? html`<sf-button-icon class="sf-editor-media-clear" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="close"
+            ${field.value && field.value !== "media:unfilled" ? html`<sf-button-icon class="sf-editor-media-clear" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="close"
                             aria-label=${w("media-clear-label", {name: field.label})} title=${w("media-clear")}
                             ?disabled=${busy} @click=${() => component.clearMedia(field)}></sf-button-icon>` : nothing}
             <input type="file" accept=${field.key === "src" ? "image/*" : nothing} hidden @change=${chosen}>

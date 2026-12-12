@@ -23,7 +23,7 @@ import {isComposed} from "./js/composition.mjs";
 import {inlineLength, readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "./js/composition.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
-import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
+import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, UNFILLED_MEDIA, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
 import {FIELD_MARK, TABLE_MARK} from "./js/fields.mjs";
@@ -1260,7 +1260,9 @@ class SfEditor extends EditorElement {
      */
     clearMedia(field, id = this.model.selected) {
         if (!id || this.isReadOnly) return;
-        const result = this.model.setParam(id, field.key, "", this.breakpoint);
+        // Its address back to «not filled», as a new block's: an empty one
+        // the block's check refuses (1.12.0).
+        const result = this.model.setParam(id, field.key, UNFILLED_MEDIA, this.breakpoint);
         this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "media-cleared"));
         this.redraw();
     }
