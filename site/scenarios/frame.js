@@ -2,6 +2,7 @@
 // released sf-editor with a page, and for some scenarios a tiny host of the
 // document port kept in localStorage. Nothing leaves the browser.
 import {documents} from './documents.js';
+import {HAND} from './hand.js';
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get('s') || 'empty';
@@ -147,6 +148,19 @@ function host(first, {rights = {save: true}, refuse = '', capabilities = []} = {
   };
 }
 
+// The owner's remark 8 (2026-12-12): the edited table cell, three looks to
+// compare on the round's page (?opt=cell-none, cell-ring; the editor's own
+// is the light fill). The stand's style only, never the editor's.
+const CELL_LOOKS = {
+  'cell-none': '.sf-editor-page :is(td, th)[data-sf-editor-field]:focus { outline: none !important; background-color: transparent !important; }',
+  'cell-ring': '.sf-editor-page :is(td, th)[data-sf-editor-field]:focus { outline: none !important; background-color: transparent !important; box-shadow: inset 0 0 0 var(--sf-focus--width, 2px) var(--sf-focus--color, var(--sf-primary)); }'
+    + ' .sf-editor-page .table-frame > .table > :first-child > tr:first-child > :first-child { border-start-start-radius: calc(var(--sf-table-frame-radius) - 1px); }'
+    + ' .sf-editor-page .table-frame > .table > :first-child > tr:first-child > :last-child { border-start-end-radius: calc(var(--sf-table-frame-radius) - 1px); }'
+    + ' .sf-editor-page .table-frame > .table > :last-child > tr:last-child > :first-child { border-end-start-radius: calc(var(--sf-table-frame-radius) - 1px); }'
+    + ' .sf-editor-page .table-frame > .table > :last-child > tr:last-child > :last-child { border-end-end-radius: calc(var(--sf-table-frame-radius) - 1px); }',
+};
+if (CELL_LOOKS[option]) document.head.insertAdjacentHTML('beforeend', `<style>${CELL_LOOKS[option]}</style>`);
+
 async function editorFor({heading, caption, document: page, setup}) {
   stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
   await customElements.whenDefined('sf-editor');
@@ -155,6 +169,19 @@ async function editorFor({heading, caption, document: page, setup}) {
   editor.addEventListener('sf-editor-page-action', (event) => say(`sf-editor-page-action · ${JSON.stringify(event.detail)}`));
   editor.addEventListener('sf-editor-page-change', (event) => say(`sf-editor-page-change · ${JSON.stringify(event.detail)}`));
   editor.rights = {layout: true, template: false, builder: false};
+  // The stand's picture upload: a chosen or dropped file stays in this
+  // browser tab (an object URL), never sent anywhere; the Document keeps its
+  // media:stand-N reference.
+  const pictures = new Map();
+  editor.media = {
+    async upload(file) {
+      const ref = `media:stand-${pictures.size + 1}`;
+      pictures.set(ref, URL.createObjectURL(file));
+      say(`media.upload · ${file.name} → ${ref}`);
+      return {answer: 'applied', data: {ref}};
+    },
+    url: (ref) => pictures.get(ref) ?? null,
+  };
   setup?.(editor);
   if (page) editor.document = page;
   window.editor = editor;
@@ -190,7 +217,53 @@ async function inlinePage() {
   document.addEventListener('sf-inline-editor-cancel', (event) => say(`sf-inline-editor-cancel · ${event.detail.id}`));
 }
 
+// 1.12.0, owner remarks 4 and 5: text blocks to cross with the arrows, and an empty picture.
+const remarks112 = () => pageOf('remarks-1120', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Стрелки и пустая картинка')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Поставьте каретку в этот абзац и нажмите ↓ на последней строке: каретка перейдёт в следующий абзац на том же месте по горизонтали. ↑ на первой строке — в блок выше.')}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('В начале строки ← уводит в конец блока выше, в конце строки → — в начало блока ниже. Блок без текста по пути просто выбирается.')}},
+  {id: 'f1', type: 'content.figure', data: {}},
+  {id: 'p3', type: 'content.paragraph', data: {content: text('Выше — пустая картинка: перетащите на неё файл изображения или нажмите и выберите файл. Файл остаётся только в этой вкладке.')}},
+]);
+
+// 1.12.0, the owner's round of 2026-12-12: three paragraphs to drag one
+// under another, a column with a picture to fill (a tall one: + , the grip
+// and the gear stick together), a table to cross with the arrows.
+const round112 = () => pageOf('round-1120', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Ручки, перетаскивание и таблица')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Первый абзац. Выберите любой блок: «+», ручка и шестерёнка стоят по середине его первой строки.')}},
+  {id: 'p2', type: 'content.paragraph', data: {content: text('Второй абзац. Перетащите его за ручку под третий: синяя линия встаёт между абзацами, колонки предлагаются только у середины бокового края.')}},
+  {id: 'p3', type: 'content.paragraph', data: {content: text('Третий абзац.')}},
+  {id: 't1', type: 'content.table', data: {rows: [
+    [text('Тариф'), text('Цена'), text('Срок')],
+    [text('Базовый'), text('1 000 ₽'), text('месяц')],
+    [text('Расширенный'), text('2 500 ₽'), text('месяц')],
+  ]}},
+  {id: 'p4', type: 'content.paragraph', data: {content: text('Стрелки проходят по ячейкам таблицы выше, как по абзацам, и выходят из неё в соседний блок.')}},
+], [{id: 's2', type: 'layout.section', props: {width: 'normal'}, slots: {default: [
+  {id: 'c1', type: 'layout.columns', props: {columns: {xs: 1, md: 2}}, slots: {columns: [
+    {id: 'a2', type: 'layout.area', slots: {default: [{id: 'h2l', type: 'content.heading', data: {level: 2, content: text('Слева')}}, {id: 'p2l', type: 'content.paragraph', data: {content: text('Ручки блока в колонке стоят на одной строке с ним.')}}]}},
+    {id: 'a3', type: 'layout.area', slots: {default: [{id: 'h2r', type: 'content.heading', data: {level: 2, content: text('Справа')}}, {id: 'p2r', type: 'content.paragraph', data: {content: text('Ниже — картинка: выберите высокий файл и прокрутите. Шестерёнка → «Убрать файл» оставляет пустой блок.')}}, {id: 'f2', type: 'content.figure', data: {src: 'media:unfilled', alt: ''}}]}},
+  ]}},
+]}}]);
+
+// Remark 3: a page with a section to insert into and an empty page end,
+// so the inserter offers every section (text up to marketing).
+const inserter112 = () => pageOf('inserter-1120', [
+  {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Что показать рядом с названием блока')}},
+  {id: 'p1', type: 'content.paragraph', data: {content: text('Выберите вид в списке сверху, выберите этот абзац и нажмите «+» (или наберите «/» в пустой строке). Откройте разделы «Текст», «Медиа», «Макет», «Маркетинг» и сравните.')}},
+]);
+
 const run = {
+  // Owner remark 7: the pages built by hand through the UI, as each run left them.
+  'hand-text': () => editorFor({heading: 'Собрано вручную: виды текста', caption: 'ничего не сохраняется', document: {...DOC, id: 'hand-text', root: HAND['hand-text']}}),
+  'hand-landing': () => editorFor({heading: 'Собрано вручную: лендинг', caption: 'ничего не сохраняется', document: {...DOC, id: 'hand-landing', root: HAND['hand-landing']}}),
+  'hand-complex': () => editorFor({heading: 'Собрано вручную: правка сложной страницы', caption: 'ничего не сохраняется', document: {...DOC, id: 'hand-complex', root: HAND['hand-complex']}}),
+  'inserter-1120': async () => {
+    await editorFor({heading: 'Вставка: что показать рядом с названием блока', caption: 'ничего не сохраняется', document: inserter112()});
+  },
+  'round-1120': () => editorFor({heading: '1.12.0: ручки, перетаскивание, таблица', caption: 'ничего не сохраняется', document: round112()}),
+  'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
   long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
   save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),

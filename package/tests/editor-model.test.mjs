@@ -95,6 +95,27 @@ test("one history: a run of typing is one step, structure is one step each, and 
     assert.equal(model.canRedo, true);
 });
 
+test("Enter on an empty last paragraph of a quote leaves it, as an empty last item leaves a list (owner remark 7)", () => {
+    const doc = emptyDocument("page");
+    doc.root.slots.default = [{id: "q1", type: "content.quote", slots: {default: [{id: "a", type: "content.paragraph", data: {content: t("Said once.")}}]}}];
+    const model = new EditorModel({document: doc, now: () => 0});
+    const line = model.splitText("a", 10);
+    assert.equal(line.ok, true);
+    assert.equal(model.node("q1").slots.default.length, 2);
+    const out = model.splitText(line.id, 0);
+    assert.equal(out.ok, true);
+    assert.deepEqual(ids(model.doc.root.slots.default), ["q1", line.id]);
+    assert.deepEqual(ids(model.node("q1").slots.default), ["a"]);
+    assert.deepEqual(model.typing, {id: line.id, key: "content"});
+    // The only paragraph of a quote stays: a quote is never left empty.
+    const only = model.splitText("a", 0);
+    assert.equal(only.ok, true);
+    assert.equal(model.node("q1").slots.default.length, 2);
+    model.undo();
+    model.undo();
+    assert.deepEqual(ids(model.node("q1").slots.default), ["a", line.id]);
+});
+
 test("Enter splits a paragraph at the caret, Backspace at its start joins it back, in one history", () => {
     const model = editor();
     const split = model.splitText("p1", 5);
@@ -1191,6 +1212,24 @@ test("a press chooses as in Figma (S4): the outermost content block, then one le
     assert.equal(model.pressTarget("s1"), "s1", "a press on layout alone chooses the layout");
 });
 
+test("1.12.0: the empty typed-in line an inserted box gets keeps its variant open; a typed word closes it", () => {
+    const model = editor();
+    const first = model.manifestOf("layout.section").variants[0];
+    const section = model.insert({type: "layout.section", variant: first.id}, model.placeAfter("s1"));
+    assert.equal(section.ok, true);
+    const {list, current} = model.variants(section.id);
+    assert.ok(list.length >= 2 && current, "the section offers its variants");
+    const line = model.insert({type: "content.paragraph"}, model.placeInside(section.id));
+    assert.equal(line.ok, true);
+    assert.equal(model.variants(section.id).open, true, "an empty line is no change of the author's");
+    const other = list.find((variant) => variant.id !== current.id);
+    assert.equal(model.setVariant(section.id, other.id).ok, true);
+    assert.equal(model.variantOf(model.node(section.id)).id, other.id);
+    model.undo();
+    model.setText(line.id, "content", [{type: "text", value: "Hello"}]);
+    assert.equal(model.variants(section.id).open, false, "typed words keep the variant fixed");
+});
+
 test("S3: a block's variant is chosen after the insert while it is untouched; a text block converts both ways", () => {
     const model = editor();
     const cards = model.insert({type: "sample.cards", variant: "three-columns"}, model.placeAfter("s1"));
@@ -1257,4 +1296,22 @@ test("every declared conversion loss is named in words, never by its bare key (d
             }
         }
     }
+});
+
+test("completeStart gives a block the data fields it lacks as a new one starts them, one undo step", () => {
+    const model = new EditorModel({document: {...page(), root: {id: "root", type: "layout.page", slots: {default: [{id: "f1", type: "content.figure", data: {src: "media:x"}}]}}}});
+    const before = model.undoStack.length;
+    assert.equal(model.completeStart("f1").ok, true);
+    assert.deepEqual(model.node("f1").data, {src: "media:x", alt: ""});
+    assert.equal(model.undoStack.length, before + 1);
+    assert.equal(model.completeStart("f1").same, true);
+});
+
+test("search puts the block whose own name holds the words before one its keywords name", () => {
+    const items = [
+        {type: "form.select", group: "forms", label: "Выпадающий список", keywords: {ru: ["список", "выбор"]}},
+        {type: "content.code", group: "text", label: "Код", keywords: {ru: ["список строк"]}},
+        {type: "content.list", group: "text", label: "Список", keywords: {}},
+    ];
+    assert.deepEqual(searchItems(items, "список").map((item) => item.type), ["content.list", "form.select", "content.code"]);
 });

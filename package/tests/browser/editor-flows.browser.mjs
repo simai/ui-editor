@@ -250,7 +250,9 @@ try {
     await page.mouse.down();
     await page.mouse.move(grip.x + grip.width / 2 + 10, grip.y + grip.height / 2 + 10, {steps: 3});
     await page.mouse.move(to.x, to.y, {steps: 8});
-    await page.waitForTimeout(80);
+    // Held there a moment: beside (columns) is offered only to a held
+    // pointer (owner 2026-12-12, SIDE_HOLD 500 ms).
+    await page.waitForTimeout(650);
     const line = await page.evaluate(() => {
       const drop = document.querySelector('#editor .sf-editor-drop');
       return {shown: !drop.hidden, edge: drop.dataset.edge};
@@ -554,7 +556,162 @@ try {
       inset: p ? p.getBoundingClientRect().left - frame.getBoundingClientRect().left : null};
   });
   check('R3-6: the phone preview is on the same white as the page, its text off the device edge', device.screen === 'phone' && device.canvas === device.frame && device.inset > 4, device);
-  check('round 4: the device edge is drawn, a dashed line wider than 0', device.edge >= 1 && device.edgeStyle === 'dashed', device);
+  check('owner 2026-12-12: no line marks the device edge (it ran over the + buttons)', !(device.edge >= 1) || device.edgeStyle === 'none', device);
+  await page.close();
+
+  // 1.12.0 (owner 2026-12-11, remark 4): the arrows go across text blocks while typing.
+  page = await open();
+  at = await box(page, 'p1');
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
+  await page.waitForTimeout(100);
+  await page.keyboard.press(END);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(150);
+  check('↓ on the last line goes into the next text block', (await state(page)).typing === 'p2', await state(page));
+  await page.keyboard.type('Z');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  const zAt = textOf(find(now.root, 'p2')).indexOf('Z');
+  check('… with the caret at about the same horizontal place, not at the start', zAt > 10, textOf(find(now.root, 'p2')));
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(150);
+  check('↑ on the first line goes into the text block before', (await state(page)).typing === 'p1', await state(page));
+  await page.keyboard.press(HOME);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(150);
+  await page.keyboard.type('!');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  check('← at a text\'s start goes to the end of the block before', (await state(page)).typing === 'h1' && textOf(find(now.root, 'h1')) === 'Title of the page!', {state: await state(page), h1: textOf(find(now.root, 'h1'))});
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.type('<');
+  await page.waitForTimeout(150);
+  now = await doc(page);
+  check('→ at a text\'s end goes to the start of the block after', (await state(page)).typing === 'p1' && textOf(find(now.root, 'p1')).startsWith('<'), {state: await state(page), p1: textOf(find(now.root, 'p1'))});
+  await page.close();
+
+  // 1.12.0 (owner remark 5): an empty picture offers a file; a press opens the picker.
+  page = await open();
+  const pictureId = await page.evaluate(() => {
+    const editor = document.getElementById('editor');
+    const urls = new Map();
+    editor.media = {
+      async upload(file) { const ref = `media:probe-${urls.size + 1}`; urls.set(ref, URL.createObjectURL(file)); return {answer: 'applied', data: {ref}}; },
+      url: (ref) => urls.get(ref) ?? null,
+    };
+    const made = editor.model.insert({type: 'content.figure'}, editor.model.placeAfter('p2'));
+    editor.redraw();
+    return made.id;
+  });
+  await page.waitForTimeout(400);
+  const emptyPicture = page.locator(`#editor [data-sf-editor-media="${pictureId}"]`);
+  const pictureWords = (await emptyPicture.textContent())?.trim() ?? '';
+  check('an empty picture says to drop a file or press to choose one', /drop an image/iu.test(pictureWords), pictureWords);
+  const chooser = page.waitForEvent('filechooser', {timeout: 5000});
+  await emptyPicture.click();
+  const picker = await chooser;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await picker.setFiles({name: 'probe.png', mimeType: 'image/png', buffer: png});
+  await page.waitForTimeout(600);
+  now = await doc(page);
+  const filled = find(now.root, pictureId)?.data?.src ?? '';
+  const pictureDrawn = await page.evaluate((id) => document.querySelector(`#editor [data-sf-composition-id="${id}"] img`)?.getAttribute('src') ?? '', pictureId);
+  check('the chosen file fills the picture: its reference in the Document, drawn on the canvas', filled === 'media:probe-1' && /^blob:/u.test(pictureDrawn), {filled, pictureDrawn});
+  await page.close();
+
+  // 1.12.0 usability pass: a block that draws nothing says so, a file link
+  // hides its media reference, a form is never taken for empty; the keys
+  // stay on the canvas after a catalogue insert and undo works after the gear.
+  page = await open();
+  const blanks = await page.evaluate(async () => {
+    const editor = document.getElementById('editor');
+    const made = {};
+    for (const type of ['content.html', 'content.file', 'form.form']) made[type] = editor.model.insert({type}, editor.model.placeAfter('p2')).id;
+    // A form as the catalogue gives it: with a field (an sf-input that draws itself).
+    editor.model.insert({type: 'form.input'}, {parent: made['form.form'], slot: 'default', index: 0});
+    editor.redraw();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const at = (id) => document.querySelector(`#editor [data-sf-composition-id="${id}"]`);
+    return {html: at(made['content.html'])?.dataset.sfEditorBlank ?? null, htmlHeight: at(made['content.html'])?.offsetHeight ?? 0,
+      file: at(made['content.file'])?.querySelector('.sf-editor-media-empty')?.textContent.trim() ?? null, fileText: at(made['content.file'])?.innerText ?? '',
+      form: at(made['form.form'])?.dataset.sfEditorBlank ?? null, formHeight: at(made['form.form'])?.offsetHeight ?? 0};
+  });
+  check('an empty HTML block says its name and how to fill it, and is seen', /HTML/u.test(blanks.html ?? '') && blanks.htmlHeight >= 16, blanks);
+  check('an empty file link says to give the file, not its media reference', Boolean(blanks.file) && !/media:/u.test(blanks.fileText), blanks);
+  check('a form with its field is never marked blank', blanks.form === null && blanks.formHeight > 40, blanks);
+  await page.close();
+
+  page = await open();
+  await page.locator('#editor [data-sf-composition-id="p2"]').click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.locator('#editor .sf-editor-gutter .sf-editor-plus button').click();
+  await page.waitForTimeout(300);
+  await page.locator('#editor .sf-editor-pop input').first().fill('Divider');
+  await page.waitForTimeout(300);
+  await page.locator('#editor .sf-editor-pop .sf-editor-pop-list > li').first().click();
+  await page.waitForTimeout(400);
+  const afterInsert = await page.evaluate(() => ({focus: document.activeElement?.className?.toString() ?? '', count: (() => { let n = 0; const walk = (node) => { n += 1; for (const list of Object.values(node.slots ?? {})) list.forEach(walk); }; walk(document.getElementById('editor').model.doc.root); return n; })()}));
+  check('a block inserted from the catalogue keeps the keys on the canvas', /sf-editor-canvas/u.test(afterInsert.focus), afterInsert);
+  await page.locator('#editor .sf-editor-gear button').click();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  await page.keyboard.press(`${MOD}+z`);
+  await page.waitForTimeout(300);
+  const afterUndo = await page.evaluate(() => (() => { let n = 0; const walk = (node) => { n += 1; for (const list of Object.values(node.slots ?? {})) list.forEach(walk); }; walk(document.getElementById('editor').model.doc.root); return n; })());
+  check('undo works with the focus on the chosen block\'s gear', afterUndo === afterInsert.count - 1, {afterInsert, afterUndo});
+  await page.close();
+
+  // 1.12.0 owner round (2026-12-12): +, the grip and the gear on the middle
+  // of the first line; a paragraph dragged by its grip goes under another,
+  // never beside in passing; the arrows go between a table's cells; its
+  // empty caption takes no room while the table is not chosen.
+  const round = JSON.parse(JSON.stringify(DOCUMENT));
+  find(round.root, 'a1').slots.default.push({id: 'p3', type: 'content.paragraph', data: {content: t('Third paragraph of the page')}},
+    {id: 't2', type: 'content.table', data: {rows: [[t('Plan'), t('Price')], [t('Basic'), t('10')]]}}, {id: 'p4', type: 'content.paragraph', data: {content: t('After the table')}});
+  page = await open({source: round});
+  await page.evaluate(() => { const e = document.getElementById('editor'); e.choose('p1'); e.canvasElement.focus(); });
+  await page.waitForTimeout(300);
+  const firstLine = await page.evaluate(() => {
+    const e = document.getElementById('editor');
+    const mid = (x) => { const b = x?.getBoundingClientRect(); return b && b.height ? (b.top + b.bottom) / 2 : null; };
+    return {text: e.firstLineMiddle(e.blockElement('p1')), plus: mid(e.querySelector('.sf-editor-gutter .sf-icon-button')), gear: mid(e.querySelector('.sf-editor-gear .sf-icon-button'))};
+  });
+  check('round: +, the grip and the gear on the middle of the first line', Math.abs(firstLine.plus - firstLine.text) < 2.5 && Math.abs(firstLine.gear - firstLine.text) < 2.5, firstLine);
+  const caption = await page.evaluate(() => getComputedStyle(document.querySelector('#editor [data-sf-composition-id="t2"] caption')).display);
+  check('round: a table\'s empty caption takes no room while the table is not chosen', caption === 'none', caption);
+  const grip = await page.evaluate(() => { const b = document.querySelector('#editor .sf-editor-grip .sf-icon-button').getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2}; });
+  const under = await box(page, 'p3');
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  const edges = [];
+  for (let i = 1; i <= 10; i += 1) {
+    await page.mouse.move(grip.x + 30, grip.y + (under.y + under.height - 3 - grip.y) * i / 10, {steps: 2});
+    edges.push(await page.evaluate(() => document.querySelector('#editor .sf-editor-drop')?.dataset.edge ?? null));
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const order = await page.evaluate(() => document.getElementById('editor').model.node('a1').slots.default.map((node) => node.id));
+  check('round: a paragraph dragged by its grip goes under another, never beside in passing', order.indexOf('p1') === order.indexOf('p3') + 1 && !edges.some((edge) => edge === 'start' || edge === 'end'), {order, edges});
+  // The test page's root is a locked template (aria-disabled on it, as
+  // before this round): the cell is pressed as a person does, by force.
+  await page.locator('#editor [data-sf-composition-id="t2"] th').first().click({force: true});
+  await page.waitForTimeout(200);
+  if (!(await page.evaluate(() => document.activeElement?.dataset?.sfEditorField))) {
+    await page.locator('#editor [data-sf-composition-id="t2"] th').first().click({force: true});
+    await page.waitForTimeout(200);
+  }
+  await page.keyboard.press(END);
+  await page.keyboard.press('ArrowRight');
+  const right = await page.evaluate(() => document.activeElement?.dataset?.sfEditorField);
+  await page.keyboard.press('ArrowDown');
+  const down = await page.evaluate(() => document.activeElement?.dataset?.sfEditorField);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(200);
+  const out = await state(page);
+  check('round: → and ↓ go between cells, ↓ from the last row to the block under the table', right === 'rows.0.1' && down === 'rows.1.1' && out.typing === 'p4', {right, down, out});
   await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));

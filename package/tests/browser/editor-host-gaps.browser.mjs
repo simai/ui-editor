@@ -207,7 +207,8 @@ const libraryDrag = async (tab, query, item, target, side) => {
   await tab.mouse.down();
   await tab.mouse.move(card.x + 30, card.y + 30, {steps: 3});
   await tab.mouse.move(x, at.y + at.height / 2, {steps: 8});
-  await settle(tab, 120);
+  // Held at the side: beside is offered only to a held pointer (owner 2026-12-12).
+  await settle(tab, 650);
   const line = await tab.evaluate(() => document.querySelector('#editor .sf-editor-drop')?.dataset.edge ?? null);
   await tab.mouse.up();
   await settle(tab, 300);

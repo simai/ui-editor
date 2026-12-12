@@ -25,6 +25,9 @@ import {inlineLength, normalizeInline, sliceInline} from "./composition.mjs";
 import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, removeAt, same, slotList, walk} from "./tree.mjs";
 import {FIELD_MARK, blankValue, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
 
+/** The text boxes an empty last paragraph leaves on Enter, as a list. */
+const TEXT_BOXES = Object.freeze(["content.quote", "content.alert", "content.details", "content.tab"]);
+
 export const VARIANT_EXTENSION = "simai.composition:variant";
 /** The three screens of the editor and the breakpoint each one edits (phone has no prefix). */
 export const SCREENS = Object.freeze({phone: "xs", tablet: "md", desktop: "lg"});
@@ -1113,6 +1116,25 @@ export class EditorModel {
             this.changed("split");
             return done({id: paragraph.id, offset: 0});
         }
+        // Enter on an empty last paragraph of a quote, a note, a details' body
+        // or a tab leaves it, as an empty last item leaves a list (owner remark 7,
+        // 2026-12-12: all typed after a quote stayed in it). The paragraph
+        // goes after the box; the box keeps what was typed before it.
+        if (node.type === "content.paragraph" && !inlineLength(content) && at.index > 0
+            && at.index === at.parent.slots[at.slot].length - 1 && TEXT_BOXES.includes(at.parent.type)) {
+            // A tab's paragraph leaves the whole tabs: a tab holds only tabs beside it.
+            let box = locate(this.doc.root, at.parent.id);
+            if (box?.node.type === "content.tab") box = box.parent ? locate(this.doc.root, box.parent.id) : null;
+            if (box?.parent && !this.lockOf(box.node.id) && this.accepts(box.parent.id, box.slot, node.type)) {
+                this.remember();
+                removeAt(at.parent, at.slot, at.index);
+                insertAt(box.parent, box.slot, box.index + 1, node);
+                this.typing = {id: node.id, key: "content"};
+                this.selected = node.id;
+                this.changed("split");
+                return done({id: node.id, offset: 0});
+            }
+        }
         if (!["content.paragraph", "content.heading", "content.list-item"].includes(node.type)) return refused("not-text");
         this.remember();
         const cut = Math.min(offset, inlineLength(content));
@@ -1504,7 +1526,14 @@ export class EditorModel {
         const list = node ? this.manifestOf(node.type)?.variants ?? [] : [];
         if (list.length < 2 || isComposed(this.manifestOf(node.type))) return {list: [], current: null, open: false};
         const current = this.variantOf(node);
-        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : entry));
+        // An empty line is no change of the author's: the typed-in line an
+        // inserted empty box gets (1.12.0, owner remark 7) keeps the variant open.
+        const blank = (entry) => entry?.type === "content.paragraph" && !entry.props && !String(entry.data?.text ?? "").trim() && !(entry.data?.content ?? []).length;
+        const slotsOf = (slots) => {
+            const kept = Object.entries(slots).map(([name, list]) => [name, list.filter((item) => !blank(item))]).filter(([, list]) => list.length);
+            return kept.length ? Object.fromEntries(kept) : undefined;
+        };
+        const shape = (value) => JSON.stringify(value, (key, entry) => (key === "id" || key === "extensions" ? undefined : key === "slots" && isPlainObject(entry) ? slotsOf(entry) : entry));
         const open = Boolean(current) && shape(node) === shape(this.sample({type: node.type, variant: current.id}));
         return {list, current, open};
     }
@@ -2008,6 +2037,23 @@ export class EditorModel {
      * breakpoint, and only where it changes (mobile first); a value equal to
      * what it inherits is not written at all.
      */
+    /**
+     * The data fields a block lacks given as a new one of its type starts
+     * them (a picture the page brought with no alt gets an empty alt), one
+     * undo step; the fields it has are kept (1.12.0).
+     */
+    completeStart(id) {
+        const node = this.node(id);
+        if (!node || this.lockOf(node.id)) return refused("unknown");
+        const start = this.sample({type: node.type})?.data ?? {};
+        const missing = Object.entries(start).filter(([key]) => node.data?.[key] === undefined);
+        if (!missing.length) return done({same: true});
+        this.remember();
+        node.data = {...(node.data ?? {}), ...Object.fromEntries(missing.map(([key, value]) => [key, clone(value)]))};
+        this.changed("parameter", {id: node.id, key: missing[0][0]});
+        return done();
+    }
+
     setParam(id, key, value, screen = "xs") {
         const node = this.node(id);
         if (!node) return refused("unknown");

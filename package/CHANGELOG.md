@@ -3,6 +3,70 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.12.0
+
+- Desk round 1 return (R1-R3): a typed table cell is filled with the alpha scale's state step 8 (`--sf-primary-50--alfa-8`), not a mix of the editor's own; ↓ out of a code block at the page's end leaves the caret in the new line in Firefox and WebKit too (the watch that gives a redrawn code block its focus back took it from the new line); on a phone /кнопка opens the block's settings drawer with the caret in its words, since the gear row is not drawn there.
+
+- Pages built by hand (owner remark 7, 2026-12-12): after an insert the caret goes where the next typing belongs - an inserted block's first field typed in place (code, a formula; a table's first cell, not its caption), a line inside an empty section or columns, a line below a divider or a gap typed with /, or a button's quick fields; an empty last paragraph leaves a quote, a note, details or a tab on Enter; ↑↓ lead out of a code or formula field, ↓ out of the page's last block or table adds a line; a block whose field is typed in place is no «fill in the settings» blank; an empty required field with no panel name says the block is empty. The empty line an inserted section or columns gets keeps its variant open, so «С областью текста» is still chosen after the insert (desk preparation, shell e2e S14).
+
+- The inserter's second level shows each block's own icon, as the sections do on the first level (owner remark 3, 2026-12-12); the variant pictures stay where a variant is chosen, in the right panel. A table cell typed in has a light fill and no outline (remark 8).
+
+The owner's remarks 1, 2, 4, 5 and 6 of 2026-12-12, on the 1.12.0 round stand.
+
+- One state for the block's buttons: +, the grip and the gear stand at the
+  chosen block or the one typed in (a table's cell included), and show, hide
+  and move together. The gear no longer hides while typing; its press leaves
+  the typing and opens the block's fields.
+- A block being typed in, or a field of it edited, has no block frame: the
+  field's own ring says where the person is (a table's cell as a paragraph).
+- The gear's sheet floats with core Position (Floating UI flip and shift
+  against the window, fixed): it stays in the window and never widens the
+  page. In the sheet a heading's level is one list of H1-H6.
+- The inserter's «back» starts where the search field starts and keeps its
+  own padding.
+
+The owner's remarks 4 and 5 of 2026-12-11, on 1.11.0.
+
+- The arrows go across text blocks while typing: up on the first line and
+  down on the last to the text block before or after at the same horizontal
+  place; left at the start and right at the end to its end or start.
+- An empty picture says what to do: drop an image on it or press to choose
+  one through the host's upload (`media.upload`); with no upload a press
+  opens its settings for the address.
+- A usability pass over every catalogue block with real presses (insert,
+  fill, change, convert, delete, empty state; the owner's page in
+  `docs/studies/scenarios-1.12/README.ru.md`), and what it found:
+  - an empty file link hides the renderer's media reference behind a plate
+    that opens the settings;
+  - a block that draws nothing (an empty HTML block, an empty container)
+    says its name and how to fill it;
+  - a block inserted from the catalogue keeps the keys on the canvas;
+  - the gear focuses its first field at once (it was held for the next page
+    draw and jumped to the gear at a later delete); undo works on the chosen
+    block's bar;
+  - a file field's own change event never reaches the host as the editor's.
+
+The owner's remarks of 2026-12-12 on the 1.12.0 stand, one round:
+
+- +, the grip and the gear stand level with the middle of the block's first
+  line (text, a table's first row; a picture's top), and on a block taller
+  than the canvas shows they stick to its top together, by CSS sticky on a
+  rail as tall as the block: nothing is placed again on scroll.
+- In a column with no room at its start, + and the grip stand at its end
+  after the gear, else one under the other in the gap at its start, + on
+  the first line; above or below only where none of these has room.
+- A drop between blocks is the default: in a section's gap the point goes
+  to the nearest block there; beside (two columns) is offered only where
+  the pointer is held at a side's middle band for half a second.
+- No line marks the tablet and phone edge (over the 1.11.0 round 4 edge).
+- Table: a typed cell is outlined inside it (all four sides); the empty
+  caption is named «Table caption — optional» and shows only while the
+  table is chosen or typed in; the arrows go between cells as between
+  blocks, and out of and into the table.
+- A file or picture field gets Remove the file (beside Upload, in the gear
+  and the panel): the address goes back to not filled and the block shows
+  its empty plate, one undo step (study `docs/studies/round-1.12/`).
+
 ## 1.11.0 — 2026-12-12
 
 `sf-editor` 1.11.0 (head 65f4eff, accepted by the acceptance desk in

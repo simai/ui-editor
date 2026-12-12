@@ -132,6 +132,13 @@ export function searchItems(items, query, {word = (key) => key, words = () => []
     const wanted = String(query ?? "").trim().toLowerCase();
     if (!wanted) return items;
     const parts = wanted.split(/\s+/u);
+    // The block whose own name holds the words comes first: «список» finds
+    // the text list before the dropdown its keywords also name (1.12.0).
+    const rank = (item) => {
+        const name = `${item.label ?? ""} ${item.typeLabel ?? ""}`.toLowerCase();
+        if (name.startsWith(wanted)) return 0;
+        return parts.every((part) => name.includes(part)) ? 1 : 2;
+    };
     return items.filter((item) => {
         const haystack = [
             item.label, item.typeLabel, item.type, item.variant ?? "", word(groupWordKey(item.group)),
@@ -139,7 +146,9 @@ export function searchItems(items, query, {word = (key) => key, words = () => []
             ...locales.flatMap((locale) => item.keywords?.[locale] ?? []),
         ].join(" ").toLowerCase();
         return parts.every((part) => haystack.includes(part));
-    });
+    }).map((item, index) => ({item, index, rank: rank(item)}))
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .map((entry) => entry.item);
 }
 
 /** Recent: the newest first, each once, at most eight. */
