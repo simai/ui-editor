@@ -751,7 +751,7 @@ class SfEditor extends EditorElement {
                 if (node.type === "content.paragraph") element.dataset.placeholderStart = this.sfWord("start-line");
             }
             // A table's caption, empty, is named: it is no row (owner 2026-12-12).
-            for (const caption of element.querySelectorAll(":scope > table > caption[data-sf-editor-field]")) caption.dataset.placeholder = this.sfWord("caption-placeholder");
+            for (const caption of element.querySelectorAll(":scope > table > caption")) caption.dataset.placeholder = this.sfWord("caption-placeholder");
             if (id.includes(":")) element.classList.add("sf-editor-part");
             const own = locate(this.model.doc.root, id)?.node;
             if (own && !lock) this.drawEmptyPlaces(own, element);
