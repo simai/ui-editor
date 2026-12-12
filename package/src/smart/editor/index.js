@@ -52,6 +52,8 @@ function boxOf(element) {
     const inner = element.querySelector?.(":scope > button, button") ?? element.firstElementChild;
     return inner && inner !== element ? boxOf(inner) : own;
 }
+// The blocks a / line goes on below: they take no text of their own.
+const LINE_BLOCKS = Object.freeze(["content.divider", "layout.spacer"]);
 const INLINE_EVENTS = ["sf-editor-inline-input", "sf-editor-inline-change", "sf-editor-inline-cancel", "sf-inline-editor-input", "sf-inline-editor-change", "sf-inline-editor-cancel", "sf-inline-edit-input", "sf-inline-edit-commit", "sf-inline-edit-cancel"];
 const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list-item"]);
 /** The gear's quick fields (block standard F5): at most five. */
@@ -2933,7 +2935,7 @@ class SfEditor extends EditorElement {
             const result = this.model.insertFromSlash(choice, pop.slashId);
             this.remember(item);
             const done = this.run(result, "inserted-text");
-            if (result.ok) this.typeInInserted();
+            if (result.ok) this.typeInInserted({line: true});
             return done;
         }
         return this.insertChoice(choice, pop?.place ?? null, item);
@@ -2956,12 +2958,18 @@ class SfEditor extends EditorElement {
      * the keys on the canvas: the catalogue's item that had the focus is
      * gone (1.12.0 usability pass).
      */
-    typeInInserted() {
+    typeInInserted({line = false} = {}) {
         if (this.model.typing) return;
         const id = this.model.selected;
         this.afterDraw(() => {
             if (this.model.typing || this.model.selected !== id || this.session) return;
             if (id && this.focusFirstField(id)) return;
+            // A line typed with / goes on below a divider or a gap: the next
+            // line is typed in, as after any text (owner remark 7).
+            if (line && LINE_BLOCKS.includes(this.model.node(id)?.type)) {
+                const place = this.model.place(id);
+                if (place?.parent) return void this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
+            }
             if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
         });
     }
