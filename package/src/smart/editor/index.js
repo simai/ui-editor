@@ -2439,15 +2439,30 @@ class SfEditor extends EditorElement {
     /** / in an empty line opens the catalogue on the Text tab, filtered by what follows the slash. */
     watchSlash(id, element) {
         const words = this.model.textOf(id, "content").filter((entry) => entry.type === "text").map((entry) => entry.value).join("");
-        const match = /^\/(\S*)$/u.exec(words);
+        // A name of two words is typed whole («/пустое место», 1.13.0 remark
+        // 11): the words may hold spaces; a space that leaves nothing found
+        // closes the list, so a slash in running text stays text.
+        const match = /^\/(\S[^\n]{0,60})?$/u.exec(words);
         if (!match) {
             if (this.pop?.mode === "slash") this.closeCatalogue();
             return;
         }
         const at = locate(this.model.doc.root, id);
         if (!at?.parent) return;
+        const query = match[1] ?? "";
+        if (/\s/u.test(query) && this.pop?.mode === "slash") {
+            const before = this.popQuery;
+            this.popQuery = query;
+            const found = this.popItems().length;
+            this.popQuery = before;
+            if (!found) {
+                this.closeCatalogue();
+                return;
+            }
+        }
+        if (/\s/u.test(query) && this.pop?.mode !== "slash") return;
         if (this.pop?.mode !== "slash") this.openCatalogue(element, {parent: at.parent.id, slot: at.slot, index: at.index + 1}, "slash", id);
-        this.popQuery = match[1];
+        this.popQuery = query;
         this.popActive = 0;
         this.refresh();
     }
