@@ -250,7 +250,9 @@ try {
     await page.mouse.down();
     await page.mouse.move(grip.x + grip.width / 2 + 10, grip.y + grip.height / 2 + 10, {steps: 3});
     await page.mouse.move(to.x, to.y, {steps: 8});
-    await page.waitForTimeout(80);
+    // Held there a moment: beside (columns) is offered only to a held
+    // pointer (owner 2026-12-12, SIDE_HOLD 500 ms).
+    await page.waitForTimeout(650);
     const line = await page.evaluate(() => {
       const drop = document.querySelector('#editor .sf-editor-drop');
       return {shown: !drop.hidden, edge: drop.dataset.edge};
@@ -660,6 +662,54 @@ try {
   await page.waitForTimeout(300);
   const afterUndo = await page.evaluate(() => (() => { let n = 0; const walk = (node) => { n += 1; for (const list of Object.values(node.slots ?? {})) list.forEach(walk); }; walk(document.getElementById('editor').model.doc.root); return n; })());
   check('undo works with the focus on the chosen block\'s gear', afterUndo === afterInsert.count - 1, {afterInsert, afterUndo});
+  await page.close();
+
+  // 1.12.0 owner round (2026-12-12): +, the grip and the gear on the middle
+  // of the first line; a paragraph dragged by its grip goes under another,
+  // never beside in passing; the arrows go between a table's cells; its
+  // empty caption takes no room while the table is not chosen.
+  const round = JSON.parse(JSON.stringify(DOCUMENT));
+  find(round.root, 'a1').slots.default.push({id: 'p3', type: 'content.paragraph', data: {content: t('Third paragraph of the page')}},
+    {id: 't2', type: 'content.table', data: {rows: [[t('Plan'), t('Price')], [t('Basic'), t('10')]]}}, {id: 'p4', type: 'content.paragraph', data: {content: t('After the table')}});
+  page = await open({source: round});
+  await page.evaluate(() => { const e = document.getElementById('editor'); e.choose('p1'); e.canvasElement.focus(); });
+  await page.waitForTimeout(300);
+  const firstLine = await page.evaluate(() => {
+    const e = document.getElementById('editor');
+    const mid = (x) => { const b = x?.getBoundingClientRect(); return b && b.height ? (b.top + b.bottom) / 2 : null; };
+    return {text: e.firstLineMiddle(e.blockElement('p1')), plus: mid(e.querySelector('.sf-editor-gutter .sf-icon-button')), gear: mid(e.querySelector('.sf-editor-gear .sf-icon-button'))};
+  });
+  check('round: +, the grip and the gear on the middle of the first line', Math.abs(firstLine.plus - firstLine.text) < 2.5 && Math.abs(firstLine.gear - firstLine.text) < 2.5, firstLine);
+  const caption = await page.evaluate(() => getComputedStyle(document.querySelector('#editor [data-sf-composition-id="t2"] caption')).display);
+  check('round: a table\'s empty caption takes no room while the table is not chosen', caption === 'none', caption);
+  const grip = await page.evaluate(() => { const b = document.querySelector('#editor .sf-editor-grip .sf-icon-button').getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2}; });
+  const under = await box(page, 'p3');
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  const edges = [];
+  for (let i = 1; i <= 10; i += 1) {
+    await page.mouse.move(grip.x + 30, grip.y + (under.y + under.height - 3 - grip.y) * i / 10, {steps: 2});
+    edges.push(await page.evaluate(() => document.querySelector('#editor .sf-editor-drop')?.dataset.edge ?? null));
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const order = await page.evaluate(() => document.getElementById('editor').model.node('a1').slots.default.map((node) => node.id));
+  check('round: a paragraph dragged by its grip goes under another, never beside in passing', order.indexOf('p1') === order.indexOf('p3') + 1 && !edges.some((edge) => edge === 'start' || edge === 'end'), {order, edges});
+  await page.locator('#editor [data-sf-composition-id="t2"] th').first().click();
+  await page.waitForTimeout(200);
+  if (!(await page.evaluate(() => document.activeElement?.dataset?.sfEditorField))) {
+    await page.locator('#editor [data-sf-composition-id="t2"] th').first().click();
+    await page.waitForTimeout(200);
+  }
+  await page.keyboard.press(END);
+  await page.keyboard.press('ArrowRight');
+  const right = await page.evaluate(() => document.activeElement?.dataset?.sfEditorField);
+  await page.keyboard.press('ArrowDown');
+  const down = await page.evaluate(() => document.activeElement?.dataset?.sfEditorField);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(200);
+  const out = await state(page);
+  check('round: → and ↓ go between cells, ↓ from the last row to the block under the table', right === 'rows.0.1' && down === 'rows.1.1' && out.typing === 'p4', {right, down, out});
   await page.close();
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));

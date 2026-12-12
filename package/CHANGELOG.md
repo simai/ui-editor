@@ -26,6 +26,27 @@ The owner's remarks 4 and 5 of 2026-12-11, on 1.11.0.
     block's bar;
   - a file field's own change event never reaches the host as the editor's.
 
+The owner's remarks of 2026-12-12 on the 1.12.0 stand, one round:
+
+- +, the grip and the gear stand level with the middle of the block's first
+  line (text, a table's first row; a picture's top), and on a block taller
+  than the canvas shows they stick to its top together, by CSS sticky on a
+  rail as tall as the block: nothing is placed again on scroll.
+- In a column with no room at its start, + and the grip stand at its end
+  after the gear, else one under the other in the gap at its start, + on
+  the first line; above or below only where none of these has room.
+- A drop between blocks is the default: in a section's gap the point goes
+  to the nearest block there; beside (two columns) is offered only where
+  the pointer is held at a side's middle band for half a second.
+- No line marks the tablet and phone edge (over the 1.11.0 round 4 edge).
+- Table: a typed cell is outlined inside it (all four sides); the empty
+  caption is named «Table caption — optional» and shows only while the
+  table is chosen or typed in; the arrows go between cells as between
+  blocks, and out of and into the table.
+- A file or picture field gets Remove the file (beside Upload, in the gear
+  and the panel): the address goes back to not filled and the block shows
+  its empty plate, one undo step (study `docs/studies/round-1.12/`).
+
 ## Unreleased — 1.11.0
 
 The study S3 and S4 decisions (owner 2026-12-11), built against the SIMAI
