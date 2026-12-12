@@ -1137,6 +1137,17 @@
     pointer-events: auto;
   }
 
+  /* In a narrow gap at a block's start (a column beside another): one
+     under the other, + on the first line, the grip under it; on a rail the
+     grip sticks under + (owner 2026-12-12). */
+  .sf-editor-gutter[data-sf-editor-stack] {
+    flex-direction: column;
+  }
+
+  .sf-editor-gutter[data-sf-editor-stack][data-sf-editor-rail] > sf-button-icon + sf-button-icon > * {
+    inset-block-start: calc(var(--sf-space-1\/4) * 2 + var(--sf-editor-stack-step, 0px));
+  }
+
   .sf-editor-grip {
     cursor: grab;
     touch-action: none;

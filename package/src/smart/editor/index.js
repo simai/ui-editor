@@ -62,6 +62,9 @@ const SIDE_ZONE = 0.18;
 // The top and bottom share of a block where a drop goes between blocks even
 // at its side (owner 2026-12-12).
 const SIDE_BAND = 0.3;
+// How long the pointer is held at a block's side before the drop offers to
+// stand beside it (two columns), ms (owner 2026-12-12).
+const SIDE_HOLD = 500;
 const DRAG_THRESHOLD = 4;
 // How long the status line stands in sight (the phone prototype's 2.4 s; a refusal longer).
 const NOTICE_MS = 2400;
@@ -1356,16 +1359,19 @@ class SfEditor extends EditorElement {
                 // (a narrow window, a phone) above or below the block, in the
                 // gap between blocks -- never over the page's text (1.9.0).
                 gutter.style.blockSize = "";
+                gutter.removeAttribute("data-sf-editor-stack");
                 const width = gutter.offsetWidth;
                 const height = gutter.offsetHeight;
                 const spot = this.gutterSpot(gutterTarget, box);
                 gutter.hidden = !spot;
                 // Where it stands: placed at once, no glide (desk R3); the
                 // floating bar keeps off this box.
-                this.gutterBox = spot ? this.spotRect(spot, {width, height}) : null;
+                this.gutterBox = spot ? this.spotRect(spot, spot.size ?? {width, height}) : null;
+                gutter.toggleAttribute("data-sf-editor-stack", Boolean(spot?.stack));
+                gutter.style.setProperty("--sf-editor-stack-step", `${height}px`);
                 if (spot) Object.assign(gutter.style, {
                     insetBlockStart: `${(spot.rail ? spot.rail.level : spot.top) - box.top + canvas.scrollTop}px`,
-                    insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
+                    insetInlineStart: `${(this.isRtl ? box.right - spot.left - (spot.size?.width ?? width) : spot.left - box.left) + canvas.scrollLeft}px`,
                     blockSize: spot?.rail ? `${spot.rail.size}px` : "",
                 });
                 if (spot?.rail) gutter.dataset.sfEditorRail = "";
@@ -1549,11 +1555,17 @@ class SfEditor extends EditorElement {
             if (r.right <= rect.left + 0.5 || r.left >= rect.right - 0.5) beside.push(r);
         }
         // No room at its start (a column beside another): at its end, after
-        // the gear, on the same line (owner 2026-12-12) -- above or below
-        // only where neither side has room.
+        // the gear, on the same line; else in the narrow gap at its start,
+        // one under the other, + on the first line (owner 2026-12-12) --
+        // above or below only where none of these has room.
+        const button = gutter.querySelector(".sf-icon-button")?.offsetWidth || width / 2;
+        const inner = Number.parseFloat(getComputedStyle(gutter).columnGap) || 0;
+        const stackSize = {width: button, height: height * 2 + inner};
+        const stackRail = this.railOf(target, height, stackSize.height, box);
         return this.freeSpot([
             {left: atStart, top: level, rail},
             {left: atEnd, top: level, rail},
+            {left: this.isRtl ? rect.right + gap : rect.left - button - gap, top: stackRail.shown, rail: stackRail, stack: true, size: stackSize},
             {left: startX + (this.isRtl ? -width : width), top: rect.top - height - gap},
             {left: startX + (this.isRtl ? -width : width), top: rect.bottom + gap},
         ], {width, height}, box, beside);
@@ -1617,7 +1629,7 @@ class SfEditor extends EditorElement {
     /** The first candidate box inside the canvas that covers no text and none of the boxes to avoid, or null. */
     freeSpot(candidates, size, box, avoid) {
         for (const candidate of candidates) {
-            const rect = this.spotRect(candidate, size);
+            const rect = this.spotRect(candidate, candidate.size ?? size);
             if (rect.left < box.left || rect.right > box.right || rect.top < box.top || rect.bottom > box.bottom) continue;
             if (avoid.some((other) => rect.left < other.right && other.left < rect.right && rect.top < other.bottom && other.top < rect.bottom)) continue;
             if (this.textRects(rect).length) continue;
@@ -3042,6 +3054,7 @@ class SfEditor extends EditorElement {
             if (place && this.model.accepts(place.parent, place.slot, type) && !this.model.placeLock(place.parent) && this.dropKept({place})) return {place, rect: empty.getBoundingClientRect(), edge: "inside"};
         }
         let block = this.blockAt(under);
+        let held = false;
         // In the gap between two blocks of a section (its own margin or
         // padding) the point is on the section: the drop goes between the
         // block above and below it there, not after the whole section
@@ -3072,8 +3085,30 @@ class SfEditor extends EditorElement {
             if (besideAt && (outerRatio < SIDE_ZONE || outerRatio > 1 - SIDE_ZONE) && this.model.standsBeside(type) && (this.drag.kind === "move" ? !locate(this.model.node(besideId), this.drag.id) : true) && !this.model.placeLock(besideAt.parent.id)) {
                 const left = outerRatio < SIDE_ZONE;
                 const beside = {id: besideId, side: (left !== this.isRtl) ? "left" : "right"};
-                if (this.dropKept({beside})) return {beside, rect: outer, edge: left ? "start" : "end"};
+                // Beside is an explicit target: the pointer held at the side
+                // a moment (SIDE_HOLD). Passing by, as a block dragged by its
+                // grip down the start edge does, it goes between blocks
+                // (owner 2026-12-12).
+                const key = `${beside.id}:${beside.side}`;
+                const now = Date.now();
+                if (this.drag.sideKey !== key) {
+                    this.drag.sideKey = key;
+                    this.drag.sideSince = now;
+                    clearTimeout(this.drag.sideTimer);
+                    const drag = this.drag;
+                    drag.sideTimer = setTimeout(() => {
+                        if (this.drag !== drag || !drag.point || drag.sideKey !== key) return;
+                        drag.target = this.dropTarget(drag.point.x, drag.point.y);
+                        this.placeDropLine();
+                    }, SIDE_HOLD + 20);
+                } else if (now - this.drag.sideSince >= SIDE_HOLD && this.dropKept({beside})) return {beside, rect: outer, edge: left ? "start" : "end"};
+                held = true;
             }
+            if (!held && this.drag.sideKey) {
+                clearTimeout(this.drag.sideTimer);
+                this.drag.sideKey = null;
+            }
+            held = false;
             const after = y > rect.top + rect.height / 2;
             const place = {parent: at.parent.id, slot: at.slot, index: at.index + (after ? 1 : 0)};
             if (this.model.accepts(place.parent, place.slot, type) || (this.drag.kind === "move" && this.model.place(this.drag.id)?.parent?.id === place.parent)) {
