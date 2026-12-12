@@ -359,6 +359,8 @@ class SfEditor extends EditorElement {
         this.watchedToolbar = null;
         for (const key of Object.values(this.layerKeys ?? {})) if (key) closeLayer(key, {restoreFocus: false});
         this.layerKeys = null;
+        this.quickAnchor?.handle.stop();
+        this.quickAnchor = null;
         super.onDisconnected?.();
     }
 
@@ -377,7 +379,26 @@ class SfEditor extends EditorElement {
         this.watchToolbar();
         this.watchPage();
         this.watchKeys();
+        this.anchorQuick();
         this.syncLayers();
+    }
+
+    /**
+     * The gear's quick fields float with the Framework's anchored positioning
+     * (core Position: Floating UI flip and shift against the viewport): under
+     * the gear at its end, turned over or moved in where the window ends, drawn
+     * fixed over the page, so they never widen it (owner 2026-12-12, 1.12.x
+     * remark 5). Bound to each drawn panel, stopped when it goes.
+     */
+    anchorQuick() {
+        const panel = this.querySelector(".sf-editor-quick");
+        if (panel === (this.quickAnchor?.panel ?? null)) return;
+        this.quickAnchor?.handle.stop();
+        this.quickAnchor = null;
+        const gear = this.querySelector(".sf-editor-gear > *");
+        const anchor = globalThis.SF?.Position?.anchor;
+        if (!panel || !gear || typeof anchor !== "function") return;
+        this.quickAnchor = {panel, handle: anchor(gear, panel, {side: "block-end", align: "end"})};
     }
 
     /**
@@ -1321,7 +1342,10 @@ class SfEditor extends EditorElement {
                 blockSize: `${rect.height + pad * 2}px`,
             });
         };
-        const chosen = this.model.typing ? null : this.blockElement(this.model.selected);
+        // Typing in a block, or in a field of it (a table's cell), its frame
+        // goes: the field's own focus ring says where the person is, as for a
+        // paragraph (owner 2026-12-12, 1.12.x remark 1).
+        const chosen = this.model.typing || this.fieldFocus ? null : this.blockElement(this.model.selected);
         place(this.querySelector(".sf-editor-chosen"), chosen, 2);
         // The chosen block is marked on the page: what shows only while it
         // is chosen (a table's empty caption) reads it.
@@ -1343,7 +1367,7 @@ class SfEditor extends EditorElement {
             this.emptyFrame = requestAnimationFrame(() => {
                 if (!this.drag) {
                     this.placeOverlays();
-                    if (this.canvasElement) this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, this.canvasElement.getBoundingClientRect());
+                    if (this.canvasElement) this.placeToolbar(this.blockElement(this.chromeBlock()), this.canvasElement, this.canvasElement.getBoundingClientRect());
                 }
             });
         } else if (chosen?.getBoundingClientRect().height) this.emptyTries = 0;
@@ -1384,7 +1408,7 @@ class SfEditor extends EditorElement {
                 else delete gutter.dataset.sfEditorRail;
             }
         }
-        this.placeToolbar(chosen, canvas, box);
+        this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
         this.placeTableBar(canvas, box);
         this.placeHint(gutter, gutterTarget, canvas, box);
     }
@@ -1398,7 +1422,7 @@ class SfEditor extends EditorElement {
         const bar = this.querySelector(".sf-editor-toolbar");
         if (!bar || !canvas || !box) return;
         // While the catalogue is open it is the task at hand: the bar steps aside.
-        if (!chosen || this.drag || this.model.typing || bar.hidden || this.pop || this.fieldFocus) {
+        if (!chosen || this.drag || bar.hidden) {
             bar.style.visibility = "hidden";
             return;
         }
@@ -1454,7 +1478,7 @@ class SfEditor extends EditorElement {
             const edge = canvas.getBoundingClientRect();
             const out = now.bottom > edge.bottom + 0.5 || now.top < edge.top - 0.5;
             if (bar.offsetWidth !== used || shown().offsetHeight !== usedHeight || out || (spot.side !== "inside" && this.textRects(now).length)) {
-                this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, canvas.getBoundingClientRect(), retry + 1);
+                this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, canvas.getBoundingClientRect(), retry + 1);
             }
         };
         cancelAnimationFrame(this.toolbarFrame);
@@ -1463,11 +1487,22 @@ class SfEditor extends EditorElement {
         this.toolbarTimer = setTimeout(check, 100);
     }
 
-    /** The block whose frame carries + and the grip: the chosen one, or the one typed in, where its place is not locked. */
-    frameGutter() {
+    /**
+     * The block the person works on, which carries the block's buttons: the
+     * chosen one, or the one typed in (a field of it edited, a table's cell
+     * included). One state for +, the grip and the gear: they show, hide and
+     * move together (owner 2026-12-12, 1.12.x remark 2).
+     */
+    chromeBlock() {
         const typing = this.model.typing?.id;
         const id = typing ? this.model.place(String(typing).split(":")[0])?.node.id : this.model.selected;
-        return id && this.blockElement(id) && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "") ? id : "";
+        return id && this.blockElement(id) ? id : "";
+    }
+
+    /** The block whose frame carries + and the grip: the chrome block, where its place is not locked (nothing to insert or move there). */
+    frameGutter() {
+        const id = this.chromeBlock();
+        return id && !this.model.placeLock(this.model.place(id)?.parent?.id ?? "") ? id : "";
     }
 
 
@@ -1683,7 +1718,7 @@ class SfEditor extends EditorElement {
                 if (this.drag || !this.canvasElement) return;
                 this.placeOverlays();
                 const box = this.canvasElement.getBoundingClientRect();
-                this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), this.canvasElement, box);
+                this.placeToolbar(this.blockElement(this.chromeBlock()), this.canvasElement, box);
             });
         });
         this.pageObserver.observe(canvas);
@@ -1699,7 +1734,7 @@ class SfEditor extends EditorElement {
         this.toolbarObserver = new ResizeObserver(() => {
             const canvas = this.canvasElement;
             const box = canvas?.getBoundingClientRect();
-            this.placeToolbar(this.model.typing ? null : this.blockElement(this.model.selected), canvas, box);
+            this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
             const gutter = this.querySelector(".sf-editor-gutter");
             if (canvas && box) this.placeHint(gutter, this.blockElement(this.gutterId), canvas, box);
         });
@@ -2882,6 +2917,9 @@ class SfEditor extends EditorElement {
     /** The gear (S3): its quick fields beside the block; with none, the panel. */
     onGear(id) {
         if (this.quickFor === id) return this.closeQuick(true);
+        // The gear shows while typing too (one state with + and the grip): its
+        // press leaves the typing and chooses the block whose fields it opens.
+        if (this.model.typing || this.fieldFocus || this.model.selected !== id) this.choose(id);
         const fields = this.quickFields({selected: this.model.node(id), form: this.model.isForeign(id) ? [] : this.formOf(id)});
         if (!fields.length) return this.showSettings();
         this.quickFor = id;

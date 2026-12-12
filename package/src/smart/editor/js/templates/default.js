@@ -525,8 +525,10 @@ function toolbar(component, view, w) {
     // buttons -- + and the grip on its start (the gutter), the gear on its
     // end. The gear alone stands here; the grip's menu holds the actions,
     // and where the block stands is told by the status line only (S4 c).
-    const node = view.selected;
-    const show = node && !view.lock && !view.model.typing && !component.drag;
+    // One state with + and the grip: the chosen block or the one typed in (remark 2).
+    const id = component.chromeBlock();
+    const node = id ? {id} : null;
+    const show = node && !view.lock && !component.drag;
     return html`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
             ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings"
@@ -551,7 +553,7 @@ function quickFields(component, view, w) {
                  event.stopPropagation();
                  component.closeQuick(true);
              }}>
-            ${fields.map((field) => fieldRow(component, field, w))}
+            ${fields.map((field) => fieldRow(component, field, w, {compact: true}))}
             <sf-button class="sf-editor-quick-all" size="1/2" appearance="ghost" scheme="primary" text-position="start" text=${w("quick-all")}
                        @click=${() => {
                            component.closeQuick(false);
@@ -905,7 +907,7 @@ const segmentedSwitch = (field, items, value, component, extra = nothing) => htm
         ${extra}
     </div>`;
 
-function fieldRow(component, field, w) {
+function fieldRow(component, field, w, {compact = false} = {}) {
     const id = `sf-editor-field-${field.key}`;
     const builder = component.builder;
     const exposed = builder?.exposed?.some((entry) => entry.path === component.model.selected && entry.target === `${field.plane}.${field.target}`);
@@ -913,6 +915,11 @@ function fieldRow(component, field, w) {
     let control;
     if (field.kind === "toggle") {
         control = segmentedSwitch(field, [{value: "false", label: w("no")}, {value: "true", label: w("yes")}], (field.shown ? !field.value : field.value) ? "true" : "false", component);
+    } else if (steps(field) && compact) {
+        // The gear's narrow sheet: every step in one list, H1-H6 (a switch of
+        // three folded into a list of three and hid the rest, 1.12.x remark 6).
+        control = html`<sf-dropdown class="sf-editor-control" data-sf-role=${`sf-editor-field-${field.key}`} aria-label=${field.label} .options=${steps(field).map((item) => ({value: item.value, text: item.label}))} .value=${String(value)}
+                                    @change=${(event) => component.onField(event, field)}></sf-dropdown>`;
     } else if (steps(field)) {
         // The first three steps as a switch, the rest behind «More» (a heading: H1–H3, then H4–H6).
         const all = steps(field);
