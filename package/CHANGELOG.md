@@ -5,6 +5,8 @@ versions in brackets.
 
 ## Unreleased — 1.12.0
 
+- The inserter's second level shows each block's own icon, as the sections do on the first level (owner remark 3, 2026-12-12); the variant pictures stay where a variant is chosen, in the right panel. A table cell typed in has a light fill and no outline (remark 8).
+
 The owner's remarks 1, 2, 4, 5 and 6 of 2026-12-12, on the 1.12.0 round stand.
 
 - One state for the block's buttons: +, the grip and the gear stand at the
