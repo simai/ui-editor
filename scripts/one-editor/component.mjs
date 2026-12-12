@@ -342,9 +342,22 @@ function driver(page, origin) {
           await pop.locator('sf-input input').fill(entry);
           await settle();
         }
+        const ids = (doc) => [doc.id, ...Object.values(doc.slots ?? {}).flat().flatMap(ids)];
+        const before = new Set(ids(await d.doc()));
         await options.filter({has: page.locator(`.sf-editor-option-name[data-label="${entry}"]`)}).first().click();
         await settle(300);
-        const button = right.locator(`sf-button[text="${variant}"] button`).first();
+        let button = right.locator(`sf-button[text="${variant}"] button`).first();
+        if (!(await button.count())) {
+          // 1.12.0 (owner remark 7): an empty box goes in with a typed-in line in
+          // its first place, so the panel is the line's; the variant is the
+          // box's: the box is chosen, as a person would.
+          const added = (node) => (before.has(node.id) ? Object.values(node.slots ?? {}).flat().map(added).find(Boolean) : node);
+          const box = added(await d.doc());
+          if (box) {
+            await d.choose(box.id);
+            button = right.locator(`sf-button[text="${variant}"] button`).first();
+          }
+        }
         if (await button.count()) await button.click();
       }
       await settle(300);
@@ -739,7 +752,9 @@ function driver(page, origin) {
     const x = where === 'left' ? box.x + Math.min(20, box.width * 0.08) : where === 'right' ? box.x + box.width - Math.min(20, box.width * 0.08) : box.x + box.width / 2;
     const y = where === 'before' ? box.y + 3 : where === 'after' ? box.y + box.height - 3 : box.y + box.height / 2;
     await page.mouse.move(x, y, {steps: 8});
-    await settle(150);
+    // 1.12.0 (owner 2026-12-12): a side drop is offered after the pointer is
+    // held at the side for SIDE_HOLD (500 ms); passing by goes between blocks.
+    await settle(where === 'left' || where === 'right' ? 700 : 150);
     await page.mouse.move(x + 1, y, {steps: 2});
     await page.mouse.up();
     await settle(300);
