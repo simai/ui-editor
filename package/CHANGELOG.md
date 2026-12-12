@@ -3,7 +3,13 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.12.0
+## 1.12.0 — 2026-12-13
+
+`sf-editor` 1.12.0 (head d3b135a, accepted by the acceptance desk in
+round 2), released over the SIMAI Framework pair `ui-a3ed606b08dc` (group
+build 32; ui-source `cc540c024`; npm `@simai-studio/ui@5.20261212.755`;
+core.runtime 1.86.0); the set needs core.runtime 1.84.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-13-editor-1.12.0-release`.
 
 - Desk round 1 return (R1-R3): a typed table cell is filled with the alpha scale's state step 8 (`--sf-primary-50--alfa-8`), not a mix of the editor's own; ↓ out of a code block at the page's end leaves the caret in the new line in Firefox and WebKit too (the watch that gives a redrawn code block its focus back took it from the new line); on a phone /кнопка opens the block's settings drawer with the caret in its words, since the gear row is not drawn there.
 
