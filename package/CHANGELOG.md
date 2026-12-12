@@ -3,6 +3,15 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.13.0
+
+Owner remarks 10–12 of 2026-12-12 (the blocks study, docs/studies/round-1.13/blocks.ru.md).
+
+- A block with nothing to set keeps its gear in place, off, its title saying why («У блока «Шаг» нет настроек»); +, the grip and the gear still stand and move together (remark 10).
+- Enter on a chosen empty section or columns goes into a line typed in its first empty place.
+- A panel or quick field commits to the block it was drawn for: words typed in a button's quick field and left by a press on another block stay with that button (remark 12).
+- / finds a block named in two words typed whole («/пустое место»); a space that leaves nothing found closes the list, so a slash in running text stays text (remark 11).
+
 ## Unreleased — 1.12.0
 
 - Pages built by hand (owner remark 7, 2026-12-12): after an insert the caret goes where the next typing belongs - an inserted block's first field typed in place (code, a formula; a table's first cell, not its caption), a line inside an empty section or columns, a line below a divider or a gap typed with /, or a button's quick fields; an empty last paragraph leaves a quote, a note, details or a tab on Enter; ↑↓ lead out of a code or formula field, ↓ out of the page's last block or table adds a line; a block whose field is typed in place is no «fill in the settings» blank; an empty required field with no panel name says the block is empty. The empty line an inserted section or columns gets keeps its variant open, so «С областью текста» is still chosen after the insert (desk preparation, shell e2e S14).
