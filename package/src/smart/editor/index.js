@@ -2313,6 +2313,9 @@ class SfEditor extends EditorElement {
             event.preventDefault();
             this.ownerDocument.execCommand("insertText", false, text);
         };
+        // A question's name is typed in its <summary>: a space there opens or
+        // closes the question instead of typing (in-place actions, 1.13.0).
+        if (key === " " && !event.metaKey && !event.ctrlKey && element.closest("summary")) return insert(" ");
         if (key === "Escape") {
             event.preventDefault();
             this.fieldTyped = null;

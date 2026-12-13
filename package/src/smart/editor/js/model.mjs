@@ -1462,6 +1462,8 @@ export class EditorModel {
         this.remember();
         this.next.reserve?.(node);
         insertAt(this.node(place.parent), place.slot, place.index, node);
+        // A column added from its bar counts: the columns' number follows (in-place actions, 1.13.0).
+        if (this.node(place.parent)?.type === "layout.columns") this.syncColumns(this.node(place.parent));
         this.selected = node.id;
         this.typing = null;
         const typing = this.typingTarget(node);
@@ -1725,7 +1727,8 @@ export class EditorModel {
         }
         if (!declared || !ids) return null;
         const actions = new Set(declared.actions ?? []);
-        const max = Number.isFinite(declared.max) ? declared.max : Infinity;
+        // Columns stop at the editor's own four, as their menu does.
+        const max = Math.min(Number.isFinite(declared.max) ? declared.max : Infinity, at.parent.type === "layout.columns" ? MAX_COLUMNS : Infinity);
         const min = Number.isFinite(declared.min) ? declared.min : 0;
         const locked = Boolean(this.placeLock(at.parent.id) ?? this.lockOf(id));
         const position = ids.indexOf(id);
@@ -1943,6 +1946,29 @@ export class EditorModel {
     }
 
     /** The columns parameter follows the number of columns; the phone keeps its own value. */
+    /**
+     * «Колонки: 3» on two columns adds the third, a column to type in (the
+     * 1.13.0 blocks study: it added an empty grid track nobody could reach);
+     * fewer takes away only empty columns at the end, else the number stays
+     * the columns'. The widest screen's number counts.
+     */
+    fitColumns(node) {
+        const value = node.props?.columns;
+        const numbers = (isBreakpointValue(value) ? Object.values(value) : [value]).map(Number).filter(Number.isFinite);
+        if (!numbers.length) return;
+        const wanted = Math.min(MAX_COLUMNS, Math.max(1, ...numbers));
+        node.slots ??= {};
+        const list = (node.slots.columns ??= []);
+        while (list.length < wanted) {
+            const area = this.blank("layout.area");
+            if (!area) break;
+            list.push(area);
+        }
+        const empty = (area) => (area.slots?.default ?? []).every((child) => child.type === "content.paragraph" && !inlineLength(child.data?.content ?? []));
+        while (list.length > wanted && empty(list[list.length - 1])) list.pop();
+        this.syncColumns(node);
+    }
+
     syncColumns(node) {
         const count = node.slots?.columns?.length ?? 0;
         if (!count) return;
@@ -2156,6 +2182,7 @@ export class EditorModel {
         this.remember();
         Object.assign(node, next);
         for (const plane of ["props", "data"]) if (!(plane in next)) delete node[plane];
+        if (node.type === "layout.columns" && key === "columns") this.fitColumns(node);
         this.changed("parameter", {id: node.id, key});
         return done();
     }
