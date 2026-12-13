@@ -2139,6 +2139,7 @@ class SfEditor extends EditorElement {
         };
         if (key === "Escape") {
             event.preventDefault();
+            this.fieldTyped = null;
             element.blur();
             this.fieldFocus = null;
             this.choose(id);
@@ -2267,6 +2268,10 @@ class SfEditor extends EditorElement {
     paragraphAfter(id, element) {
         const place = this.model.place(id);
         if (!place?.parent) return;
+        // The field is left on purpose: the watch that gives a redrawn code
+        // block its focus back must not take it from the new line (desk
+        // round 1, R2: Firefox and WebKit lost the typing after code).
+        this.fieldTyped = null;
         element.blur();
         this.fieldFocus = null;
         this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
@@ -2670,6 +2675,7 @@ class SfEditor extends EditorElement {
         const target = at === -1 ? null : order[at + (back ? -1 : 1)];
         if (!target) return false;
         if (this.fieldFocus) {
+            this.fieldTyped = null;
             this.ownerDocument.activeElement?.blur?.();
             this.fieldFocus = null;
         }
@@ -2782,7 +2788,8 @@ class SfEditor extends EditorElement {
             return result;
         }
         this.redraw();
-        if (this.model.typing) this.afterDraw(() => this.activate(this.model.typing.id, "end"));
+        const typed = this.model.typing?.id;
+        if (typed) this.afterDraw(() => this.activate(this.model.typing?.id ?? typed, "end"));
         if (said) this.say(this.sfWord(said));
         return result;
     }
@@ -3048,7 +3055,10 @@ class SfEditor extends EditorElement {
         // press leaves the typing and chooses the block whose fields it opens.
         if (this.model.typing || this.fieldFocus || this.model.selected !== id) this.choose(id);
         const fields = this.quickFields({selected: this.model.node(id), form: this.model.isForeign(id) ? [] : this.formOf(id)});
-        if (!fields.length) return this.showSettings();
+        // On a phone the gear row is not drawn (C170 (4)): the block's fields
+        // open in the settings drawer, its first field holding the caret, as
+        // the empty picture's press does (desk round 1, R3: /кнопка lost the words).
+        if (!fields.length || this.layout === "phone") return this.showSettings();
         this.quickFor = id;
         this.refresh();
         // The quick fields are the template's, not the page's: focused once
