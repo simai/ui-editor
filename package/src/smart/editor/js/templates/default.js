@@ -112,6 +112,7 @@ export function renderEditorTemplate(component) {
                         </div>
                         ${toolbar(component, view, w)}
                         ${tableBar(component, w)}
+                        ${itemBar(component, w)}
                     </div>
                     ${pathBar(component, view, w)}
                     ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
@@ -593,6 +594,46 @@ function tableBar(component, w) {
             <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
             ${button("row-remove", "delete_sweep")}
             ${button("column-remove", "remove_selection")}
+        </div>`;
+}
+
+/**
+ * The part's own bar (owner decision 2026-12-12, in-place actions option A):
+ * the table bar's look over a tab, a step, a list item, a column, a question
+ * or a card, its actions as the place declares them (core.runtime 1.89.0).
+ * Four groups: insert, move, name and kind with a copy, removal. An action
+ * that does not stand now stays seen, off, its title saying why.
+ */
+function itemBar(component, w) {
+    const item = component.itemFocus();
+    if (!item) return html`<div class="sf-editor-itembar" hidden></div>`;
+    const noun = component.itemNoun(item);
+    const keep = (event) => event.preventDefault();
+    const axis = item.axis === "inline" ? (component.isRtl ? {back: "arrow_forward", forward: "arrow_back"} : {back: "arrow_back", forward: "arrow_forward"}) : {back: "arrow_upward", forward: "arrow_downward"};
+    const icons = {before: item.axis === "inline" ? "add_column_left" : "add_row_above", after: item.axis === "inline" ? "add_column_right" : "add_row_below",
+        ...axis, rename: "edit", kind: "label", duplicate: "content_copy", remove: "delete"};
+    const word = (op) => {
+        const own = w(`item-${op}-${item.axis === "inline" ? "inline" : "block"}`);
+        return own.startsWith("item-") ? w(`item-${op}`) : own;
+    };
+    const why = (op) => (op === "remove" ? w("item-why-min", {item: noun}) : op === "back" || op === "forward" ? w("item-why-edge") : w("item-why-max", {item: noun}));
+    const button = (op) => {
+        const off = !item.can[op];
+        const label = `${word(op)}${component.itemKeyHint(op)}`;
+        return html`<sf-button-icon size="1/3" appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off}
+            data-item-op=${op} aria-label=${off ? `${word(op)}: ${why(op)}` : label} title=${off ? `${word(op)}: ${why(op)}` : label}
+            @pointerdown=${keep} @mousedown=${keep} @click=${(event) => (op === "kind" ? component.openKindMenu(item.id, event.currentTarget) : component.onItem(op))}></sf-button-icon>`;
+    };
+    const has = (op) => item.can[op] !== undefined && (op !== "rename" || item.titleField) && (op !== "kind" || item.kindField);
+    const group = (ops) => ops.filter(has).map(button);
+    const sep = html`<span class="sf-editor-tablebar-sep" aria-hidden="true"></span>`;
+    const name = w("item-bar-label", {item: noun, at: String(item.position + 1), of: String(item.count)});
+    return html`
+        <div class="sf-editor-itembar" role="toolbar" aria-label=${name} data-axis=${item.axis} data-for=${item.id}>
+            ${group(["before", "after"])}${sep}
+            ${group(["back", "forward"])}${sep}
+            ${group(["rename", "kind", "duplicate"])}${sep}
+            ${group(["remove"])}
         </div>`;
 }
 

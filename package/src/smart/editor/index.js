@@ -39,6 +39,8 @@ import ru from "./lang/ru.json";
 const applied = (value) => (value === undefined ? {outcome: "applied"} : {outcome: "applied", value});
 const refused = (reason) => ({outcome: "refused", reason});
 const ID = "data-sf-composition-id";
+// A part's control drawn outside the part (core.runtime 1.89.0): a tab's button.
+const HANDLE = "data-sf-composition-handle";
 
 /**
  * The box an element is drawn in. A Framework button's host (sf-button,
@@ -1419,6 +1421,7 @@ class SfEditor extends EditorElement {
         }
         this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
         this.placeTableBar(canvas, box);
+        this.placeItemBar(canvas, box);
         this.placeHint(gutter, gutterTarget, canvas, box);
     }
 
@@ -1842,6 +1845,17 @@ class SfEditor extends EditorElement {
             this.canvasElement?.focus({preventScroll: true});
             return;
         }
+        // A part's control drawn outside the part (a tab's button): the
+        // press chooses that part, as S4 does for blocks; the tabs runtime
+        // shows its panel on the click.
+        const handle = event.target.closest?.(`[${HANDLE}]`);
+        const handled = handle && this.pageElement?.contains(handle) ? handle.getAttribute(HANDLE) : "";
+        if (handled && this.model.node(handled) && !this.model.lockOf(handled)) {
+            if (handled === this.model.selected) return;
+            this.choose(this.model.pressTarget(handled) ?? handled);
+            this.canvasElement?.focus({preventScroll: true});
+            return;
+        }
         const raw = event.target.closest?.(`[${ID}]`);
         if (!raw) {
             this.choose(null);
@@ -1984,7 +1998,14 @@ class SfEditor extends EditorElement {
     wireFields() {
         const page = this.pageElement;
         if (!page || this.model.readOnly || this.renderRefused) return;
-        const ownerOf = (element) => element.closest(`[${ID}]`)?.getAttribute(ID) ?? "";
+        // A field inside a part's control drawn outside the part (a tab's
+        // name in its button, core.runtime 1.89.0) belongs to that part.
+        const ownerOf = (element) => {
+            const block = element.closest(`[${ID}]`);
+            const handle = element.closest(`[${HANDLE}]`);
+            if (handle && (!block || block.contains(handle))) return handle.getAttribute(HANDLE) ?? "";
+            return block?.getAttribute(ID) ?? "";
+        };
         const usable = (id) => id && this.model.place(id) && !this.model.lockOf(id) && !this.model.isForeign(id) && !this.unfinished?.includes(id) && !this.unpreviewed?.includes(id);
         const wire = (element, id, path, plain, label) => {
             element.contentEditable = plain ? "plaintext-only" : "true";
@@ -2092,6 +2113,123 @@ class SfEditor extends EditorElement {
         element.focus({preventScroll: true});
         setCaret(element, "end");
         return true;
+    }
+
+    // ------------------------------------------------------------ parts of a block (in-place actions, 1.13.0)
+
+    /**
+     * The part the item bar acts on: the chosen block, or the one whose
+     * field or text has the caret, when its place declares it a part (a tab,
+     * a step, a list item, a column, a question, a card). None while a table
+     * cell is typed in: the table has its own bar.
+     */
+    itemFocus() {
+        if (this.model.readOnly || this.isReadOnly || this.builder || this.drag) return null;
+        const focus = this.fieldFocus;
+        if (focus && this.model.fieldAt(focus.id, focus.path)?.kind === "cell") return null;
+        const id = focus?.id ?? this.model.typing?.id ?? this.model.selected;
+        return id ? this.model.itemOf(id) : null;
+    }
+
+    /** A part's word: the place's own (Вкладка, Шаг), else its block's name. */
+    itemNoun(item) {
+        const own = item.labelKey ? this.word(item.labelKey) : "";
+        return own && own !== item.labelKey ? own : this.typeLabel(item.type);
+    }
+
+    /** The key of an action, after its name in the button's title. */
+    itemKeyHint(op) {
+        const key = {before: KEYMAP.itemBefore, after: KEYMAP.itemAfter, back: KEYMAP.up, forward: KEYMAP.down, rename: KEYMAP.rename, duplicate: KEYMAP.duplicate, remove: KEYMAP.remove}[op];
+        if (!key) return "";
+        const mac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "");
+        const names = {mod: mac ? "⌘" : "Ctrl", shift: mac ? "⇧" : "Shift", alt: mac ? "⌥" : "Alt", enter: "↵", up: "↑", down: "↓", backspace: "⌫", f2: "F2", d: "D"};
+        return ` (${key.split("+").map((part) => names[part] ?? part.toUpperCase()).join(mac ? "" : "+")})`;
+    }
+
+    /** One action of the item bar or its keys, one undo step, said in the status line. */
+    onItem(op, value) {
+        const item = this.itemFocus();
+        if (!item) return;
+        const noun = this.itemNoun(item);
+        if (op === "rename") {
+            this.finishSession(false);
+            this.choose(item.id);
+            this.afterDraw(() => this.focusField(item.id, item.titleField, "end"));
+            return;
+        }
+        this.finishSession(false);
+        this.fieldTyped = null;
+        this.fieldFocus = null;
+        const result = this.model.itemAction(item.id, op, value);
+        if (!result.ok) {
+            const why = result.reason === "required" ? "item-why-min" : result.reason === "edge" ? "item-why-edge" : "item-why-max";
+            this.say(`${this.sfWord(`item-${op}`)}: ${this.sfWord(why, {vars: {item: noun}})}`, {tone: "error"});
+            return;
+        }
+        this.redraw();
+        // A new part: its name typed at once when it has one, else its first text.
+        const made = op === "before" || op === "after" || op === "duplicate" ? (result.id ?? this.model.selected) : null;
+        if (made && item.titleField && op !== "duplicate") this.afterDraw(() => this.focusField(made, item.titleField, 0) || (this.model.typing && this.activate(this.model.typing.id, "end")));
+        else if (this.model.typing) {
+            const typed = this.model.typing.id;
+            this.afterDraw(() => this.activate(this.model.typing?.id ?? typed, "end"));
+        } else this.afterDraw(() => this.choose(this.model.selected));
+        this.say(this.sfWord(`item-done-${op}`, {vars: {item: noun}}));
+    }
+
+    /** The kind of a part (a step: plain, done, current) from a menu under the bar's button. */
+    openKindMenu(id, anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        const item = this.model.itemOf(id);
+        const field = item?.kindField ? this.model.fields(id, this.breakpoint).find((entry) => entry.key === item.kindField) : null;
+        if (!menu || !field?.choiceLabels?.length) return;
+        const now = String(field.value ?? field.choiceLabels[0]?.value ?? "");
+        menu.entries = field.choiceLabels.map((choice) => ({id: `item-kind:${choice.value}`, text: choice.text, icon: String(choice.value) === now ? "check" : "radio_button_unchecked"}));
+        this.openMenuAt(menu, id, anchor);
+    }
+
+    /** The item bar over its part (a tab's bar over its button), never over the page's text. */
+    placeItemBar(canvas, box, retry = 0) {
+        const bar = this.querySelector(".sf-editor-itembar");
+        if (!bar || bar.hidden) return;
+        const id = bar.dataset.for;
+        const page = this.pageElement;
+        const target = (id && page ? page.querySelector(`[${HANDLE}="${cssEscape(id)}"]`) : null) ?? (id ? this.blockElement(id) : null);
+        if (!target || !canvas || !box) {
+            bar.style.visibility = "hidden";
+            return;
+        }
+        if (!bar.offsetWidth) {
+            bar.style.visibility = "hidden";
+            if (retry < 3) requestAnimationFrame(() => this.placeItemBar(this.canvasElement, this.canvasElement?.getBoundingClientRect(), retry + 1));
+            return;
+        }
+        const rect = target.getBoundingClientRect();
+        const width = bar.offsetWidth;
+        const height = bar.offsetHeight;
+        const gap = this.space("--sf-space-1\\/2");
+        const end = this.isRtl ? rect.left : rect.right - width;
+        const start = this.isRtl ? rect.right - width : rect.left;
+        const candidates = [
+            {left: start, top: rect.top - height - gap, side: "above"},
+            {left: end, top: rect.top - height - gap, side: "above"},
+            {left: start, top: rect.bottom + gap, side: "below"},
+            {left: end, top: rect.bottom + gap, side: "below"},
+        ];
+        if (rect.top < box.top) candidates.unshift({left: start, top: box.top + gap, side: "inside"});
+        const avoid = [this.querySelector(".sf-editor-tablebar:not([hidden])"), this.querySelector(".sf-editor-toolbar")].filter((entry) => entry?.offsetWidth).map((entry) => entry.getBoundingClientRect());
+        const chosen = this.freeSpot(candidates, {width, height}, box, avoid) ?? this.leastCovered(candidates, {width, height}, box, avoid);
+        const spot = {
+            ...chosen,
+            top: Math.min(Math.max(chosen.top, box.top + gap), box.bottom - height - gap),
+            left: Math.min(Math.max(chosen.left, box.left + gap), box.right - width - gap),
+        };
+        Object.assign(bar.style, {
+            visibility: "visible",
+            insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
+        });
+        bar.dataset.side = spot.side;
     }
 
     /** What is typed in a field goes into the Document at its path (one undo step per run of typing). */
@@ -2534,6 +2672,19 @@ class SfEditor extends EditorElement {
                 event.preventDefault();
                 this.chooseNeighbour(null, key === "ArrowUp" ? -1 : 1);
             }
+            return;
+        }
+        // A chosen part of a block (a tab, a step, a list item): a new one
+        // after or before it, and F2 puts the caret in its name.
+        const item = this.model.itemOf(id);
+        if (item && (pressed(event, KEYMAP.itemBefore) || pressed(event, KEYMAP.itemAfter))) {
+            event.preventDefault();
+            this.onItem(event.shiftKey ? "before" : "after");
+            return;
+        }
+        if (item?.can.rename && pressed(event, KEYMAP.rename)) {
+            event.preventDefault();
+            this.onItem("rename");
             return;
         }
         if (key === "Enter") {
@@ -3762,6 +3913,13 @@ class SfEditor extends EditorElement {
                 else if (action === "bar:help") this.helpAt(anchor);
                 else if (action === "bar:output") this.openOutput("json");
                 else if (action === "bar:theme") this.showTheme();
+            });
+            return;
+        }
+        if (typeof action === "string" && action.startsWith("item-kind:")) {
+            queueMicrotask(() => {
+                this.canvasElement?.focus({preventScroll: true});
+                this.onItem("kind", action.slice("item-kind:".length));
             });
             return;
         }

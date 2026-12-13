@@ -1197,6 +1197,26 @@
     display: none;
   }
 
+  /* A part's bar (in-place actions, option A): the table bar's surface. */
+  .sf-editor-itembar {
+    position: absolute;
+    z-index: var(--sf-layer--sticky);
+    display: flex;
+    align-items: center;
+    gap: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/4);
+    border: var(--sf-border--width) solid var(--sf-outline-variant);
+    border-radius: var(--sf-radius-1);
+    background: var(--sf-surface-popup);
+    box-shadow: var(--sf-shadow-overlay);
+    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
+    visibility: hidden;
+  }
+
+  .sf-editor-itembar[hidden] {
+    display: none;
+  }
+
   .sf-editor-tablebar-sep {
     align-self: stretch;
     inline-size: var(--sf-border--width);

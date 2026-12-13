@@ -1692,6 +1692,85 @@ export class EditorModel {
         return moved;
     }
 
+    // ------------------------------------------------------------ parts of a block (in-place actions)
+
+    /**
+     * The collection a block is a part of, as its place declares it (core
+     * runtime 1.89.0, the block standard's items and run; owner decision
+     * 2026-12-12, option A of the in-place actions study): a tab of tabs, a
+     * step, a list item, a column, a question of a run of details, a card of
+     * a run of cards. Null for a block that is no part, or with an older core.
+     * `can` says which actions stand now: an insert or a copy below the
+     * place's max, a removal above its min, a move inside the collection.
+     */
+    itemOf(id) {
+        const at = locate(this.doc.root, id);
+        if (!at?.parent || typeof Composition.slotItems !== "function") return null;
+        const parent = this.manifestOf(at.parent.type);
+        const own = this.manifestOf(at.node.type);
+        if (!parent || !own) return null;
+        const list = at.parent.slots[at.slot] ?? [];
+        let declared = Composition.slotItems(parent, at.slot);
+        let ids = declared ? list.map((node) => node.id) : null;
+        if (!declared && typeof Composition.typeRun === "function") {
+            declared = Composition.typeRun(own, parent, at.slot);
+            if (declared) {
+                // A run: the neighbours of the same type around the block.
+                let first = at.index;
+                let last = at.index;
+                while (first > 0 && list[first - 1].type === at.node.type) first -= 1;
+                while (last < list.length - 1 && list[last + 1].type === at.node.type) last += 1;
+                ids = list.slice(first, last + 1).map((node) => node.id);
+            }
+        }
+        if (!declared || !ids) return null;
+        const actions = new Set(declared.actions ?? []);
+        const max = Number.isFinite(declared.max) ? declared.max : Infinity;
+        const min = Number.isFinite(declared.min) ? declared.min : 0;
+        const locked = Boolean(this.placeLock(at.parent.id) ?? this.lockOf(id));
+        const position = ids.indexOf(id);
+        const room = list.length < max;
+        return {
+            id, type: at.node.type, parent: at.parent.id, slot: at.slot, index: at.index,
+            axis: declared.axis ?? "block", titleField: declared.title_field ?? null, kindField: declared.kind_field ?? null,
+            labelKey: declared.label_key ?? null, min, max, ids, position, count: ids.length, total: list.length,
+            can: {
+                before: !locked && actions.has("insert") && room,
+                after: !locked && actions.has("insert") && room,
+                back: !locked && actions.has("move") && position > 0,
+                forward: !locked && actions.has("move") && position < ids.length - 1,
+                duplicate: !locked && actions.has("duplicate") && room,
+                rename: actions.has("rename") && Boolean(declared.title_field),
+                kind: !locked && actions.has("kind") && Boolean(declared.kind_field),
+                remove: !locked && actions.has("remove") && list.length > min,
+            },
+        };
+    }
+
+    /**
+     * One action on a part, one undo step: «before» and «after» insert a new
+     * part of its type, «back» and «forward» move it inside its collection,
+     * «duplicate» and «remove» as for any block, «kind» sets its kind field.
+     * A refusal names its reason: «full» at the place's max, «required» at
+     * its min, «edge» at the collection's end.
+     */
+    itemAction(id, op, value) {
+        const item = this.itemOf(id);
+        if (!item) return refused("unknown");
+        if (op === "before" || op === "after") {
+            if (!item.can[op]) return refused(item.total >= item.max ? "full" : "place");
+            return this.insert({type: item.type}, {parent: item.parent, slot: item.slot, index: item.index + (op === "after" ? 1 : 0)});
+        }
+        if (op === "back" || op === "forward") {
+            if (!item.can[op]) return refused("edge");
+            return this.moveBy(id, op === "back" ? -1 : 1);
+        }
+        if (op === "duplicate") return item.can.duplicate ? this.duplicate(id) : refused("full");
+        if (op === "remove") return item.can.remove ? this.remove(id) : refused("required");
+        if (op === "kind") return item.can.kind ? this.setParam(id, item.kindField, value) : refused("unknown");
+        return refused("unknown");
+    }
+
     // ------------------------------------------------------------ columns
 
     /**

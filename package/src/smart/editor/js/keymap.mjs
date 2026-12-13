@@ -20,6 +20,10 @@ export const KEYMAP = Object.freeze({
     duplicate: "mod+d",
     remove: "backspace",
     removeOther: "delete",
+    // A part of a block (in-place actions, 1.13.0): a new one after or before, its name.
+    itemAfter: "mod+enter",
+    itemBefore: "shift+mod+enter",
+    rename: "f2",
 });
 
 const KEYS = {up: ["ArrowUp"], down: ["ArrowDown"], backspace: ["Backspace"], delete: ["Delete"], "\\": ["\\"]};
