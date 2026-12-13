@@ -2156,13 +2156,22 @@ class SfEditor extends EditorElement {
         const noun = this.itemNoun(item);
         if (op === "rename") {
             this.finishSession(false);
-            this.choose(item.id);
-            this.afterDraw(() => this.focusField(item.id, item.titleField, "end"));
+            if (!this.focusName(item.id, item.titleField)) {
+                this.choose(item.id);
+                this.afterDraw(() => this.focusName(item.id, item.titleField));
+            }
             return;
         }
         this.finishSession(false);
         this.fieldTyped = null;
         this.fieldFocus = null;
+        // A plain name the part must have (a tab's: 1 to 120 letters) comes
+        // filled, «Вкладка 3», and chosen, so what is typed next replaces it.
+        if ((op === "before" || op === "after") && item.titleField && value === undefined) {
+            const title = this.model.fieldAt(item.id, item.titleField)?.field;
+            const plain = title?.constraints?.inline === "plain";
+            if (plain && (title.constraints.required || title.constraints.min_length > 0)) value = {[item.titleField]: `${this.itemNoun(item)} ${item.count + 1}`};
+        }
         const result = this.model.itemAction(item.id, op, value);
         if (!result.ok) {
             const why = result.reason === "required" ? "item-why-min" : result.reason === "edge" ? "item-why-edge" : "item-why-max";
@@ -2172,12 +2181,26 @@ class SfEditor extends EditorElement {
         this.redraw();
         // A new part: its name typed at once when it has one, else its first text.
         const made = op === "before" || op === "after" || op === "duplicate" ? (result.id ?? this.model.selected) : null;
-        if (made && item.titleField && op !== "duplicate") this.afterDraw(() => this.focusField(made, item.titleField, 0) || (this.model.typing && this.activate(this.model.typing.id, "end")));
+        if (made && item.titleField && op !== "duplicate") this.afterDraw(() => this.focusName(made, item.titleField) || (this.model.typing && this.activate(this.model.typing.id, "end")));
         else if (this.model.typing) {
             const typed = this.model.typing.id;
             this.afterDraw(() => this.activate(this.model.typing?.id ?? typed, "end"));
         } else this.afterDraw(() => this.choose(this.model.selected));
         this.say(this.sfWord(`item-done-${op}`, {vars: {item: noun}}));
+    }
+
+    /** The caret in a part's name, its words chosen: what is typed replaces them. */
+    focusName(id, path) {
+        if (!this.focusField(id, path, "end")) return false;
+        const element = this.ownerDocument.activeElement;
+        const selection = this.ownerDocument.getSelection();
+        if (element?.textContent && selection) {
+            const range = this.ownerDocument.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+        return true;
     }
 
     /** The kind of a part (a step: plain, done, current) from a menu under the bar's button. */

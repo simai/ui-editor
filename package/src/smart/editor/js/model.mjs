@@ -1759,7 +1759,14 @@ export class EditorModel {
         if (!item) return refused("unknown");
         if (op === "before" || op === "after") {
             if (!item.can[op]) return refused(item.total >= item.max ? "full" : "place");
-            return this.insert({type: item.type}, {parent: item.parent, slot: item.slot, index: item.index + (op === "after" ? 1 : 0)});
+            // A name the part must have (a tab's) comes with it, the caller's word.
+            const place = {parent: item.parent, slot: item.slot, index: item.index + (op === "after" ? 1 : 0)};
+            if (!isPlainObject(value)) return this.insert({type: item.type}, place);
+            if (!this.prints(item.type, place)) return refused("not-printed");
+            const node = this.make({type: item.type});
+            if (!node) return refused("unknown");
+            node.data = {...(node.data ?? {}), ...value};
+            return this.insertNode(node, place);
         }
         if (op === "back" || op === "forward") {
             if (!item.can[op]) return refused("edge");
