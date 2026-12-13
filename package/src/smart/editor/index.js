@@ -2194,7 +2194,10 @@ class SfEditor extends EditorElement {
         else if (this.model.typing) {
             const typed = this.model.typing.id;
             this.afterDraw(() => this.activate(this.model.typing?.id ?? typed, "end"));
-        } else this.afterDraw(() => this.choose(this.model.selected));
+        } else this.afterDraw(() => {
+            this.choose(this.model.selected);
+            if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
+        });
         this.say(this.sfWord(`item-done-${op}`, {vars: {item: noun}}));
     }
 
