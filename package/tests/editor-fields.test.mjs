@@ -171,3 +171,27 @@ test("1.13.0 in-place actions: a column added from its bar counts in «Коло�
     assert.equal(model.itemAction(first, "after").ok, true);
     assert.equal(model.node(id).props.columns.md, start + 1);
 });
+
+test("1.13.0 printedStrict: only the page's frame is printed unasked; a paragraph still goes in a host block's text place", () => {
+    const loose = new EditorModel({document: emptyDocument("page"), now: () => 0, printedTypes: ["content.heading"]});
+    assert.equal(loose.prints("content.paragraph"), true, "without the switch the frame and the paragraph stand, as before");
+    assert.equal(loose.prints("layout.section"), true);
+    const strict = new EditorModel({document: emptyDocument("page"), now: () => 0, printedTypes: ["content.heading"], printedStrict: true});
+    for (const type of ["layout.page", "layout.regions", "layout.region"]) assert.equal(strict.prints(type), true, type);
+    for (const type of ["layout.section", "layout.area", "content.paragraph"]) assert.equal(strict.prints(type), false, type);
+    assert.equal(strict.prints("content.heading"), true);
+    const root = strict.doc.root;
+    assert.equal(strict.prints("content.paragraph", {parent: root.id, slot: Object.keys(root.slots ?? {default: []})[0]}), false, "no loose paragraph in the page's frame");
+    const quote = new EditorModel({document: emptyDocument("page"), now: () => 0, printedTypes: ["content.quote"], printedStrict: true});
+    quote.select("p1");
+    const made = quote.insert({type: "content.quote"});
+    if (made.ok) {
+        const slot = Object.keys(quote.node(made.id).slots ?? {})[0];
+        if (slot && quote.accepts(made.id, slot, "content.paragraph")) assert.equal(quote.prints("content.paragraph", {parent: made.id, slot}), true, "a host block's text place takes a paragraph");
+    }
+    const listed = new EditorModel({document: emptyDocument("page"), now: () => 0, printedTypes: ["content.paragraph", "layout.section"], printedStrict: true});
+    assert.equal(listed.prints("content.paragraph"), true);
+    assert.equal(listed.prints("layout.section"), true);
+    listed.setPrinted(["content.heading"], false);
+    assert.equal(listed.prints("layout.section"), true, "the switch turned off");
+});

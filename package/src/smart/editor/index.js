@@ -135,7 +135,7 @@ const EditorElement = elementFromManifest(manifest, {
 class SfEditor extends EditorElement {
     constructor() {
         super();
-        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
+        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "printedStrict", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
             if (Object.prototype.hasOwnProperty.call(this, name)) {
                 const early = this[name];
                 delete this[name];
@@ -245,10 +245,11 @@ class SfEditor extends EditorElement {
             redraw = true;
         }
         // The types the site prints: the catalogue and every way to make a block follow them.
-        if (this.printedTypes !== seen.printedTypes) {
+        if (this.printedTypes !== seen.printedTypes || this.printedStrict !== seen.printedStrict) {
             seen.printedTypes = this.printedTypes;
-            this.main.setPrinted(this.printedTypes);
-            if (this.builder) this.model.setPrinted?.(this.printedTypes);
+            seen.printedStrict = this.printedStrict;
+            this.main.setPrinted(this.printedTypes, this.printedStrict === true);
+            if (this.builder) this.model.setPrinted?.(this.printedTypes, this.printedStrict === true);
             redraw = true;
         }
         if (this.rights !== seen.rights) {
@@ -4091,7 +4092,7 @@ class SfEditor extends EditorElement {
         const builder = started.builder;
         const doc = {schema: "simai.composition.document", schema_version: 1, id: "builder", profile: "ui-layout", locale: this.main.doc.locale, root: {id: "builder-root", type: "layout.page", slots: {default: [builder.root]}}};
         this.builder = {...builder, name: type ? this.typeLabel(type) : "", diagnostics: []};
-        this.model = new EditorModel({document: doc, types: this.main.types, siteBlocks: this.main.siteBlocks, renderers: this.main.renderers, editorManifests: this.main.editorManifests, theme: this.main.theme, printedTypes: this.printedTypes});
+        this.model = new EditorModel({document: doc, types: this.main.types, siteBlocks: this.main.siteBlocks, renderers: this.main.renderers, editorManifests: this.main.editorManifests, theme: this.main.theme, printedTypes: this.printedTypes, printedStrict: this.printedStrict === true});
         this.model.select(builder.root.id);
         this.redraw();
         return {ok: true};

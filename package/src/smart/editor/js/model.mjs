@@ -281,6 +281,10 @@ export function withoutStarter(document) {
 const PRESS_PASSES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
 
 export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
+/** With printedStrict only the page's frame is printed unasked (ui-mail: a letter has no section, area or loose paragraph). */
+export const STRICT_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region"]);
+/** The frame a place of which is the page's own, not a host block's text place. */
+const FRAME_TYPES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
 const PRINTED_ENTRY = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*(?:\.\*)?$/u;
 
 /**
@@ -348,6 +352,7 @@ export class EditorModel {
         this.rights = normalizeRights(options.rights);
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.printed = normalizePrinted(options.printedTypes);
+        this.printedStrict = options.printedStrict === true;
         warnDropped(this.printed);
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
@@ -425,8 +430,9 @@ export class EditorModel {
     }
 
     /** The types the host's site prints; null or no array: no filter. */
-    setPrinted(list) {
+    setPrinted(list, strict = this.printedStrict) {
         this.printed = normalizePrinted(list);
+        this.printedStrict = strict === true;
         warnDropped(this.printed);
     }
 
@@ -436,7 +442,14 @@ export class EditorModel {
      * block (made for this site) always; else a listed type or family.
      */
     prints(type, place = null) {
-        if (!this.printed || ALWAYS_PRINTED.includes(type)) return true;
+        if (!this.printed) return true;
+        if ((this.printedStrict ? STRICT_PRINTED : ALWAYS_PRINTED).includes(type)) return true;
+        // Strict (printedStrict): a paragraph still goes in a host block's own
+        // text place (a slot of a block that is not the page's frame).
+        if (this.printedStrict && type === "content.paragraph" && place) {
+            const parent = this.node(place.parent);
+            if (parent && !FRAME_TYPES.has(parent.type) && this.accepts(parent.id, place.slot, type)) return true;
+        }
         // A part (a list's item, a tabs block's tab) follows its parent: the
         // parent's slot names its type, and the parent is already there.
         if (place && this.slotNames(place.parent, place.slot, type)) return true;
@@ -455,7 +468,7 @@ export class EditorModel {
         if (!node || !this.manifestOf(node.type)) return false;
         // A part is never marked by itself: it follows its parent.
         if (at.parent && this.slotNames(at.parent.id, at.slot, node.type)) return false;
-        return !this.prints(node.type);
+        return !this.prints(node.type, at.parent ? {parent: at.parent.id, slot: at.slot} : null);
     }
 
     /** Whether a block's slot names a type among the few it takes: the parts of that block (list items, tabs). */
@@ -1193,7 +1206,7 @@ export class EditorModel {
             const rest = sliceInline(content, match[0].length, inlineLength(content));
             const made = make(match);
             const at = locate(this.doc.root, id);
-            if (!this.prints(made.type)) return refused("not-printed");
+            if (!this.prints(made.type, {parent: at.parent.id, slot: at.slot})) return refused("not-printed");
             if (!this.accepts(at.parent.id, at.slot, made.type)) return refused("place");
             this.remember();
             let fresh;
@@ -1252,7 +1265,7 @@ export class EditorModel {
         if (!at?.parent || this.placeLock(at.parent.id) || this.lockOf(id)) return [];
         const seen = new Set();
         return entries.filter((entry) => isPlainObject(entry) && typeof entry.type === "string" && entry.type !== node.type && !seen.has(entry.type)
-            && seen.add(entry.type) && this.manifestOf(entry.type) && this.prints(entry.type) && this.accepts(at.parent.id, at.slot, entry.type))
+            && seen.add(entry.type) && this.manifestOf(entry.type) && this.prints(entry.type, {parent: at.parent.id, slot: at.slot}) && this.accepts(at.parent.id, at.slot, entry.type))
             .map((entry) => ({type: entry.type, entry, lost: entry.content_lost === true}));
     }
 
@@ -1501,7 +1514,7 @@ export class EditorModel {
         const at = locate(this.doc.root, paragraphId);
         if (!at?.parent) return refused("unknown");
         const words = this.textOf(paragraphId, "content").filter((entry) => entry.type === "text").map((entry) => entry.value).join("");
-        if (!this.prints(choice?.type)) return refused("not-printed");
+        if (!this.prints(choice?.type, {parent: at.parent.id, slot: at.slot})) return refused("not-printed");
         const only = /^\/\S*$/u.test(words.trim()) || !words.trim();
         if (!only) return this.insert(choice, {parent: at.parent.id, slot: at.slot, index: at.index + 1});
         const node = this.make(choice);
