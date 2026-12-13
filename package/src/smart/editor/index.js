@@ -1818,6 +1818,7 @@ class SfEditor extends EditorElement {
 
     onPagePointerDown(event) {
         if (event.button !== 0 || !this.pageElement?.contains(event.target)) return;
+        const presses = this.pressCount(event);
         const media = event.target.closest?.("[data-sf-editor-media]");
         if (media) {
             event.preventDefault();
@@ -1840,7 +1841,7 @@ class SfEditor extends EditorElement {
         // press on the chosen block, on the one being typed in, or a double
         // press puts the caret at once.
         // An empty line has nothing to choose: a press on it types (S3 start line).
-        const direct = (id) => event.detail > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
+        const direct = (id) => presses > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
         // A part's control drawn outside the part (a tab's button): the
         // press chooses that part at once, its bar shows (in-place actions:
         // the person looks at the tab, not at the tabs); the tabs runtime
@@ -1918,6 +1919,20 @@ class SfEditor extends EditorElement {
         if (block && block.id === this.model.selected && this.typeInInstance(block.id, {x: event.clientX, y: event.clientY})) return;
         this.choose(block?.id ?? null);
         this.canvasElement?.focus({preventScroll: true});
+    }
+
+    /**
+     * How many presses in a row this one is: a pointerdown's detail is 0 in
+     * Blink and Gecko (only WebKit counts there), so a double press is a
+     * second press near the first within the double-press time (the desk's
+     * E1 on 1.12.0: a double press on a ui-mail text gave no caret).
+     */
+    pressCount(event) {
+        const last = this.lastPress;
+        const near = last && event.timeStamp - last.at < 500 && Math.abs(event.clientX - last.x) <= 6 && Math.abs(event.clientY - last.y) <= 6;
+        const count = Math.max(event.detail || 0, near ? last.count + 1 : 1);
+        this.lastPress = {at: event.timeStamp, x: event.clientX, y: event.clientY, count};
+        return count;
     }
 
     /** The drawn text parts of a site block's instance: the elements of its composed texts. */
