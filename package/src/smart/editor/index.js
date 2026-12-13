@@ -3170,8 +3170,10 @@ class SfEditor extends EditorElement {
             this.finishSession(false);
             const result = this.model.insertFromSlash(choice, pop.slashId);
             this.remember(item);
+            const named = this.nameFirst(result);
             const done = this.run(result, "inserted-text");
-            if (result.ok) this.typeInInserted({line: true});
+            if (named) this.afterDraw(() => this.focusName(named.id, named.title));
+            else if (result.ok) this.typeInInserted({line: true});
             return done;
         }
         return this.insertChoice(choice, pop?.place ?? null, item);
@@ -3181,31 +3183,31 @@ class SfEditor extends EditorElement {
         this.finishSession(false);
         const result = this.model.insert(choice, place);
         if (result.ok) this.remember(item ?? choice);
+        const named = this.nameFirst(result);
         const done = this.run(result, "inserted-text");
-        if (result.ok && !this.nameFirst(this.model.selected)) this.typeInInserted();
+        if (named) this.afterDraw(() => this.focusName(named.id, named.title));
+        else if (result.ok) this.typeInInserted();
         return done;
     }
 
     /**
      * A new block that is, or opens with, a named part (steps, a question, a
      * card; in-place actions 1.13.0) starts in that part's name: what is
-     * typed next titles it, its body comes after. False when it has none.
+     * typed next titles it, its body comes after. Chosen before the insert
+     * is drawn, so no typing session starts in its body. False with none.
      */
-    nameFirst(id) {
-        const node = id ? this.model.node(id) : null;
+    nameFirst(result) {
+        const node = result?.ok ? this.model.node(this.model.selected) : null;
         if (!node) return false;
         const first = (entry) => Object.values(entry.slots ?? {}).find((list) => list.length)?.[0] ?? null;
         const part = [node, first(node)].find((entry) => entry && this.model.itemOf(entry.id)?.titleField);
         const title = part ? this.model.itemOf(part.id).titleField : null;
+        // A tab comes named («1»): its body is typed first, as before.
         if (!part || title === "label") return false;
         this.model.finishTyping();
         this.model.typing = null;
         this.model.selected = part.id;
-        this.redraw();
-        this.afterDraw(() => {
-            if (!this.focusName(part.id, title) && this.model.typingTarget) this.typeInInserted();
-        });
-        return true;
+        return {id: part.id, title};
     }
 
     /**
