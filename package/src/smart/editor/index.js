@@ -2216,7 +2216,7 @@ class SfEditor extends EditorElement {
     openKindMenu(id, anchor) {
         const menu = this.querySelector(".sf-editor-menu");
         const item = this.model.itemOf(id);
-        const field = item?.kindField ? this.model.fields(id, this.breakpoint).find((entry) => entry.key === item.kindField) : null;
+        const field = item?.kindField ? this.formOf(id).find((entry) => entry.key === item.kindField) : null;
         if (!menu || !field?.choiceLabels?.length) return;
         const now = String(field.value ?? field.choiceLabels[0]?.value ?? "");
         menu.entries = field.choiceLabels.map((choice) => ({id: `item-kind:${choice.value}`, text: choice.text, icon: String(choice.value) === now ? "check" : "radio_button_unchecked"}));
