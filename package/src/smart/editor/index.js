@@ -1923,17 +1923,39 @@ class SfEditor extends EditorElement {
     }
 
     /**
-     * How many presses in a row this one is: a pointerdown's detail is 0 in
-     * Blink and Gecko (only WebKit counts there), so a double press is a
-     * second press near the first within the double-press time (the desk's
-     * E1 on 1.12.0: a double press on a ui-mail text gave no caret).
+     * How many presses in a row this one is, as the browser counts them. A
+     * pointerdown's detail is 0 in Blink and Gecko (only WebKit counts
+     * there), so a double press is finished by the dblclick, which every
+     * engine counts (onPageDoublePress; the desk's E1 on 1.12.0).
      */
     pressCount(event) {
-        const last = this.lastPress;
-        const near = last && event.timeStamp - last.at < 500 && Math.abs(event.clientX - last.x) <= 6 && Math.abs(event.clientY - last.y) <= 6;
-        const count = Math.max(event.detail || 0, near ? last.count + 1 : 1);
-        this.lastPress = {at: event.timeStamp, x: event.clientX, y: event.clientY, count};
-        return count;
+        return Math.max(event.detail || 0, 1);
+    }
+
+    /**
+     * A double press puts the caret at once (S4), where the second press of
+     * the two did not already (Blink and Gecko: the press chose one level
+     * deeper). Two single presses stay two: only the browser's dblclick,
+     * not a timer of the editor's, makes a double press.
+     */
+    onPageDoublePress(event) {
+        if (event.button !== 0 || !this.pageElement?.contains(event.target) || this.model.readOnly) return;
+        const active = this.ownerDocument.activeElement;
+        const field = event.target.closest?.("[data-sf-editor-field]");
+        if (field) {
+            if (active === field || field.contains(active)) return;
+            const owner = field.dataset.sfEditorOwner;
+            if (owner && owner !== this.model.selected) this.choose(owner);
+            field.focus({preventScroll: true});
+            setCaret(field, caretAt(this.ownerDocument, field, event.clientX, event.clientY));
+            return;
+        }
+        if (active?.isContentEditable && this.pageElement.contains(active) && (active === event.target || active.contains(event.target))) return;
+        this.onPagePointerDown({
+            button: 0, detail: 2, target: event.target, clientX: event.clientX, clientY: event.clientY,
+            metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey,
+            preventDefault: () => event.preventDefault(),
+        });
     }
 
     /** The drawn text parts of a site block's instance: the elements of its composed texts. */
@@ -4430,6 +4452,7 @@ class SfEditor extends EditorElement {
             if (this.pop && !event.target.closest?.(".sf-editor-pop")) this.closeCatalogue();
             if (this.pageElement?.contains(event.target)) this.onPagePointerDown(event);
         }, signal);
+        this.addEventListener("dblclick", (event) => this.onPageDoublePress(event), signal);
         this.addEventListener("pointermove", (event) => this.onPointerMove(event), {...signal, passive: true});
         this.addEventListener("pointerleave", () => {
             if (this.drag) return;

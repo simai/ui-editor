@@ -610,7 +610,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "0d385990a10f0dcfb76b9fb207ab32dd4bc636a38eee0c588c480d1da4772452"
+        "sha256": "e14961fafa372e341c0ec7af776b6c4dcabdfa440ddb523d3aa3f20218463fdc"
       },
       {
         "path": "src/smart/editor/js/model.mjs",

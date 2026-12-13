@@ -23,7 +23,7 @@ In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slot
 
 ui-mail order (letter page round 2): `printedStrict`. With it on, only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered (catalogue, library, /, Markdown, copies) only when `printedTypes` lists them, and a paragraph still goes in a host block's own text place. Off, nothing changes.
 
-Desk E1 on 1.12.0 (the ui-mail letter page): a double press on a text inside a host block puts the caret there at once in Chromium and Firefox too. A pointerdown's detail is 0 in Blink and Gecko (only WebKit counts there), so the editor counts the presses itself. The 1.2 probe double-presses a host block's text in all three engines.
+Desk E1 on 1.12.0 (the ui-mail letter page): a double press on a text inside a host block puts the caret there at once in Chromium and Firefox too. A pointerdown's detail is 0 in Blink and Gecko (only WebKit counts there), so the browser's dblclick finishes the double press there; two single presses stay two (S4's three presses in a host block hold). The 1.2 probe double-presses a host block's text in all three engines.
 
 ## Unreleased — 1.12.0
 
