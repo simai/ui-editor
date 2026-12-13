@@ -1847,6 +1847,15 @@ class SfEditor extends EditorElement {
                 this.canvasElement?.focus({preventScroll: true});
                 return;
             }
+            // The chosen part's control pressed beside its name: the caret goes in the name.
+            if (!event.target.closest?.("[data-sf-editor-field]")) {
+                const title = this.model.itemOf(handled)?.titleField;
+                if (title) {
+                    event.preventDefault();
+                    this.focusField(handled, title, "end");
+                }
+                return;
+            }
         }
         // A field typed in place (a table cell, code, a list item's text): on
         // its chosen block the browser puts the caret and focus keeps it.
