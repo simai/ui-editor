@@ -1950,10 +1950,10 @@ export class EditorModel {
      * «Колонки: 3» on two columns adds the third, a column to type in (the
      * 1.13.0 blocks study: it added an empty grid track nobody could reach);
      * fewer takes away only empty columns at the end, else the number stays
-     * the columns'. The widest screen's number counts.
+     * the columns'. The number chosen counts (a reset: the widest left).
      */
-    fitColumns(node) {
-        const value = node.props?.columns;
+    fitColumns(node, chosen) {
+        const value = Number.isFinite(Number(chosen)) && chosen !== null ? chosen : node.props?.columns;
         const numbers = (isBreakpointValue(value) ? Object.values(value) : [value]).map(Number).filter(Number.isFinite);
         if (!numbers.length) return;
         const wanted = Math.min(MAX_COLUMNS, Math.max(1, ...numbers));
@@ -1999,9 +1999,17 @@ export class EditorModel {
         for (const [type, manifest] of this.canvasRegistry.types) {
             const name = manifest?.renderer?.kind === "registered" ? manifest.renderer.name : null;
             if (!name || renderers.has(name)) continue;
-            const drawn = [...inPlaceFields(this.editorManifest(type)).values()].find((field) => field.constraints?.view === "drawn" && field.constraints?.inline === "plain");
+            const editor = this.editorManifest(type);
+            const drawn = [...inPlaceFields(editor).values()].find((field) => field.constraints?.view === "drawn" && field.constraints?.inline === "plain");
             if (!drawn) continue;
-            renderers.set(name, ({node}) => `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre></div>`);
+            // Its caption (a diagram's title, a formula's label: panel text)
+            // stands under the source, as the site shows it (the 1.13 blocks
+            // study: the fallback dropped it).
+            const caption = (editor?.fields ?? []).find((field) => field.plane === "props" && field.property?.type === "string" && !field.choices && field.visibility !== "hidden" && ["title", "label", "caption"].includes(field.key));
+            renderers.set(name, ({node}) => {
+                const words = caption ? String(node.props?.[caption.target ?? caption.key] ?? "").trim() : "";
+                return `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre>${words ? `<p class="sf-editor-drawn-caption">${escapeHtml(words)}</p>` : ""}</div>`;
+            });
             added = true;
         }
         if (added) this.canvasRegistry = {...this.canvasRegistry, renderers};
@@ -2182,7 +2190,7 @@ export class EditorModel {
         this.remember();
         Object.assign(node, next);
         for (const plane of ["props", "data"]) if (!(plane in next)) delete node[plane];
-        if (node.type === "layout.columns" && key === "columns") this.fitColumns(node);
+        if (node.type === "layout.columns" && key === "columns") this.fitColumns(node, value);
         this.changed("parameter", {id: node.id, key});
         return done();
     }

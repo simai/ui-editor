@@ -25,5 +25,5 @@ test("the keymap reads a keydown as the handler always did", () => {
 test("every key of the table is written once, in sf-kbd's notation", () => {
     const values = Object.values(KEYMAP);
     assert.equal(new Set(values).size, values.length);
-    for (const value of values) assert.match(value, /^((mod|alt|shift)\+)*([a-z]|up|down|backspace|delete|\\)$/u);
+    for (const value of values) assert.match(value, /^((mod|alt|shift)\+)*([a-z]|f[0-9]+|enter|up|down|backspace|delete|\\)$/u);
 });

@@ -1271,6 +1271,12 @@
     white-space: pre-wrap;
   }
 
+  .sf-editor-page .sf-editor-drawn > .sf-editor-drawn-caption {
+    margin: var(--sf-space-1\/2) 0 0;
+    color: var(--sf-on-surface-variant);
+    text-align: center;
+  }
+
   .sf-editor-toolbar[hidden] {
     display: none;
   }

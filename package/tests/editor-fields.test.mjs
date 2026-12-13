@@ -111,6 +111,29 @@ test("1.10.0 fields: a formula with no renderer on the site is drawn as its sour
     assert.equal(model.registry.renderers.has?.("content.math") ?? false, false);
 });
 
+test("1.13.0 fields: the formula drawn as its source keeps its label under it", async () => {
+    const {model, id} = modelWith("content.math");
+    assert.equal(model.setField(id, "source", "a^2").ok, true);
+    assert.equal(model.setParam(id, "label", "(1) <b>").ok, true);
+    const result = await Composition.render(model.toJSON(), {registry: model.canvasRegistry, preview: true, options: {embedded: true, unknown: "placeholder", editing: true, editorManifests: model.editorManifests}});
+    assert.match(result.html, /<\/pre><p class="sf-editor-drawn-caption">\(1\) &lt;b&gt;<\/p>/u);
+});
+
+test("1.13.0 columns: «Колонки: 3» on two columns adds the third; fewer takes away only empty ones", () => {
+    const {model, id} = modelWith("layout.columns");
+    const count = () => model.node(id).slots.columns.length;
+    const start = count();
+    assert.equal(model.setParam(id, "columns", start + 1, "md").ok, true);
+    assert.equal(count(), start + 1);
+    assert.equal(model.setParam(id, "columns", start, "md").ok, true);
+    assert.equal(count(), start, "an empty last column goes");
+    const last = model.node(id).slots.columns.at(-1);
+    model.select(last.slots.default[0].id);
+    model.setField(last.slots.default[0].id, "content", [{type: "text", value: "kept"}]);
+    model.setParam(id, "columns", start - 1, "md");
+    assert.equal(count(), start, "a column with text stays");
+});
+
 test("1.10.0 fields: drawn for editing, the Framework marks the table and the code the editor types in", async () => {
     const {model, id} = modelWith("content.table");
     model.select(id);
@@ -121,4 +144,30 @@ test("1.10.0 fields: drawn for editing, the Framework marks the table and the co
     assert.match(result.html, /data-sf-composition-field="code"/u);
     assert.ok(model.fieldAt(code, "code"));
     assert.deepEqual(blankValue(model.fieldAt(id, "rows").field).length, 2);
+});
+
+const hasItems = typeof Composition.slotItems === "function";
+
+test("1.13.0 in-place actions: a step's bar inserts, moves, renames and removes within its limits", {skip: !hasItems && "the pinned core runtime has no slotItems (core.runtime 1.89.0)"}, () => {
+    const {model, id} = modelWith("content.steps");
+    const first = model.node(id).slots.steps[0].id;
+    const item = model.itemOf(first);
+    assert.equal(item.titleField, "title");
+    assert.equal(item.can.back, false, "the first step goes no further back");
+    const made = model.itemAction(first, "after");
+    assert.equal(made.ok, true);
+    assert.deepEqual(model.node(id).slots.steps.map((step) => step.id), [first, made.id]);
+    assert.equal(model.itemAction(made.id, "back").ok, true);
+    assert.deepEqual(model.node(id).slots.steps.map((step) => step.id), [made.id, first]);
+    assert.equal(model.itemAction(first, "kind", "done").ok, true);
+    assert.equal(model.itemAction(first, "remove").ok, true);
+    assert.equal(model.itemOf(made.id).can.remove, model.itemOf(made.id).min < 1, "the last step stays when one is required");
+});
+
+test("1.13.0 in-place actions: a column added from its bar counts in «Колонки»", {skip: !hasItems && "the pinned core runtime has no slotItems (core.runtime 1.89.0)"}, () => {
+    const {model, id} = modelWith("layout.columns");
+    const first = model.node(id).slots.columns[0].id;
+    const start = model.node(id).slots.columns.length;
+    assert.equal(model.itemAction(first, "after").ok, true);
+    assert.equal(model.node(id).props.columns.md, start + 1);
 });

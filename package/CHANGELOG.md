@@ -12,6 +12,15 @@ Owner remarks 10–12 of 2026-12-12 (the blocks study, docs/studies/round-1.13/b
 - A panel or quick field commits to the block it was drawn for: words typed in a button's quick field and left by a press on another block stay with that button (remark 12).
 - / finds a block named in two words typed whole («/пустое место»); a space that leaves nothing found closes the list, so a slash in running text stays text (remark 11).
 
+In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slotItems` and `typeRun`, read when the page's runtime has them):
+
+- A part of a block that its place declares an item (a tab, a step, a question, a card, a list item, a column) has its own bar over it: insert before or after, move back or forward, rename, its kind (a step's), duplicate, remove. An action the limits forbid is drawn off with its reason (the least, the most, the edge); each action is one undo step and is said in the live region. Mod+Enter and Shift+Mod+Enter insert after and before, F2 renames.
+- A press on a tab's button chooses that tab; a second press puts the caret in its name. A new tab comes named «Вкладка N», the name chosen so typing replaces it.
+- A new block that opens with a named part (steps, a question, a card) starts in that part's name; a question's name takes spaces in its summary.
+- A button's words are typed on the canvas, where core.runtime 1.89.0 draws them: the placeholder word is chosen, so the first key replaces it and nothing is stored before (choosing, not emptying, keeps WebKit's first letter).
+- «Колонки: N» and the columns stay one number: more adds columns to type in, fewer takes away only empty ones at the end; a column added from its bar counts.
+- A formula or a diagram drawn as its source (no renderer on the site) keeps its label or title under it.
+
 ## Unreleased — 1.12.0
 
 - Desk round 1 return (R1-R3): a typed table cell is filled with the alpha scale's state step 8 (`--sf-primary-50--alfa-8`), not a mix of the editor's own; ↓ out of a code block at the page's end leaves the caret in the new line in Firefox and WebKit too (the watch that gives a redrawn code block its focus back took it from the new line); on a phone /кнопка opens the block's settings drawer with the caret in its words, since the gear row is not drawn there.
