@@ -19,7 +19,7 @@ import {relative as relativePath, sep as pathSep, join as joinOut} from 'node:pa
 import {existsSync as existsOut, readFileSync as readOut, statSync as statOut} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {existsSync} from 'node:fs';
-import {chromium, firefox, webkit} from 'playwright';
+import {chromium} from 'playwright';
 
 if (!process.argv[2]) throw new Error('Build output root is required');
 const out = resolve(process.argv[2]);
@@ -94,8 +94,8 @@ const chooseAt = async (page, x, y) => {
   await page.waitForTimeout(120);
 };
 try {
-  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT, ready = '#editor [data-sf-composition-id="p1"]', on = browser} = {}) => {
-    const page = await on.newPage({viewport: {width: 1400, height: 900}, reducedMotion});
+  const open = async ({lang = 'en', dir = 'ltr', rights = null, reducedMotion = 'no-preference', source = DOCUMENT, ready = '#editor [data-sf-composition-id="p1"]'} = {}) => {
+    const page = await browser.newPage({viewport: {width: 1400, height: 900}, reducedMotion});
     page.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) errors.push(error.message); });
     // A secure page: the renderers hash with crypto.subtle, which a blank page lacks.
     const markup = `<!doctype html><html class="theme-light" lang="${lang}" dir="${dir}"><head><meta charset="utf-8"></head><body style="margin:0;height:100vh"><div id="box" style="height:100vh"></div></body></html>`;
@@ -133,22 +133,6 @@ try {
     return null;
   };
   const childIds = (document, id) => (find(document.root, id)?.slots?.default ?? []).map((node) => node.id);
-
-  // S4's double press puts the caret at once, on a text nested in a section
-  // too, in every engine: a pointerdown's detail is 0 in Blink and Gecko, so
-  // the editor counts the presses itself (desk E1 on 1.12.0, ui-mail letter).
-  for (const [name, engine] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]]) {
-    const own = name === 'chromium' ? browser : await engine.launch().catch(() => null);
-    if (!own) { note({case: `double press: ${name} is installed`, got: 'no browser'}); continue; }
-    const page = await open({on: own});
-    const box = await page.locator('#editor [data-sf-composition-id="p2"]').boundingBox();
-    await page.mouse.dblclick(box.x + 30, box.y + box.height / 2);
-    await page.waitForTimeout(300);
-    const typing = await page.evaluate(() => ({id: document.getElementById('editor').model.typing?.id ?? null, editable: document.activeElement?.isContentEditable ?? false}));
-    check(`double press on a nested paragraph types at once (${name})`, typing.id === 'p2' && typing.editable, typing);
-    await page.close();
-    if (own !== browser) await own.close();
-  }
   const box = (page, id) => page.locator(`#editor [data-sf-composition-id="${id}"]`).first().boundingBox();
   const state = (page) => page.evaluate(() => {
     const editor = document.getElementById('editor');

@@ -21,6 +21,8 @@ In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slot
 - «Колонки: N» and the columns stay one number: more adds columns to type in, fewer takes away only empty ones at the end; a column added from its bar counts.
 - A formula or a diagram drawn as its source (no renderer on the site) keeps its label or title under it.
 
+Desk E1 on 1.12.0 (the ui-mail letter page): a double press on a text inside a host block puts the caret there at once in Chromium and Firefox too. A pointerdown's detail is 0 in Blink and Gecko (only WebKit counts there), so the editor counts the presses itself. The 1.2 probe double-presses a host block's text in all three engines.
+
 ## Unreleased — 1.12.0
 
 - Desk round 1 return (R1-R3): a typed table cell is filled with the alpha scale's state step 8 (`--sf-primary-50--alfa-8`), not a mix of the editor's own; ↓ out of a code block at the page's end leaves the caret in the new line in Firefox and WebKit too (the watch that gives a redrawn code block its focus back took it from the new line); on a phone /кнопка opens the block's settings drawer with the caret in its words, since the gear row is not drawn there.

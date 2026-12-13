@@ -24,7 +24,7 @@ import {relative as relativePath, sep as pathSep, join as joinOut} from 'node:pa
 import {existsSync as existsOut, readFileSync as readOut, statSync as statOut} from 'node:fs';
 import {resolve, join} from 'node:path';
 import {existsSync, readFileSync} from 'node:fs';
-import {chromium} from 'playwright';
+import {chromium, firefox, webkit} from 'playwright';
 
 if (!process.argv[2]) throw new Error('Build output root is required');
 const out = resolve(process.argv[2]);
@@ -117,8 +117,8 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const END = MOD === 'Meta' ? 'Meta+ArrowRight' : 'End';
 
 /** A page with sf-editor; `defer` names parts whose script comes only when the probe adds it (a lazy part being fetched). */
-async function open({doc = HOME, lang = 'en', viewport = {width: 1400, height: 900}, theme = 'light', defer = [], host = null} = {}) {
-  const tab = await browser.newPage({viewport, colorScheme: theme});
+async function open({doc = HOME, lang = 'en', viewport = {width: 1400, height: 900}, theme = 'light', defer = [], host = null, on = browser} = {}) {
+  const tab = await on.newPage({viewport, colorScheme: theme});
   tab.errors = [];
   tab.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) tab.errors.push(error.message); });
   tab.on('console', (message) => { if (message.type() === 'error' && /TypeError|insertBefore/u.test(message.text())) tab.errors.push(message.text().split('\n')[0]); });
@@ -525,6 +525,32 @@ try {
   });
 
   // ---------------------------------------------------------------- page settings
+  // S4's double press puts the caret at once, on a text inside a host block
+  // too (the first press of the two chooses the host block), in every
+  // engine: a pointerdown's detail is 0 in Blink and Gecko, so the editor
+  // counts the presses itself (desk E1 on 1.12.0, the ui-mail letter page).
+  await scenario('double-press', async () => {
+    for (const [name, engine] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]]) {
+      const own = name === 'chromium' ? browser : await engine.launch().catch(() => null);
+      if (!own) { check(`double press: ${name} is installed`, false, null); continue; }
+      const tab = await open({doc: SPLIT_PAGE, host: {types: [SPLIT], words: {}}, on: own});
+      const at = await box(tab, 'hp');
+      await tab.mouse.click(at.x + 20, at.y + at.height / 2);
+      await settle(tab, 700);
+      const single = await model(tab);
+      check(`double press (${name}): one press on the hero's text chooses the hero, as S4`, single.selected === 'hero' && !single.typing, single.selected);
+      await tab.keyboard.press('Escape');
+      await tab.mouse.click(5, 5);
+      await settle(tab, 300);
+      await tab.mouse.dblclick(at.x + 20, at.y + at.height / 2);
+      await settle(tab, 300);
+      const twice = await tab.evaluate(() => ({typing: document.getElementById('editor').model.typing?.id ?? null, editable: document.activeElement?.isContentEditable ?? false}));
+      check(`double press (${name}): a double press on the hero's text types there at once`, twice.typing === 'hp' && twice.editable, twice);
+      check(`double press (${name}): no page errors`, tab.errors.length === 0, tab.errors.slice(0, 3));
+      await tab.close();
+      if (own !== browser) await own.close();
+    }
+  });
   await scenario('page', async () => {
     const tab = await open();
     await tab.evaluate(() => document.getElementById('editor').choose(null));
