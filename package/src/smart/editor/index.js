@@ -1834,6 +1834,20 @@ class SfEditor extends EditorElement {
         // press puts the caret at once.
         // An empty line has nothing to choose: a press on it types (S3 start line).
         const direct = (id) => event.detail > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
+        // A part's control drawn outside the part (a tab's button): the
+        // press chooses that part at once, its bar shows (in-place actions:
+        // the person looks at the tab, not at the tabs); the tabs runtime
+        // shows its panel on the click. A press on the chosen one types.
+        const handle = event.target.closest?.(`[${HANDLE}]`);
+        const handled = handle && this.pageElement?.contains(handle) ? handle.getAttribute(HANDLE) : "";
+        if (handled && this.model.node(handled) && !this.model.lockOf(handled)) {
+            if (handled !== this.model.selected) {
+                event.preventDefault();
+                this.choose(handled);
+                this.canvasElement?.focus({preventScroll: true});
+                return;
+            }
+        }
         // A field typed in place (a table cell, code, a list item's text): on
         // its chosen block the browser puts the caret and focus keeps it.
         const field = event.target.closest?.("[data-sf-editor-field]");
@@ -1842,18 +1856,6 @@ class SfEditor extends EditorElement {
             if (direct(owner) || this.fieldFocus?.id === owner) return;
             event.preventDefault();
             this.choose(this.model.pressTarget(owner) ?? owner);
-            this.canvasElement?.focus({preventScroll: true});
-            return;
-        }
-        // A part's control drawn outside the part (a tab's button): the
-        // press chooses that part at once, its bar shows (in-place actions:
-        // the person looks at the tab, not at the tabs); the tabs runtime
-        // shows its panel on the click. A press on the chosen one types.
-        const handle = event.target.closest?.(`[${HANDLE}]`);
-        const handled = handle && this.pageElement?.contains(handle) ? handle.getAttribute(HANDLE) : "";
-        if (handled && this.model.node(handled) && !this.model.lockOf(handled)) {
-            if (handled === this.model.selected) return;
-            this.choose(handled);
             this.canvasElement?.focus({preventScroll: true});
             return;
         }
