@@ -1846,13 +1846,14 @@ class SfEditor extends EditorElement {
             return;
         }
         // A part's control drawn outside the part (a tab's button): the
-        // press chooses that part, as S4 does for blocks; the tabs runtime
-        // shows its panel on the click.
+        // press chooses that part at once, its bar shows (in-place actions:
+        // the person looks at the tab, not at the tabs); the tabs runtime
+        // shows its panel on the click. A press on the chosen one types.
         const handle = event.target.closest?.(`[${HANDLE}]`);
         const handled = handle && this.pageElement?.contains(handle) ? handle.getAttribute(HANDLE) : "";
         if (handled && this.model.node(handled) && !this.model.lockOf(handled)) {
             if (handled === this.model.selected) return;
-            this.choose(this.model.pressTarget(handled) ?? handled);
+            this.choose(handled);
             this.canvasElement?.focus({preventScroll: true});
             return;
         }
