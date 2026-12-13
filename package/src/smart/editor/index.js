@@ -666,6 +666,13 @@ class SfEditor extends EditorElement {
         }
         this.decorate(hidden);
         this.wireFields();
+        // A field drawn inside an element that draws itself a moment later
+        // (a button's words in sf-button's text slot, core.runtime 1.89.0)
+        // is made typeable once it stands.
+        for (const name of new Set([...page.querySelectorAll(":not(:defined)")].map((element) => element.localName))) {
+            customElements.whenDefined(name).then(() => requestAnimationFrame(() => this.pageElement === page && this.wireFields()));
+        }
+        requestAnimationFrame(() => this.pageElement === page && this.wireFields());
         this.placeOverlays();
         if (this.pendingField) {
             const {id, path, at} = this.pendingField;
@@ -2124,6 +2131,7 @@ class SfEditor extends EditorElement {
         if (!element) return false;
         element.focus({preventScroll: true});
         setCaret(element, "end");
+        this.choosePlaceholder(element);
         return true;
     }
 
@@ -2199,6 +2207,25 @@ class SfEditor extends EditorElement {
             if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
         });
         this.say(this.sfWord(`item-done-${op}`, {vars: {item: noun}}));
+    }
+
+    /**
+     * A field showing the page's word for it, not a value (a button with no
+     * words yet: «Кнопка», marked data-sf-composition-placeholder) has that
+     * word chosen, so the first key replaces it and nothing is stored until
+     * then. Choosing it, not emptying it, keeps WebKit's first letter (the
+     * desk's caveat on core.runtime 1.89.0).
+     */
+    choosePlaceholder(element) {
+        const word = element?.getAttribute?.("data-sf-composition-placeholder");
+        if (word === null || word === undefined || element.textContent !== word) return false;
+        const selection = this.ownerDocument.getSelection();
+        if (!selection) return false;
+        const range = this.ownerDocument.createRange();
+        range.selectNodeContents(element);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return true;
     }
 
     /** The caret in a part's name, its words chosen: what is typed replaces them. */
@@ -3227,8 +3254,9 @@ class SfEditor extends EditorElement {
     typeInInserted({line = false} = {}) {
         if (this.model.typing) return;
         const id = this.model.selected;
-        this.afterDraw(() => {
+        this.afterDraw(() => requestAnimationFrame(() => {
             if (this.model.typing || this.model.selected !== id || this.session) return;
+            this.wireFields();
             if (id && this.focusFirstField(id)) return;
             // An empty box (a section, columns, a card) gets a line in its
             // first empty place that takes text, typed in (owner remark 7,
@@ -3246,7 +3274,7 @@ class SfEditor extends EditorElement {
                 if (place?.parent) return void this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
             }
             if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
-        });
+        }));
     }
 
     /**
@@ -4424,6 +4452,11 @@ class SfEditor extends EditorElement {
             this.fieldTyped = {element, at: this.fieldCaret()?.at ?? "end", until: performance.now() + 400};
             this.watchFieldCaret();
             this.onFieldInput(element);
+        }, {...signal, capture: true});
+        // A placeholder word is replaced by the first key wherever the caret stood in it.
+        this.addEventListener("beforeinput", (event) => {
+            const element = event.target.closest?.("[data-sf-editor-field][data-sf-composition-placeholder]");
+            if (element && this.pageElement?.contains(element)) this.choosePlaceholder(element);
         }, {...signal, capture: true});
         this.addEventListener("focusin", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
