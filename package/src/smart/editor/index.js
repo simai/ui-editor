@@ -3182,8 +3182,30 @@ class SfEditor extends EditorElement {
         const result = this.model.insert(choice, place);
         if (result.ok) this.remember(item ?? choice);
         const done = this.run(result, "inserted-text");
-        if (result.ok) this.typeInInserted();
+        if (result.ok && !this.nameFirst(this.model.selected)) this.typeInInserted();
         return done;
+    }
+
+    /**
+     * A new block that is, or opens with, a named part (steps, a question, a
+     * card; in-place actions 1.13.0) starts in that part's name: what is
+     * typed next titles it, its body comes after. False when it has none.
+     */
+    nameFirst(id) {
+        const node = id ? this.model.node(id) : null;
+        if (!node) return false;
+        const first = (entry) => Object.values(entry.slots ?? {}).find((list) => list.length)?.[0] ?? null;
+        const part = [node, first(node)].find((entry) => entry && this.model.itemOf(entry.id)?.titleField);
+        const title = part ? this.model.itemOf(part.id).titleField : null;
+        if (!part || title === "label") return false;
+        this.model.finishTyping();
+        this.model.typing = null;
+        this.model.selected = part.id;
+        this.redraw();
+        this.afterDraw(() => {
+            if (!this.focusName(part.id, title) && this.model.typingTarget) this.typeInInserted();
+        });
+        return true;
     }
 
     /**
