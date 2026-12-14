@@ -2233,10 +2233,14 @@ class SfEditor extends EditorElement {
         return event.key === keys[0] ? -1 : event.key === keys[1] ? 1 : 0;
     }
 
-    /** An item action's name: an add or a move names its axis («Левее», «Добавить ниже»), the rest are plain. */
+    /** An item action's name: an add or a move names its axis («Левее», «Добавить ниже»), a side as the reader sees it; the rest are plain. */
     itemOpWord(op, item) {
         const axial = op === "before" || op === "after" || op === "back" || op === "forward";
-        return this.sfWord(axial ? `item-${op}-${item?.axis === "inline" ? "inline" : "block"}` : `item-${op}`);
+        if (!axial) return this.sfWord(`item-${op}`);
+        const inline = item?.axis === "inline";
+        // «Левее» and «Правее» name a side: right to left, back is to the right.
+        const side = inline && this.isRtl && (op === "back" || op === "forward") ? (op === "back" ? "forward" : "back") : op;
+        return this.sfWord(`item-${side}-${inline ? "inline" : "block"}`);
     }
 
     /** Shift+F10 or the menu key: the focus on the part's bar, its first action that stands. */
