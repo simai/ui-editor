@@ -112,10 +112,12 @@ export function renderEditorTemplate(component) {
                         </div>
                         ${toolbar(component, view, w)}
                         ${tableBar(component, w)}
-                        ${itemBar(component, w)}
+                        ${layout === "phone" ? html`<div class="sf-editor-itembar" hidden></div>` : itemBar(component, w)}
+                        ${layout === "phone" ? nothing : itemAppend(component, w)}
                     </div>
                     ${pathBar(component, view, w)}
-                    ${layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
+                    ${layout === "phone" && component.itemFocus() ? itemBar(component, w, {docked: true})
+                        : layout === "phone" && view.selected && !view.readOnly && !component.builder && !view.model.typing ? phoneActions(component, view, w) : nothing}
                 </div>
                 ${wide && !component.closedPanels?.right ? right(component, view, w) : nothing}
             </div>
@@ -529,7 +531,9 @@ function toolbar(component, view, w) {
     // One state with + and the grip: the chosen block or the one typed in (remark 2).
     const id = component.chromeBlock();
     const node = id ? {id} : null;
-    const show = node && !view.lock && !component.drag;
+    // The gear yields while a part's own bar stands (one chrome at a time,
+    // 1.13.0): the part's actions are there, the block's settings in the panel.
+    const show = node && !view.lock && !component.drag && !component.itemFocus();
     // A block with nothing to set keeps its gear in place, off, and says why (remark 10).
     const none = show && !component.hasSettings(node.id);
     const title = none ? w("gear-none", {block: component.typeLabel(component.model.node(node.id)?.type)}) : w("gear-label");
@@ -604,7 +608,7 @@ function tableBar(component, w) {
  * Four groups: insert, move, name and kind with a copy, removal. An action
  * that does not stand now stays seen, off, its title saying why.
  */
-function itemBar(component, w) {
+function itemBar(component, w, {docked = false} = {}) {
     const item = component.itemFocus();
     if (!item) return html`<div class="sf-editor-itembar" hidden></div>`;
     const noun = component.itemNoun(item);
@@ -619,8 +623,8 @@ function itemBar(component, w) {
     const why = (op) => (op === "remove" ? w("item-why-min", {item: noun}) : op === "back" || op === "forward" ? w("item-why-edge") : w("item-why-max", {item: noun}));
     const button = (op) => {
         const off = !item.can[op];
-        const label = `${word(op)}${component.itemKeyHint(op)}`;
-        return html`<sf-button-icon size="1/3" appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off}
+        const label = `${word(op)}${component.itemKeyHint(op, item)}`;
+        return html`<sf-button-icon size=${docked ? "1" : "1/3"} appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off}
             data-item-op=${op} aria-label=${off ? `${word(op)}: ${why(op)}` : label} title=${off ? `${word(op)}: ${why(op)}` : label}
             @pointerdown=${keep} @mousedown=${keep} @click=${(event) => (op === "kind" ? component.openKindMenu(item.id, event.currentTarget) : component.onItem(op))}></sf-button-icon>`;
     };
@@ -629,11 +633,33 @@ function itemBar(component, w) {
     const sep = html`<span class="sf-editor-tablebar-sep" aria-hidden="true"></span>`;
     const name = w("item-bar-label", {item: noun, at: String(item.position + 1), of: String(item.count)});
     return html`
-        <div class="sf-editor-itembar" role="toolbar" aria-label=${name} data-axis=${item.axis} data-for=${item.id}>
+        <div class=${docked ? "sf-editor-itembar sf-editor-itembar--docked" : "sf-editor-itembar"} role="toolbar" aria-label=${name} data-axis=${item.axis} data-for=${item.id}
+             @keydown=${(event) => component.onItemBarKey(event)}>
             ${group(["before", "after"])}${sep}
             ${group(["back", "forward"])}${sep}
             ${group(["rename", "kind", "duplicate"])}${sep}
             ${group(["remove"])}
+        </div>`;
+}
+
+/**
+ * The trailing + after a collection's last part (1.13.0, the coordinator's
+ * order of 2026-12-14): a new part at the end, as «add after» on the last
+ * one; drawn while a part of the collection is chosen or typed in, off at
+ * the place's max with its title saying why.
+ */
+function itemAppend(component, w) {
+    const item = component.itemFocus();
+    if (!item || item.can.after === undefined) return html`<div class="sf-editor-item-append" hidden></div>`;
+    const noun = component.itemNoun(item);
+    const last = component.model.itemOf(item.ids.at(-1)) ?? item;
+    const off = !last.can.after;
+    const label = off ? `${w("item-append", {item: noun})}: ${w("item-why-max", {item: noun})}` : w("item-append", {item: noun});
+    return html`
+        <div class="sf-editor-item-append" data-for=${item.ids.at(-1)} data-axis=${item.axis}>
+            <sf-button-icon size="1/3" appearance="outline" scheme="on-surface-variant" icon="add" ?disabled=${off} aria-label=${label} title=${label}
+                            @pointerdown=${(event) => event.preventDefault()} @mousedown=${(event) => event.preventDefault()}
+                            @click=${() => component.onItem("after", undefined, item.ids.at(-1))}></sf-button-icon>
         </div>`;
 }
 

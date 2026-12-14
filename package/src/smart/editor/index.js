@@ -445,6 +445,7 @@ class SfEditor extends EditorElement {
         const rows = [
             ["barKeys", ".sf-editor-bar", ":scope > .sf-editor-bar-start > sf-button-icon, :scope > .sf-editor-bar-start > sf-button, :scope > .sf-editor-bar-end > sf-button-icon, :scope > .sf-editor-bar-end > sf-button"],
             ["toolbarKeys", ".sf-editor-toolbar", "sf-button, sf-button-icon"],
+            ["itemKeys", ".sf-editor-itembar:not([hidden])", "sf-button-icon"],
         ];
         for (const [field, selector, items] of rows) {
             const row = this.querySelector(selector);
@@ -1430,6 +1431,7 @@ class SfEditor extends EditorElement {
         this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
         this.placeTableBar(canvas, box);
         this.placeItemBar(canvas, box);
+        this.placeItemAppend(canvas, box);
         this.placeHint(gutter, gutterTarget, canvas, box);
     }
 
@@ -2195,18 +2197,57 @@ class SfEditor extends EditorElement {
         return own && own !== item.labelKey ? own : this.typeLabel(item.type);
     }
 
-    /** The key of an action, after its name in the button's title. */
-    itemKeyHint(op) {
-        const key = {before: KEYMAP.itemBefore, after: KEYMAP.itemAfter, back: KEYMAP.up, forward: KEYMAP.down, rename: KEYMAP.rename, duplicate: KEYMAP.duplicate, remove: KEYMAP.remove}[op];
+    /** The key of an action, after its name in the button's title: a row's parts move with Alt+← →. */
+    itemKeyHint(op, item = null) {
+        const inline = item?.axis === "inline";
+        const back = inline ? (this.isRtl ? "alt+right" : "alt+left") : KEYMAP.up;
+        const forward = inline ? (this.isRtl ? "alt+left" : "alt+right") : KEYMAP.down;
+        const key = {before: KEYMAP.itemBefore, after: KEYMAP.itemAfter, back, forward, rename: KEYMAP.rename, duplicate: KEYMAP.duplicate, remove: KEYMAP.remove}[op];
         if (!key) return "";
         const mac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "");
-        const names = {mod: mac ? "⌘" : "Ctrl", shift: mac ? "⇧" : "Shift", alt: mac ? "⌥" : "Alt", enter: "↵", up: "↑", down: "↓", backspace: "⌫", f2: "F2", d: "D"};
+        const names = {mod: mac ? "⌘" : "Ctrl", shift: mac ? "⇧" : "Shift", alt: mac ? "⌥" : "Alt", enter: "↵", up: "↑", down: "↓", left: "←", right: "→", backspace: "⌫", f2: "F2", d: "D"};
         return ` (${key.split("+").map((part) => names[part] ?? part.toUpperCase()).join(mac ? "" : "+")})`;
     }
 
-    /** One action of the item bar or its keys, one undo step, said in the status line. */
-    onItem(op, value) {
+    /**
+     * Alt+arrows along a part's collection (1.13.0): -1 back, 1 forward, 0
+     * for another key. ↑ ↓ for a column of parts, ← → for a row (turned
+     * over right to left); with Shift while a text has the caret, as a
+     * typed block moves, so Alt+← → still walk the words there.
+     */
+    itemStep(event, item) {
+        if (!event.altKey || event.metaKey || event.ctrlKey) return 0;
+        const target = event.target;
+        const inText = Boolean(target?.isContentEditable || target?.closest?.("input, textarea"));
+        if (event.shiftKey !== inText) return 0;
+        const keys = item.axis === "inline" ? (this.isRtl ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"]) : ["ArrowUp", "ArrowDown"];
+        return event.key === keys[0] ? -1 : event.key === keys[1] ? 1 : 0;
+    }
+
+    /** Shift+F10 or the menu key: the focus on the part's bar, its first action that stands. */
+    focusItemBar() {
+        const bar = this.querySelector(".sf-editor-itembar:not([hidden])");
+        const buttons = bar ? [...bar.querySelectorAll("sf-button-icon")].map((host) => host.querySelector(":scope > button")).filter(Boolean) : [];
+        const first = buttons.find((button) => !button.disabled) ?? buttons[0];
+        if (!first) return false;
+        first.focus({preventScroll: true});
+        return true;
+    }
+
+    /** Escape in the part's bar: the focus back on the part, its name when it has one in the page. */
+    onItemBarKey(event) {
+        if (event.key !== "Escape") return;
         const item = this.itemFocus();
+        event.preventDefault();
+        event.stopPropagation();
+        if (item && this.model.selected !== item.id) this.choose(item.id);
+        this.canvasElement?.focus({preventScroll: true});
+    }
+
+    /** One action of the item bar or its keys, one undo step, said in the status line; `at`, another part of the same collection (the trailing +). */
+    onItem(op, value, at = null) {
+        const focus = this.itemFocus();
+        const item = at && focus ? this.model.itemOf(at) : focus;
         if (!item) return;
         const noun = this.itemNoun(item);
         if (op === "rename") {
@@ -2333,6 +2374,33 @@ class SfEditor extends EditorElement {
             insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
         });
         bar.dataset.side = spot.side;
+    }
+
+    /** The trailing + just after the collection's last part: beside it in a row, under it in a column. */
+    placeItemAppend(canvas, box) {
+        const plus = this.querySelector(".sf-editor-canvas > .sf-editor-item-append");
+        if (!plus || plus.hidden) return;
+        const id = plus.dataset.for;
+        const page = this.pageElement;
+        const target = (id && page ? page.querySelector(`[${HANDLE}="${cssEscape(id)}"]`) : null) ?? (id ? this.blockElement(id) : null);
+        if (!target || !canvas || !box || !plus.offsetWidth) {
+            plus.style.visibility = "hidden";
+            return;
+        }
+        const rect = target.getBoundingClientRect();
+        const width = plus.offsetWidth;
+        const height = plus.offsetHeight;
+        const gap = this.space("--sf-space-1\\/4");
+        const inline = plus.dataset.axis === "inline";
+        let left = inline ? (this.isRtl ? rect.left - gap - width : rect.right + gap) : (this.isRtl ? rect.right - width : rect.left);
+        let top = inline ? rect.top + (rect.height - height) / 2 : rect.bottom + gap;
+        left = Math.min(Math.max(left, box.left), box.right - width);
+        top = Math.min(Math.max(top, box.top), box.bottom - height);
+        Object.assign(plus.style, {
+            visibility: "visible",
+            insetBlockStart: `${top - box.top + canvas.scrollTop}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - left - width : left - box.left) + canvas.scrollLeft}px`,
+        });
     }
 
     /** What is typed in a field goes into the Document at its path (one undo step per run of typing). */
@@ -2722,7 +2790,7 @@ class SfEditor extends EditorElement {
         if (event.defaultPrevented || event.isComposing) return;
         const mod = event.metaKey || event.ctrlKey;
         const key = event.key;
-        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop");
+        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append");
         if (this.pop && this.onCatalogueKey(event)) return;
         if (this.helpOpen && key === "Escape") {
             event.preventDefault();
@@ -2759,6 +2827,22 @@ class SfEditor extends EditorElement {
             return;
         }
         if (inPanel) return;
+        // A chosen or typed-in part (a tab, a step, a column): Shift+F10 or the
+        // menu key goes into its bar; Alt+arrows along its collection move it
+        // (with Shift while its text has the caret, as for any block).
+        const part = this.itemFocus();
+        if (part && (key === "ContextMenu" || (event.shiftKey && key === "F10")) && this.focusItemBar()) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+        const along = part ? this.itemStep(event, part) : 0;
+        if (along) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.onItem(along < 0 ? "back" : "forward");
+            return;
+        }
         if (event.target.closest?.("[data-sf-editor-field]")) return this.onFieldKey(event);
         if (this.session) return this.onTypingKey(event);
         const id = this.model.selected;
