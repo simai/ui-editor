@@ -1331,3 +1331,59 @@ test("search puts the block whose own name holds the words before one its keywor
     ];
     assert.deepEqual(searchItems(items, "список").map((item) => item.type), ["content.list", "form.select", "content.code"]);
 });
+
+test("a table's value per column: align and widths follow the columns, one per column (1.14.0)", async () => {
+    const {readColumns, shiftColumns, columnValue, columnBlank} = await import("../src/smart/editor/js/fields.mjs");
+    assert.deepEqual(readColumns(undefined, 3), [null, null, null]);
+    assert.deepEqual(readColumns("center", 2), ["center", "center"]);
+    assert.deepEqual(readColumns([10], 3), [10, null, null]);
+    assert.deepEqual(shiftColumns([10, 20, 30], 3, {op: "column-after", column: 1}), [10, 20, 20, 30]);
+    assert.deepEqual(shiftColumns([10, 20, 30], 3, {op: "column-before", column: 0}), [10, 10, 20, 30]);
+    assert.deepEqual(shiftColumns(["start", "end"], 2, {op: "column-remove", column: 0}), ["end"]);
+    assert.equal(shiftColumns(undefined, 2, {op: "column-after", column: 0}), undefined);
+    assert.deepEqual(shiftColumns(40, 2, {op: "column-after", column: 0}), [40, 40, 40]);
+    const align = {choices: ["start", "center", "end"]};
+    const widths = {constraints: {min: 1, max: 100}};
+    assert.equal(columnValue(align, "center"), "center");
+    assert.equal(columnValue(align, "left"), null);
+    assert.equal(columnValue(widths, "40"), 40);
+    assert.equal(columnValue(widths, 0), null);
+    assert.equal(columnValue(widths, "4.5"), null);
+    assert.equal(columnBlank(align, 3), "start");
+    assert.equal(columnBlank(widths, 3), 33);
+});
+
+test("1.14.0: a table's align and widths are edited per column, never in the panel form, and follow added and removed columns", () => {
+    const doc = page();
+    const area = doc.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push({id: "t1", type: "content.table", data: {rows: [[t("Plan"), t("Price")], [t("Basic"), t("10")]]}});
+    const model = editor({document: doc});
+    const keys = model.fields("t1").map((field) => field.key);
+    assert.ok(!keys.includes("align") && !keys.includes("widths"), keys.join(","));
+    const columns = Object.fromEntries(model.columnValues("t1").map((entry) => [entry.key, entry]));
+    assert.deepEqual(columns.align.values, [null, null]);
+    assert.deepEqual(columns.align.shown, ["start", "start"]);
+    assert.deepEqual(columns.widths.shown, [50, 50]);
+    assert.equal(model.setColumnValue("t1", "align", 1, "end").ok, true);
+    assert.deepEqual(model.node("t1").props.align, ["start", "end"]);
+    assert.equal(model.setColumnValue("t1", "widths", 0, "70").ok, true);
+    assert.deepEqual(model.node("t1").props.widths, [70, 50]);
+    assert.equal(model.setColumnValue("t1", "widths", 0, 0).reason, "invalid");
+    assert.equal(model.setColumnValue("t1", "align", 5, "end").reason, "unknown");
+    valid(model);
+    // A column added after the second takes its values; one removed takes its own along.
+    assert.equal(model.editTableField("t1", "rows", {op: "column-after", column: 1}).ok, true);
+    assert.deepEqual(model.node("t1").props.align, ["start", "end", "end"]);
+    assert.deepEqual(model.node("t1").props.widths, [70, 50, 50]);
+    valid(model);
+    assert.equal(model.editTableField("t1", "rows", {op: "column-remove", column: 0}).ok, true);
+    assert.deepEqual(model.node("t1").props.widths, [50, 50]);
+    assert.deepEqual(model.node("t1").props.align, ["end", "end"]);
+    valid(model);
+    // One undo per step; reset takes the values out.
+    model.undo();
+    assert.deepEqual(model.node("t1").props.widths, [70, 50, 50]);
+    assert.equal(model.resetColumnValues("t1", "widths").ok, true);
+    assert.equal(model.node("t1").props.widths, undefined);
+    valid(model);
+});

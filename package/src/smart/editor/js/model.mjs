@@ -23,7 +23,7 @@ import {isBreakpointValue, isResponsive, valuesByBreakpoint} from "./composition
 import {isComposed, textFields} from "./composition.mjs";
 import {inlineLength, normalizeInline, sliceInline} from "./composition.mjs";
 import {childrenOf, clone, freshCopy, idMaker, insertAt, isPlainObject, locate, removeAt, same, slotList, walk} from "./tree.mjs";
-import {FIELD_MARK, blankValue, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readPath, textValue, writePath} from "./fields.mjs";
+import {FIELD_MARK, blankValue, columnBlank, columnValue, columnsOf, editList, editTable, fieldAtPath, inPlaceFields, kindOf, readColumns, readPath, shiftColumns, textValue, writePath} from "./fields.mjs";
 
 /** The text boxes an empty last paragraph leaves on Enter, as a list. */
 const TEXT_BOXES = Object.freeze(["content.quote", "content.alert", "content.details", "content.tab"]);
@@ -1078,11 +1078,85 @@ export class EditorModel {
         const at = this.fieldAt(id, key);
         const node = locate(this.doc.root, id)?.node;
         if (!at || at.kind !== "table" || !node) return refused("unknown");
-        const result = editTable(at.field, readPath(node.data, key), edit);
+        const before = readPath(node.data, key);
+        const result = editTable(at.field, before, edit);
         if (result.refused) return refused(`table-${result.refused}`);
         this.remember();
         node.data = writePath(node.data, key, result.rows);
+        // A value per column follows its column (widths count the columns: table_widths_count).
+        if (String(edit?.op).startsWith("column-") && isPlainObject(node.props)) {
+            const count = Math.max(1, columnsOf(before));
+            for (const field of this.columnFields(node.type)) {
+                const plane = field.plane === "data" ? node.data : node.props;
+                if (isPlainObject(plane) && Object.hasOwn(plane, field.target)) plane[field.target] = shiftColumns(plane[field.target], count, edit);
+            }
+        }
         this.changed("table");
+        return done();
+    }
+
+    /** The fields of a type that hold a value per column of its table (each: "column": a table's align and widths). */
+    columnFields(type) {
+        const editor = this.editorManifest(type);
+        return (Array.isArray(editor?.fields) ? editor.fields : []).filter((field) => isPlainObject(field) && field.each === "column" && field.visibility !== "hidden" && (field.plane === "props" || field.plane === "data"));
+    }
+
+    /**
+     * A table's values per column, one entry per field: {key, field, values,
+     * shown, set}. values holds what is stored (null where nothing is), shown
+     * what each column stands for (the blank where nothing is stored).
+     */
+    columnValues(id) {
+        const node = this.node(id);
+        if (!node) return [];
+        const table = [...inPlaceFields(this.editorManifest(node.type)).values()].find((field) => kindOf(field) === "table");
+        if (!table) return [];
+        const count = Math.max(1, columnsOf(readPath(node.data, table.key)));
+        return this.columnFields(node.type).map((field) => {
+            const plane = node[field.plane];
+            const stored = isPlainObject(plane) ? plane[field.target] : undefined;
+            const values = readColumns(stored, count);
+            const blank = columnBlank(field, count);
+            return {key: field.key, field, values, shown: values.map((value) => (value === null ? blank : value)), set: stored !== undefined, count};
+        });
+    }
+
+    /**
+     * One column's value: the others keep theirs, an unset one taking what it
+     * stood for, so the array always counts the columns. One undo step.
+     */
+    setColumnValue(id, key, column, value) {
+        const node = this.node(id);
+        if (!node) return refused("unknown");
+        const lock = this.lockOf(node.id);
+        if (lock) return refused(lock);
+        const entry = this.columnValues(node.id).find((item) => item.key === key);
+        if (!entry || !Number.isInteger(column) || column < 0 || column >= entry.count) return refused("unknown");
+        const wanted = columnValue(entry.field, value);
+        if (wanted === null) return refused("invalid");
+        const next = [...entry.shown];
+        next[column] = wanted;
+        if (entry.set && same(next, entry.values)) return done({same: true});
+        this.remember();
+        node[entry.field.plane] = {...(isPlainObject(node[entry.field.plane]) ? node[entry.field.plane] : {}), [entry.field.target]: next};
+        this.changed("parameter", {id: node.id, key});
+        return done();
+    }
+
+    /** All columns back to what the type gives (the value taken out). One undo step. */
+    resetColumnValues(id, key) {
+        const node = this.node(id);
+        if (!node) return refused("unknown");
+        const lock = this.lockOf(node.id);
+        if (lock) return refused(lock);
+        const entry = this.columnValues(node.id).find((item) => item.key === key);
+        if (!entry || !entry.set) return refused("unknown");
+        this.remember();
+        const plane = {...node[entry.field.plane]};
+        delete plane[entry.field.target];
+        if (Object.keys(plane).length) node[entry.field.plane] = plane;
+        else delete node[entry.field.plane];
+        this.changed("parameter", {id: node.id, key});
         return done();
     }
 
@@ -2115,6 +2189,8 @@ export class EditorModel {
             .filter((field) => !(field.plane === "data" && ["content", "summary", "title", "caption"].includes(field.target)))
             // A field edited in place (a text, a list, a table: the block standard) is the block's own control, not the panel's.
             .filter((field) => !kindOf(field))
+            // A value per column is edited with its table (columnValues), not as one value.
+            .filter((field) => field.each === undefined)
             .map((field) => this.describeField(node, manifest, field, properties[field.target], screen))
             .concat(this.requiredTextFields(node, manifest, projected, screen));
     }

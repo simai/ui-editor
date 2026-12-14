@@ -598,7 +598,30 @@ function tableBar(component, w) {
             <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
             ${button("row-remove", "delete_sweep")}
             ${button("column-remove", "remove_selection")}
+            ${alignGroup(component, focus.id, column, w, keep)}
         </div>`;
+}
+
+/**
+ * The caret's column alignment in the table bar (a value per column,
+ * core.runtime 1.88.0): start, centre, end as three pressed-or-not icons,
+ * named by the side they stand for as the reader sees it (start is the
+ * right edge right to left).
+ */
+function alignGroup(component, id, column, w, keep) {
+    const entry = component.columnForm(id).find((item) => item.choice && item.field.target === "align");
+    if (!entry || column >= entry.count) return nothing;
+    const side = (value) => (value === "center" ? "center" : (value === "start") !== component.isRtl ? "left" : "right");
+    const current = entry.shown[column];
+    return html`
+        <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
+        ${entry.field.choices.map((value) => html`<sf-button-icon size="1/3" appearance=${current === value ? "tonal" : "ghost"} scheme="on-surface-variant"
+            icon=${`format_align_${side(value)}`} data-align=${value} aria-pressed=${current === value ? "true" : "false"}
+            aria-label=${w(`table-align-${side(value)}`)} title=${w(`table-align-${side(value)}`)}
+            @pointerdown=${keep} @mousedown=${keep} @click=${(event) => {
+                event.preventDefault();
+                component.tableAlign(id, entry.key, column, value);
+            }}></sf-button-icon>`)}`;
 }
 
 /**
@@ -931,21 +954,58 @@ function parameters(component, view, w) {
                 </div>` : html`
                 <p class="sf-editor-hint">${variants.current ? w("variant-fixed", {name: component.word(variants.current.label_key)}) : w("variant-none")}</p>`}
         </section>` : nothing;
-    if (!view.form.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
+    // A table's weight per column is set here; its alignment in the table bar (core.runtime 1.88.0).
+    const weights = (view.columns ?? []).filter((entry) => !entry.choice);
+    if (!view.form.length && !weights.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
     const sets = [...new Set(view.form.map((field) => /^sf\.composition\.set_([a-z_]+)\./u.exec(String(field.label_key ?? ""))?.[1]).filter(Boolean))];
     return html`
         ${component.developerMode ? html`<p class="sf-editor-card sf-editor-sets"><sf-icon icon="link" size="1/2" aria-hidden="true"></sf-icon><span>${sets.length
             ? w("sets-note", {sets: sets.map((set) => w(`set-${set.replace(/_/gu, "-")}`)).join(" · ")})
             : w("sets-none")}</span></p>` : nothing}
         ${variantRow}
-        ${SECTIONS.map((id) => (bySection[id].length || (id === "extra" && modifiers)) ? html`
+        ${SECTIONS.map((id) => (bySection[id].length || (id === "content" && weights.length) || (id === "extra" && modifiers)) ? html`
             <section class="sf-editor-group sf-editor-fields" data-sf-density="compact" aria-labelledby=${`sf-editor-h-${id}`}>
                 <h3 class="sf-editor-heading" id=${`sf-editor-h-${id}`}>${w(`section-${id}`)}</h3>
                 ${bySection[id].map((field) => fieldRow(component, field, w))}
+                ${id === "content" ? weights.map((entry) => columnsRow(component, entry, w)) : nothing}
                 ${id === "extra" && modifiers ? modifiersRow(component, view, w) : nothing}
             </section>` : nothing)}
         ${view.form.some((field) => field.responsive) ? html`<p class="sf-editor-card"><sf-icon icon="devices" size="1/2" aria-hidden="true"></sf-icon><span>${w("screens-note", {screen: w(`screen-${component.screenName}`)})}</span></p>` : nothing}
         <p class="sf-editor-card sf-editor-origins" aria-label=${w("origins-label")}>${w("origins-note")}</p>
+    `;
+}
+
+/**
+ * A table's weight per column (its widths): one number per column, in the
+ * order the columns stand. Empty while nothing is set, each showing the
+ * equal share it stands for; a number set fills the others with what they
+ * stood for, so there is one per column. Reset takes them all out.
+ */
+function columnsRow(component, entry, w) {
+    const set = entry.set;
+    return html`
+        <div class="sf-editor-field sf-editor-columns-field" id=${`sf-editor-field-${entry.key}`} data-key=${entry.key} data-origin=${set ? "block" : "type"} role="group" aria-label=${entry.label}>
+            <div class="sf-editor-field-head">
+                <span class="sf-editor-field-label">${entry.label}</span>
+                <span class="sf-editor-origin" data-origin=${set ? "block" : "type"} data-own=${set ? "true" : "false"} title=${w(`origin-${set ? "block" : "type"}-help`)}><span class="sf-editor-origin-dot" aria-hidden="true"></span>${w(`origin-${set ? "block" : "type"}`)}</span>
+                ${set ? html`<sf-button class="sf-editor-reset" size="1/2" appearance="ghost" scheme="on-surface-variant" text=${w("reset")}
+                        aria-label=${w("reset-field", {name: entry.label})} @click=${() => component.onColumnReset(entry.blockId, entry.key)}></sf-button>` : nothing}
+            </div>
+            <div class="sf-editor-columns-values">
+                ${entry.values.map((value, column) => html`
+                    <sf-input class="sf-editor-control" size="1/2" inputmode="numeric" data-column=${column}
+                              aria-label=${w("column-value", {name: entry.label, column: String(column + 1)})}
+                              placeholder=${String(entry.shown[column])} .value=${value === null ? "" : String(value)}
+                              @change=${(event) => {
+                                  event.stopPropagation();
+                                  const element = event.currentTarget;
+                                  const typed = String(event.detail?.value ?? element.value ?? "").trim();
+                                  if (typed) component.onColumnValue(entry.blockId, entry.key, column, typed, element);
+                              }}></sf-input>`)}
+            </div>
+            ${entry.help ? html`<span class="sf-editor-hint">${entry.help}</span>` : nothing}
+            ${entry.min !== undefined || entry.max !== undefined ? html`<span class="sf-editor-hint">${w("range-hint", {min: String(entry.min ?? ""), max: String(entry.max ?? "")})}</span>` : nothing}
+        </div>
     `;
 }
 

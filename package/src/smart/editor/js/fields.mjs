@@ -187,6 +187,56 @@ export function editTable(field, rows, {op, row = 0, column = 0}) {
     }
 }
 
+// ------------------------------------------------------------ a value per column
+
+/**
+ * A table's value per column (each: "column", core.runtime 1.88.0: a
+ * table's align and widths). Stored as an array, one entry per column; a
+ * scalar is that value for every column (core readTableColumns); unset is
+ * none. Answers one entry per column, null where nothing is stored.
+ */
+export function readColumns(stored, count) {
+    if (typeof stored === "string" || (typeof stored === "number" && Number.isFinite(stored))) return Array.from({length: count}, () => stored);
+    const own = Array.isArray(stored) ? stored : [];
+    return Array.from({length: count}, (_, index) => (own[index] === undefined ? null : own[index]));
+}
+
+/** What a column with no value stands for: a choice its default (else its first), a weight an equal share. */
+export function columnBlank(field, count) {
+    if (Array.isArray(field?.choices)) return field.default ?? field.choices[0];
+    const min = Number.isInteger(field?.constraints?.min) ? field.constraints.min : 1;
+    const max = Number.isInteger(field?.constraints?.max) ? field.constraints.max : 100;
+    return Math.min(max, Math.max(min, Math.round(100 / Math.max(1, count))));
+}
+
+/** A value one column may take: a listed choice, or a whole number in the field's range; else null. */
+export function columnValue(field, value) {
+    if (Array.isArray(field?.choices)) return field.choices.includes(value) ? value : null;
+    const number = typeof value === "number" ? value : typeof value === "string" && /^\s*\d+\s*$/u.test(value) ? Number(value) : NaN;
+    if (!Number.isInteger(number)) return null;
+    const min = Number.isInteger(field?.constraints?.min) ? field.constraints.min : -Infinity;
+    const max = Number.isInteger(field?.constraints?.max) ? field.constraints.max : Infinity;
+    return number >= min && number <= max ? number : null;
+}
+
+/**
+ * The stored values after a column is added or removed (the table bar's
+ * ops): a new column takes the value of the one it was added beside, a
+ * removed one takes its value along, so there is still one per column.
+ * Unset stays unset.
+ */
+export function shiftColumns(stored, count, {op, column = 0}) {
+    if (stored === undefined || stored === null) return stored;
+    const values = readColumns(stored, count);
+    const at = Math.min(count - 1, Math.max(0, column));
+    if (op === "column-remove") return values.filter((_, index) => index !== at);
+    if (op === "column-before" || op === "column-after") {
+        const into = Math.min(count, Math.max(0, column + (op === "column-after" ? 1 : 0)));
+        return [...values.slice(0, into), values[at], ...values.slice(into)];
+    }
+    return stored;
+}
+
 // ------------------------------------------------------------ lists
 
 /** A new item of a list field: its blank, else each item field empty; with an id when the items carry one. */

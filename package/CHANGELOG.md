@@ -3,6 +3,14 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.14.0
+
+A table's value per column (each: "column", core.runtime 1.88.0, GB33; the Framework order of 2026-12-12):
+
+- The table bar aligns the caret's column: start, centre, end as three pressed-or-not icons, named by the side the reader sees (right to left, start is the right edge).
+- The settings panel sets the table's widths: one weight per column (1 to 100), empty while unset and showing the equal share; one set fills the others, reset takes them all out.
+- Neither is a single value in the panel nor in the gear any more; a column added takes the values of the one beside it and one removed takes its own along, so the widths always count the columns (table_widths_count). A scalar stored value reads as that value for every column.
+
 ## Unreleased — 1.13.1
 
 - Right to left, a tab's or a column's move says the side it goes to: back is «Правее», forward «Левее», in the bar and in the status line (desk note on 1.13.0).

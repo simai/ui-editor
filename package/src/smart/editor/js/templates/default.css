@@ -1242,6 +1242,18 @@
     display: none;
   }
 
+  /* A table's weight per column: one small number per column, in a wrapping row. */
+  .sf-editor-columns-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sf-space-1\/2);
+  }
+
+  .sf-editor-columns-values > sf-input {
+    flex: 1 1 var(--sf-space-8);
+    min-inline-size: var(--sf-space-8);
+  }
+
   .sf-editor-tablebar-sep {
     align-self: stretch;
     inline-size: var(--sf-border--width);

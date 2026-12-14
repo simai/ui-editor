@@ -2628,6 +2628,12 @@ class SfEditor extends EditorElement {
         this.redraw();
     }
 
+    /** The caret's column aligned from the table bar: the caret stays in its cell. */
+    tableAlign(id, key, column, value) {
+        const result = this.onColumnValue(id, key, column, value);
+        if (result.ok && !result.same) this.say(this.sfWord("table-done-align"));
+    }
+
     /** The table bar above the table whose cell has the caret: never over the page's text (S2's rule). */
     placeTableBar(canvas, box, retry = 0) {
         const bar = this.querySelector(".sf-editor-tablebar");
@@ -4328,6 +4334,40 @@ class SfEditor extends EditorElement {
         }));
     }
 
+    /** A table's values per column, with their words: a weight is set in the panel, an alignment in the table bar (core.runtime 1.88.0). */
+    columnForm(id) {
+        return this.model.columnValues(id).map((entry) => ({
+            ...entry,
+            blockId: id,
+            label: this.word(entry.field.label_key),
+            help: entry.field.help_key ? this.word(entry.field.help_key) : "",
+            choice: Array.isArray(entry.field.choices),
+            min: entry.field.constraints?.min,
+            max: entry.field.constraints?.max,
+        }));
+    }
+
+    /** One column's value from the panel or the table bar; a refused one is said and the field shows the kept value. */
+    onColumnValue(id, key, column, value, element = null) {
+        const result = this.model.setColumnValue(id, key, column, value);
+        if (!result.ok) {
+            const entry = this.model.columnValues(id).find((item) => item.key === key);
+            const label = entry ? this.word(entry.field.label_key) : key;
+            this.say(result.reason === "invalid" ? this.sfWord("refused-invalid-field", {vars: {field: label}}) : this.sfWord(`refused-${result.reason}`), {tone: "error"});
+            const kept = entry?.values[column];
+            this.afterDraw(() => {
+                if (element?.isConnected && "value" in element) element.value = kept === null || kept === undefined ? "" : String(kept);
+            });
+        }
+        this.redraw();
+        return result;
+    }
+
+    onColumnReset(id, key) {
+        this.model.resetColumnValues(id, key);
+        this.redraw();
+    }
+
     choiceWord(field, choice) {
         const key = `${field.label_key}.${choice}`;
         const said = this.word(key);
@@ -4684,6 +4724,7 @@ class SfEditor extends EditorElement {
             hasData: data.bindings.length > 0 || data.runtime.length > 0,
             path: selected ? model.pathOf(selected.id) : [],
             form: selected && !lock ? this.formOf(selected.id) : [],
+            columns: selected && !lock ? this.columnForm(selected.id) : [],
             modifiers: selected ? model.modifiersOf(selected.id).join(" ") : "",
             library: {
                 sections,
