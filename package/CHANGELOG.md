@@ -28,6 +28,8 @@ In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slot
 
 Expert book C170 (owner decisions 2026-12-14): the panel's head starts with the block's kind — «Контентный блок» for a block that shows a host source's records (it has bindings), «Блок сайта» for a built site block, «Блок» for the rest (2v). `inheritedBlocks` (`{id: "section" | "site"}`): a block the page takes from its section or the site, and all inside it, is locked like the template, marked «Из раздела» / «Из сайта»; a press and the panel say where it is changed (2g).
 
+A press on a locked block (the template's, one from the section or the site) puts the focus on the canvas: ⌫ there is refused and said, no longer the browser's back in WebKit. `printed-strict` and `inherited-blocks` are declared in component.json, so a host that sets them after the first draw is heard.
+
 Pinned to the SIMAI Framework release ui-87018fb0417e (group build 33, ui-source 396889842, core.runtime 1.88.0). That release has no `slotItems` and `typeRun` yet: there the parts' bar stays off, and it lights up on the release that carries them.
 
 ui-mail order (letter page round 2): `printedStrict`. With it on, only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered (catalogue, library, /, Markdown, copies) only when `printedTypes` lists them, and a paragraph still goes in a host block's own text place. Off, nothing changes.

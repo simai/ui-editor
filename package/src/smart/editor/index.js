@@ -1898,6 +1898,9 @@ class SfEditor extends EditorElement {
             event.preventDefault();
             const block = this.blockAt(raw);
             this.choose(block?.id ?? null);
+            // The keys go to the canvas, where a refused ⌫ is said, not to the
+            // browser (WebKit's ⌫ on the body goes back in history).
+            this.canvasElement?.focus({preventScroll: true});
             this.showLock(lock, event);
             return;
         }
