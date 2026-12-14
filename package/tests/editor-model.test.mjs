@@ -398,6 +398,22 @@ test("rights: an author writes only in text areas; the layout is locked with its
     assert.equal(model.setText("logo", "content", t("x")).reason, "template");
 });
 
+test("inheritedBlocks (C170 2g): a block from the section or the site is locked with its origin, inside it too; nothing changes it", () => {
+    const model = editor({inheritedBlocks: {s1: "section", p9: "nonsense"}});
+    assert.equal(model.inheritedOf("s1"), "section");
+    assert.equal(model.lockOf("s1"), "section");
+    assert.equal(model.lockOf("p1"), "section", "a block inside takes the origin");
+    assert.equal(model.placeLock("a1"), "section");
+    assert.equal(model.setText("p1", "content", t("x")).reason, "section");
+    assert.equal(model.remove("s1").reason, "section");
+    assert.equal(model.insert({type: "content.paragraph"}, model.placeAfter("p1")).reason, "section");
+    model.setInherited({s1: "site"});
+    assert.equal(model.lockOf("p2"), "site");
+    model.setInherited(null);
+    assert.equal(model.lockOf("p1"), null);
+    assert.equal(model.inheritedOf("p1"), null);
+});
+
 test("the site template is a separate, explicit edit; the page is locked meanwhile", () => {
     const model = editor();
     assert.equal(model.lockOf("logo"), "template");

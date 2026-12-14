@@ -135,7 +135,7 @@ const EditorElement = elementFromManifest(manifest, {
 class SfEditor extends EditorElement {
     constructor() {
         super();
-        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "printedStrict", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
+        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "printedStrict", "inheritedBlocks", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
             if (Object.prototype.hasOwnProperty.call(this, name)) {
                 const early = this[name];
                 delete this[name];
@@ -250,6 +250,12 @@ class SfEditor extends EditorElement {
             seen.printedStrict = this.printedStrict;
             this.main.setPrinted(this.printedTypes, this.printedStrict === true);
             if (this.builder) this.model.setPrinted?.(this.printedTypes, this.printedStrict === true);
+            redraw = true;
+        }
+        // The blocks the page takes from its section or the site: locked here, marked where they come from.
+        if (this.inheritedBlocks !== seen.inheritedBlocks) {
+            seen.inheritedBlocks = this.inheritedBlocks;
+            this.main.setInherited(this.inheritedBlocks);
             redraw = true;
         }
         if (this.rights !== seen.rights) {

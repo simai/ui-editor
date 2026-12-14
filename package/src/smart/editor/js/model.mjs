@@ -281,6 +281,14 @@ export function withoutStarter(document) {
 const PRESS_PASSES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
 
 export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
+/** The host's inherited blocks: ids to "section" or "site"; anything else is dropped. */
+function normalizeInherited(map) {
+    const out = new Map();
+    if (!isPlainObject(map)) return out;
+    for (const [id, from] of Object.entries(map)) if (from === "section" || from === "site") out.set(id, from);
+    return out;
+}
+
 /** With printedStrict only the page's frame is printed unasked (ui-mail: a letter has no section, area or loose paragraph). */
 export const STRICT_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region"]);
 /** The frame a place of which is the page's own, not a host block's text place. */
@@ -353,6 +361,7 @@ export class EditorModel {
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.printed = normalizePrinted(options.printedTypes);
         this.printedStrict = options.printedStrict === true;
+        this.inherited = normalizeInherited(options.inheritedBlocks);
         warnDropped(this.printed);
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
@@ -427,6 +436,28 @@ export class EditorModel {
     setRights(rights) {
         this.rights = normalizeRights(rights);
         if (!this.rights.template) this.templateEditing = false;
+    }
+
+    /**
+     * The blocks the host's page takes from its section or the whole site
+     * (C170 2g, owner decision 2026-12-14): `{id: "section" | "site"}`. They
+     * and everything in them are locked here like the template, marked «Из
+     * раздела» / «Из сайта», and changed where they come from.
+     */
+    setInherited(map) {
+        this.inherited = normalizeInherited(map);
+    }
+
+    /** "section" or "site" when the node or a block around it comes from there, else null. */
+    inheritedOf(id) {
+        if (!this.inherited.size) return null;
+        const at = this.place(id);
+        if (!at) return null;
+        for (const node of [at.node, ...[...at.ancestors].reverse()]) {
+            const from = this.inherited.get(node.id);
+            if (from) return from;
+        }
+        return null;
     }
 
     /** The types the host's site prints; null or no array: no filter. */
@@ -558,10 +589,13 @@ export class EditorModel {
      * Why a node cannot be changed, or null when it can: 'template' (the site
      * template, changed only through «Edit template»), 'page' (the page while
      * the template is edited), 'layout' (the layout, which the person has no
-     * right to; an author writes only in text areas).
+     * right to; an author writes only in text areas), 'section' or 'site' (a
+     * block the page takes from its section or the site, inheritedBlocks).
      */
     lockOf(id) {
         if (this.readOnly) return "read-only";
+        const from = this.inheritedOf(id);
+        if (from) return from;
         const scope = this.scopeOf(id);
         if ((scope === "template" || scope === "frame") && !this.templateEditing) return "template";
         if (scope === "page" && this.templateEditing) return "page";
@@ -574,6 +608,8 @@ export class EditorModel {
         const parent = this.node(parentId);
         if (!parent) return "unknown";
         if (this.readOnly) return "read-only";
+        const from = this.inheritedOf(parentId);
+        if (from) return from;
         const scope = this.scopeOf(parentId);
         if ((scope === "template" || scope === "frame") && !this.templateEditing) return "template";
         if (scope === "page" && this.templateEditing) return "page";
