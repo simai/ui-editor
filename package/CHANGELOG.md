@@ -20,6 +20,13 @@ In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slot
 - A button's words are typed on the canvas, where core.runtime 1.89.0 draws them: the placeholder word is chosen, so the first key replaces it and nothing is stored before (choosing, not emptying, keeps WebKit's first letter).
 - «Колонки: N» and the columns stay one number: more adds columns to type in, fewer takes away only empty ones at the end; a column added from its bar counts.
 - A formula or a diagram drawn as its source (no renderer on the site) keeps its label or title under it.
+- One chrome at a time: while a part's bar stands, the block's gear is not drawn (its settings stay in the panel).
+- A trailing + after a collection's last part adds one at its end (beside it in a row of tabs or columns, under it in a column of steps or questions), off at the place's most.
+- Shift+F10 or the menu key puts the focus on the part's bar (← → walk it, Home and End, one Tab stop); Escape brings it back to the canvas.
+- Alt+arrows move a part along its collection: ↑ ↓ for steps, questions and cards, ← → for tabs and columns (turned over right to left); with Shift while its name has the caret, so Alt+← → still walk words there. The buttons' titles say the keys.
+- On a phone the part's bar docks at the screen's bottom in place of the block's actions, its buttons full size.
+
+Pinned to the SIMAI Framework release ui-87018fb0417e (group build 33, ui-source 396889842, core.runtime 1.88.0). That release has no `slotItems` and `typeRun` yet: there the parts' bar stays off, and it lights up on the release that carries them.
 
 ui-mail order (letter page round 2): `printedStrict`. With it on, only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered (catalogue, library, /, Markdown, copies) only when `printedTypes` lists them, and a paragraph still goes in a host block's own text place. Off, nothing changes.
 
