@@ -616,7 +616,7 @@ function alignGroup(component, id, column, w, keep) {
     return html`
         <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
         ${entry.field.choices.map((value) => html`<sf-button-icon size="1/3" appearance=${current === value ? "tonal" : "ghost"} scheme="on-surface-variant"
-            icon=${`format_align_${side(value)}`} data-align=${value} aria-pressed=${current === value ? "true" : "false"}
+            icon=${`format_align_${side(value)}`} data-column-align=${value} aria-pressed=${current === value ? "true" : "false"}
             aria-label=${w(`table-align-${side(value)}`)} title=${w(`table-align-${side(value)}`)}
             @pointerdown=${keep} @mousedown=${keep} @click=${(event) => {
                 event.preventDefault();
