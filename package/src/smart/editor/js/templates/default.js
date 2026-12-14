@@ -616,10 +616,7 @@ function itemBar(component, w, {docked = false} = {}) {
     const axis = item.axis === "inline" ? (component.isRtl ? {back: "arrow_forward", forward: "arrow_back"} : {back: "arrow_back", forward: "arrow_forward"}) : {back: "arrow_upward", forward: "arrow_downward"};
     const icons = {before: item.axis === "inline" ? "add_column_left" : "add_row_above", after: item.axis === "inline" ? "add_column_right" : "add_row_below",
         ...axis, rename: "edit", kind: "label", duplicate: "content_copy", remove: "delete"};
-    const word = (op) => {
-        const own = w(`item-${op}-${item.axis === "inline" ? "inline" : "block"}`);
-        return own.startsWith("item-") ? w(`item-${op}`) : own;
-    };
+    const word = (op) => component.itemOpWord(op, item);
     const why = (op) => (op === "remove" ? w("item-why-min", {item: noun}) : op === "back" || op === "forward" ? w("item-why-edge") : w("item-why-max", {item: noun}));
     const button = (op) => {
         const off = !item.can[op];

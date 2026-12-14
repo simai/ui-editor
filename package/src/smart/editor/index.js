@@ -2233,6 +2233,12 @@ class SfEditor extends EditorElement {
         return event.key === keys[0] ? -1 : event.key === keys[1] ? 1 : 0;
     }
 
+    /** An item action's name: an add or a move names its axis («Левее», «Добавить ниже»), the rest are plain. */
+    itemOpWord(op, item) {
+        const axial = op === "before" || op === "after" || op === "back" || op === "forward";
+        return this.sfWord(axial ? `item-${op}-${item?.axis === "inline" ? "inline" : "block"}` : `item-${op}`);
+    }
+
     /** Shift+F10 or the menu key: the focus on the part's bar, its first action that stands. */
     focusItemBar() {
         const bar = this.querySelector(".sf-editor-itembar:not([hidden])");
@@ -2243,7 +2249,7 @@ class SfEditor extends EditorElement {
         return true;
     }
 
-    /** Escape in the part's bar: the focus back on the part, its name when it has one in the page. */
+    /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
     onItemBarKey(event) {
         if (event.key !== "Escape") return;
         const item = this.itemFocus();
@@ -2280,7 +2286,7 @@ class SfEditor extends EditorElement {
         const result = this.model.itemAction(item.id, op, value);
         if (!result.ok) {
             const why = result.reason === "required" ? "item-why-min" : result.reason === "edge" ? "item-why-edge" : "item-why-max";
-            this.say(`${this.sfWord(`item-${op}`)}: ${this.sfWord(why, {vars: {item: noun}})}`, {tone: "error"});
+            this.say(`${this.itemOpWord(op, item)}: ${this.sfWord(why, {vars: {item: noun}})}`, {tone: "error"});
             return;
         }
         this.redraw();

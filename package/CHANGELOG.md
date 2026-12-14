@@ -18,6 +18,8 @@ In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slot
 - A press on a tab's button chooses that tab; a second press puts the caret in its name. A new tab comes named «Вкладка N», the name chosen so typing replaces it.
 - A new block that opens with a named part (steps, a question, a card) starts in that part's name; a question's name takes spaces in its summary.
 - A button's words are typed on the canvas, where core.runtime 1.89.0 draws them: the placeholder word is chosen, so the first key replaces it and nothing is stored before (choosing, not emptying, keeps WebKit's first letter).
+- A refused part action and a key on a block from the section or the site say their words («Левее: дальше некуда», «Этот блок из раздела.»), not the word key; the part's bar asks for no missing word (desk round 2, B1).
+- Alt+Shift+←→ in a tab's or a column's name moves the part, so word selection by keys is not there; documented in the keys table (desk note N4).
 - «Колонки: N» and the columns stay one number: more adds columns to type in, fewer takes away only empty ones at the end; a column added from its bar counts.
 - A formula or a diagram drawn as its source (no renderer on the site) keeps its label or title under it.
 - One chrome at a time: while a part's bar stands, the block's gear is not drawn (its settings stay in the panel).
