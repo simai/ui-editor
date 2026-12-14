@@ -25,5 +25,7 @@ test("ru and en carry the same words", () => {
 });
 
 test("a part action's name comes through itemOpWord, never a bare item-${op}", () => {
-    assert.doesNotMatch(index, /sfWord\(`item-\$\{op\}`\)/u);
+    const outside = index.replace(/\n    itemOpWord\(op, item\) \{[\s\S]*?\n    \}\n/u, "\n");
+    assert.notEqual(outside, index, "itemOpWord is there");
+    assert.doesNotMatch(outside, /sfWord\(`item-\$\{op\}`\)/u);
 });
