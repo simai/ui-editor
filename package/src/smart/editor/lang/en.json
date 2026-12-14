@@ -414,6 +414,7 @@
     "table-align-center": "Centre the column",
     "table-align-right": "Align the column right",
     "table-done-align": "Column alignment changed",
+    "column-number": "Column {column}",
     "column-value": "{name}: column {column}",
     "item-append": "Add {item}",
     "item-bar-label": "{item} {at} of {of}: actions",

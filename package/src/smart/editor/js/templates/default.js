@@ -993,6 +993,7 @@ function columnsRow(component, entry, w) {
             </div>
             <div class="sf-editor-columns-values">
                 ${entry.values.map((value, column) => html`
+                    <span class="sf-editor-columns-name" aria-hidden="true">${w("column-number", {column: String(column + 1)})}</span>
                     <sf-input class="sf-editor-control" size="1/2" inputmode="numeric"
                               aria-label=${w("column-value", {name: entry.label, column: String(column + 1)})}
                               placeholder=${String(entry.shown[column])} .value=${value === null ? "" : String(value)}
@@ -1003,8 +1004,8 @@ function columnsRow(component, entry, w) {
                                   if (typed) component.onColumnValue(entry.blockId, entry.key, column, typed, element);
                               }}></sf-input>`)}
             </div>
-            ${entry.help ? html`<span class="sf-editor-hint">${entry.help}</span>` : nothing}
-            ${entry.min !== undefined || entry.max !== undefined ? html`<span class="sf-editor-hint">${w("range-hint", {min: String(entry.min ?? ""), max: String(entry.max ?? "")})}</span>` : nothing}
+            ${entry.help ? html`<span class="sf-editor-hint">${entry.help}</span>`
+                : entry.min !== undefined || entry.max !== undefined ? html`<span class="sf-editor-hint">${w("range-hint", {min: String(entry.min ?? ""), max: String(entry.max ?? "")})}</span>` : nothing}
         </div>
     `;
 }

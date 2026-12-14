@@ -414,6 +414,7 @@
     "table-align-center": "Столбец по центру",
     "table-align-right": "Столбец по правому краю",
     "table-done-align": "Выравнивание столбца изменено",
+    "column-number": "Столбец {column}",
     "column-value": "{name}: столбец {column}",
     "item-append": "Добавить: {item}",
     "item-bar-label": "{item} {at} из {of}: действия",
