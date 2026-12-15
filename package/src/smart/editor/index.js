@@ -497,7 +497,7 @@ class SfEditor extends EditorElement {
         this.sent = JSON.stringify(withoutStarter(this.main.doc));
         // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
         const valid = this.main.valid;
-        this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope, valid, ...(valid ? {} : {invalid: this.invalidReason})});
+        this.sfEmit("change", {document: JSON.parse(this.sent), reason: event.reason, scope: event.scope, part: event.part ?? "", valid, ...(valid ? {} : {invalid: this.invalidReason})});
         // With a document port the page's language is saved as a draft; the
         // template belongs to the site level, which this port does not write.
         // A Document that fails the check is never written as a draft.

@@ -758,7 +758,7 @@ function partSwitch(component, view, w) {
     const name = component.partName(current);
     const badge = away ? (component.partOrigin(current) || (current.kind === "template" ? w("part-badge-template") : "")) : "";
     return html`<sf-button class="sf-editor-part-switch" size="1/3" appearance=${away ? "tonal" : "ghost"} scheme=${away ? "primary" : "on-surface-variant"}
-                    icon-end="expand_more" text=${w("part-switch", {vars: {part: name}})} aria-haspopup="menu" title=${w("part-switch-help")}
+                    icon-end="expand_more" text=${w("part-switch", {part: name})} aria-haspopup="menu" title=${w("part-switch-help")}
                     @click=${(event) => component.openPartsMenu(event.currentTarget)}></sf-button>
         ${badge ? html`<span class="sf-editor-badge">${badge}</span>` : nothing}`;
 }
