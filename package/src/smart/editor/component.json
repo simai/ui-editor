@@ -58,7 +58,7 @@
       "type": "object",
       "default": null,
       "x-markup": "a property: {<node id>: \"section\" | \"site\"}.",
-      "summary": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way."
+      "summary": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way. Deprecated since 1.14.0: the page is to be edited one part (Composition Region) at a time, which replaces this lock; it is removed with that part switch. Do not adopt it."
     },
     "words": {
       "type": "object",

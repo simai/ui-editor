@@ -139,7 +139,7 @@
       "inherited-blocks": {
         "type": "object",
         "default": null,
-        "description": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way."
+        "description": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way. Deprecated since 1.14.0: the page is to be edited one part (Composition Region) at a time, which replaces this lock; it is removed with that part switch. Do not adopt it."
       },
       "words": {
         "type": "object",
@@ -648,7 +648,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "46f46da7ba3ffc3b2ef549655c54265a58ca13cd51f1265d5ed24583bb7f76ac"
+        "sha256": "18e513c090c188727c6e1631f62ab6b67799fd022998a9b8c6adcc011c29adb7"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
@@ -660,19 +660,19 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "6c56c9e78b9caf05e710eb444fe4ebc25e91a2e08692d56aa83d388d87988ad1"
+        "sha256": "ad15cc7a87bead30cd3da7739ec756d9b97b5b46bbc72ae1ae26c61e6a92eb3b"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "d7d62248cbbad984f414ef2936578e07cd0321fa3140d91043295f3a7d2b13e2"
+        "sha256": "2c79a89b59e3aca7db6acc2ea9777487dd1b24502e454c71e928da35460eda71"
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "c3abc5fff7af393e1fa883e96403ff7426237187a529a309747611990d866998"
+        "sha256": "3a163652d0fcb15bbf1d469fed64843fe65a54a8ca5e946d627401fd635af22e"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "d75520c2d008574bd8ac0eef99c214a76a89e18c215dc7627ed9901c063ee86d"
+        "sha256": "f3ce4fb7d3179115e59d11832bbb6d7d3ce7164576a8cbcce371ea7e6d536cbe"
       }
     ],
     "generated_runtime": []

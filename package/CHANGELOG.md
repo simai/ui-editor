@@ -11,6 +11,11 @@ A table's value per column (each: "column", core.runtime 1.88.0, GB33; the Frame
 - The settings panel sets the table's widths: one weight per column (1 to 100), empty while unset and showing the equal share; one set fills the others, reset takes them all out.
 - Neither is a single value in the panel nor in the gear any more; a column added takes the values of the one beside it and one removed takes its own along, so the widths always count the columns (table_widths_count). A scalar stored value reads as that value for every column.
 
+Owner decisions of 2026-12-15:
+
+- The settings panel's head says «Блок» for every block; «Контентный блок» and «Блок сайта» are gone from it (the word kind-content is removed; «Блок сайта» stays in the add list).
+- `inheritedBlocks` is deprecated: the page is to be edited one part (Composition Region) at a time, which replaces locking and marking blocks from the section or the site. It still works and is removed with that part switch; do not adopt it.
+
 ## Unreleased — 1.13.1
 
 - Right to left, a tab's or a column's move says the side it goes to: back is «Правее», forward «Левее», in the bar and in the status line (desk note on 1.13.0).

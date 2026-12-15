@@ -789,11 +789,9 @@ function right(component, view, w) {
     const tab = tabs.some((entry) => entry.id === component.rightTab) ? component.rightTab : "parameters";
     // A block the site does not print: said above its fields (printedTypes).
     const unprinted = component.model.unprinted(view.selected.id) ? html`<p class="sf-editor-note">${w("unprinted-note")}</p>` : nothing;
-    // The kind first (C170 2v, owner decision 2026-12-14): a content block shows
-    // records from a host source (it has bindings), a site block is built in the
-    // block builder, any other is a block; a block from the section or the site says so.
-    const bound = (component.model.node(view.selected.id)?.bindings ?? []).length > 0;
-    const kind = bound ? w("kind-content") : view.typeManifest?.composed ? w("site-block") : w("kind-block");
+    // Every block is just «Блок» (owner decision 2026-12-15: no kinds named here);
+    // a block from the section or the site still says so until the part switch.
+    const kind = w("kind-block");
     const locked = view.lock === "section" || view.lock === "site" ? w(`lock-mark-${view.lock}`) : view.lock ? w("locked") : "";
     const sub = [kind, view.sectionLabel, locked].filter(Boolean).join(" · ");
     return html`
