@@ -150,7 +150,7 @@ try {
   }));
   check('the page is drawn by the renderers, the header dimmed with a lock, the main region not', drawn.heading === 'H1' && drawn.lockedHeader && drawn.lockMark && drawn.mainOpen && drawn.page, drawn);
   let at = await box(page, 'logo');
-  await pressText(page, at.x + 10, at.y + at.height / 2);
+  await chooseAt(page, at.x + 10, at.y + at.height / 2);
   await page.waitForTimeout(150);
   const partNow = await page.evaluate(() => document.getElementById('editor').main.currentPart()?.id ?? null);
   check('a press on the header makes it the part edited (1.15.0)', partNow === 'hd', partNow);
