@@ -17,10 +17,14 @@ the others dimmed with «Изменить <часть>» and a part switch above
 template editing as one case (recommended); B, only the current part on the
 canvas; C, keep today's page / template pair and only drop the locked marks.
 
-Gap, as an order to the Framework: whose each part is (page, section, site),
-its human label and the right to change it — the site's knowledge, so in the
-document port rather than in region props; plus shared words for the
-landmarks. The page's content is already the `main` landmark.
+Already there: the document port 1.0.3 marks every region of the resolved
+document (`extensions["simai:area"]`: origin level and ref, state inherited /
+replaced / cleared, locked) and names the target's parents; the editor does
+not read the marks yet. Gap, as an order to the Framework: opening the
+origin level of a part from the page (the session is bound to one target)
+and the right to save at each parent level; shared words for the landmarks;
+and whether a page still replaces an inherited area under the part model.
+The page's content is already the `main` landmark.
 
 Local page: laid beside the scenario stand as `studies/page-parts/`, using
 the stand's Framework (`../../scenarios/fw/`). Nothing in `package/` changes
