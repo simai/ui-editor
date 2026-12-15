@@ -8,7 +8,10 @@ const index = readFileSync(new URL("../src/smart/editor/index.js", import.meta.u
 // Words built from a reason or an operation at run time: a missing one shows
 // its raw key to the person (desk round 2 of 1.13, B1).
 const built = [
-    ...["section", "site", "template", "layout", "page"].map((reason) => `refused-${reason}`),
+    ...["section", "site", "template", "layout", "part", "locked", "rights", "unknown"].map((reason) => `refused-${reason}`),
+    ...["part", "section", "site", "locked", "template", "part-rights"].map((lock) => `lock-${lock}`),
+    ...["banner", "navigation", "main", "complementary", "contentinfo"].flatMap((landmark) => [`part-${landmark}`, `part-edit-${landmark}`]),
+    ...["site", "section", "page"].map((origin) => `part-from-${origin}`),
     ...["before", "after", "back", "forward"].flatMap((op) => [`item-${op}`, `item-${op}-block`, `item-${op}-inline`]),
     ...["rename", "kind", "duplicate", "remove"].map((op) => `item-${op}`),
 ];

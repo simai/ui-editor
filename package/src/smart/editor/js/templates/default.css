@@ -1014,6 +1014,11 @@
     opacity: 0.35;
   }
 
+  /* Another part of the page (1.15.0): a press makes it the one edited. */
+  .sf-editor-page [data-sf-editor-lock="part"] {
+    cursor: pointer;
+  }
+
   /* A block hidden on the screen being edited: faded, with a word. */
   .sf-editor-page .sf-editor-hidden-here {
     position: relative;

@@ -58,6 +58,10 @@ function boxOf(element) {
 const LINE_BLOCKS = Object.freeze(["content.divider", "layout.spacer"]);
 const INLINE_EVENTS = ["sf-editor-inline-input", "sf-editor-inline-change", "sf-editor-inline-cancel", "sf-inline-editor-input", "sf-inline-editor-change", "sf-inline-editor-cancel", "sf-inline-edit-input", "sf-inline-edit-commit", "sf-inline-edit-cancel"];
 const TEXT_TAGS = new Set(["content.paragraph", "content.heading", "content.list-item"]);
+/** The landmarks a part is named by when it has no label (Composition Regions). */
+const PART_LANDMARKS = new Set(["banner", "navigation", "main", "complementary", "contentinfo"]);
+/** The locks a part puts on itself: its chip names the part. */
+const PART_LOCKS = new Set(["part", "section", "site", "locked"]);
 /** The gear's quick fields (block standard F5): at most five. */
 const QUICK_MAX = 5;
 /** The icons of «Convert to…» (S3). */
@@ -121,6 +125,11 @@ const EditorElement = elementFromManifest(manifest, {
             const result = this.toggleTemplate(on !== false);
             return result.ok ? applied() : refused(result.reason);
         },
+        "edit-part"({part} = {}) {
+            const found = this.main.parts().find((entry) => entry.id === part || entry.name === part);
+            const result = this.switchPart(found?.id ?? "");
+            return result.ok ? applied() : refused(result.reason);
+        },
         "build-block"({id, type} = {}) {
             const result = this.openBuilder({from: id ? String(id) : null, type: type ? String(type) : null});
             return result.ok ? applied() : refused(result.reason);
@@ -135,7 +144,7 @@ const EditorElement = elementFromManifest(manifest, {
 class SfEditor extends EditorElement {
     constructor() {
         super();
-        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "printedStrict", "inheritedBlocks", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
+        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "printedStrict", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
             if (Object.prototype.hasOwnProperty.call(this, name)) {
                 const early = this[name];
                 delete this[name];
@@ -250,12 +259,6 @@ class SfEditor extends EditorElement {
             seen.printedStrict = this.printedStrict;
             this.main.setPrinted(this.printedTypes, this.printedStrict === true);
             if (this.builder) this.model.setPrinted?.(this.printedTypes, this.printedStrict === true);
-            redraw = true;
-        }
-        // The blocks the page takes from its section or the site: locked here, marked where they come from.
-        if (this.inheritedBlocks !== seen.inheritedBlocks) {
-            seen.inheritedBlocks = this.inheritedBlocks;
-            this.main.setInherited(this.inheritedBlocks);
             redraw = true;
         }
         if (this.rights !== seen.rights) {
@@ -726,7 +729,12 @@ class SfEditor extends EditorElement {
                     icon.setAttribute("icon", "lock");
                     icon.setAttribute("size", "1/3");
                     const words = this.ownerDocument.createElement("span");
-                    words.textContent = this.sfWord(`lock-mark-${lock}`);
+                    // A part says its name (and where it comes from), not a lock word.
+                    const part = PART_LOCKS.has(lock) ? this.model.partAt(id) : null;
+                    if (part?.id === id) {
+                        icon.setAttribute("icon", lock === "part" ? "edit" : "lock");
+                        words.textContent = [this.partName(part), this.partOrigin(part)].filter(Boolean).join(" · ");
+                    } else words.textContent = this.sfWord(`lock-mark-${lock}`);
                     mark.append(icon, words);
                     element.append(mark);
                 }
@@ -983,7 +991,7 @@ class SfEditor extends EditorElement {
         if (type === "loaded" || type === "taken") {
             if (type === "loaded") this.documentLanguage = this.pickLanguage(session.languages);
             // A language without a value starts from the empty page, a valid one.
-            const value = session.valueOf(this.documentLanguage) ?? emptyPortDocument(session.element?.target?.ref, this.documentLanguage);
+            const value = session.shownOf(this.documentLanguage) ?? emptyPortDocument(session.element?.target?.ref, this.documentLanguage);
             this.finishSession(false);
             this.main.setDocument(value);
             this.builder = null;
@@ -1894,6 +1902,18 @@ class SfEditor extends EditorElement {
         const lock = this.model.lockOf(rawId);
         const textNode = this.model.textNode(rawId);
         if (event.target.closest?.("a") && !(event.metaKey || event.ctrlKey)) event.preventDefault();
+        // A press on another part that can be edited makes it the one edited.
+        if (lock === "part") {
+            const part = this.model.partAt(rawId);
+            if (this.model === this.main && part && !this.main.partRefusal(part)) {
+                event.preventDefault();
+                const block = this.blockAt(raw);
+                this.switchPart(part.id);
+                this.afterDraw(() => this.choose(block?.id && !this.model.lockOf(block.id) ? block.id : null));
+                this.canvasElement?.focus({preventScroll: true});
+                return;
+            }
+        }
         if (lock) {
             event.preventDefault();
             const block = this.blockAt(raw);
@@ -4156,6 +4176,13 @@ class SfEditor extends EditorElement {
             });
             return;
         }
+        if (typeof action === "string" && action.startsWith("part:")) {
+            queueMicrotask(() => {
+                this.switchPart(action.slice("part:".length));
+                this.canvasElement?.focus({preventScroll: true});
+            });
+            return;
+        }
         if (typeof action === "string" && action.startsWith("item-kind:")) {
             queueMicrotask(() => {
                 this.canvasElement?.focus({preventScroll: true});
@@ -4211,9 +4238,64 @@ class SfEditor extends EditorElement {
         if (result.ok) {
             this.lockNote = null;
             this.redraw();
-            this.say(this.sfWord(on ? "template-on-text" : "template-off-text"));
+            this.say(this.partSaid());
         }
         return result;
+    }
+
+    /** A part's name: its label, else the word for its landmark, else its name (Composition Regions). */
+    partName(part) {
+        if (!part) return "";
+        if (part.label) return part.label;
+        return PART_LANDMARKS.has(part.landmark) ? this.sfWord(`part-${part.landmark}`) : part.name;
+    }
+
+    /** «Изменить шапку»: the button that makes a part the one edited. */
+    partEditText(part) {
+        if (!part.label && PART_LANDMARKS.has(part.landmark)) return this.sfWord(`part-edit-${part.landmark}`);
+        return this.sfWord("part-edit", {vars: {part: this.partName(part)}});
+    }
+
+    /** Where a part comes from, said beside its name (only when the host's port marks it). */
+    partOrigin(part) {
+        return part?.origin ? this.sfWord(`part-from-${part.origin}`) : "";
+    }
+
+    /** What the live region says when a part becomes the one edited. */
+    partSaid() {
+        const part = this.main.currentPart();
+        return this.sfWord("part-on-text", {vars: {part: this.partName(part)}});
+    }
+
+    /**
+     * Makes a part the one edited (owner decision 2026-12-15): the others
+     * stay drawn, dimmed and locked; the panel and the bar follow.
+     */
+    switchPart(id) {
+        this.finishSession(false);
+        const result = this.main.setPart(id);
+        if (result.ok) {
+            this.lockNote = null;
+            this.redraw();
+            this.say(this.partSaid());
+        }
+        return result;
+    }
+
+    /** The parts in the editor's menu under the bar's part switch. */
+    openPartsMenu(anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        if (!menu) return;
+        const current = this.main.currentPart();
+        menu.entries = this.main.parts().map((part) => {
+            const refusal = this.main.partRefusal(part);
+            const origin = this.partOrigin(part);
+            return {id: `part:${part.id}`, text: this.partName(part), current: part.id === current?.id,
+                ...(refusal ? {disabled: true, caption: this.lockText(refusal === "rights" ? "part-rights" : refusal)} : origin ? {caption: origin} : {})};
+        });
+        menu.dataset.for = "parts";
+        const button = anchor?.querySelector?.(":scope > button, button") ?? anchor;
+        menu.openFor?.(button, {side: "block-end", align: "start"});
     }
 
     openBuilder({from = null, type = null} = {}) {

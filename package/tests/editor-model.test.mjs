@@ -387,7 +387,7 @@ test("rights: an author writes only in text areas; the layout is locked with its
     assert.equal(model.lockOf("s1"), "layout");
     assert.equal(model.lockOf("a1"), "layout");
     assert.equal(model.lockOf("p1"), null);
-    assert.equal(model.lockOf("logo"), "template");
+    assert.equal(model.lockOf("logo"), "part");
     assert.equal(model.insert({type: "content.paragraph"}, model.placeAfter("p1")).ok, true);
     assert.equal(model.insert({type: "layout.section"}, model.placeInside("mn")).reason, "layout");
     assert.equal(model.remove("s1").reason, "layout");
@@ -395,38 +395,63 @@ test("rights: an author writes only in text areas; the layout is locked with its
     assert.equal(model.splitColumns("p1").reason, "layout");
     assert.equal(model.editTemplate(true).reason, "rights");
     assert.equal(model.startBuilder({from: "s1"}).reason, "rights");
-    assert.equal(model.setText("logo", "content", t("x")).reason, "template");
+    assert.equal(model.setText("logo", "content", t("x")).reason, "part");
+    assert.equal(model.setPart("hd").reason, "rights");
 });
 
-test("inheritedBlocks (C170 2g): a block from the section or the site is locked with its origin, inside it too; nothing changes it", () => {
-    const model = editor({inheritedBlocks: {s1: "section", p9: "nonsense"}});
-    assert.equal(model.inheritedOf("s1"), "section");
-    assert.equal(model.lockOf("s1"), "section");
-    assert.equal(model.lockOf("p1"), "section", "a block inside takes the origin");
-    assert.equal(model.placeLock("a1"), "section");
-    assert.equal(model.setText("p1", "content", t("x")).reason, "section");
-    assert.equal(model.remove("s1").reason, "section");
-    assert.equal(model.insert({type: "content.paragraph"}, model.placeAfter("p1")).reason, "section");
-    model.setInherited({s1: "site"});
-    assert.equal(model.lockOf("p2"), "site");
-    model.setInherited(null);
-    assert.equal(model.lockOf("p1"), null);
-    assert.equal(model.inheritedOf("p1"), null);
-});
-
-test("the site template is a separate, explicit edit; the page is locked meanwhile", () => {
+test("the site template is a part edited on its own: one part at a time, the frame with the template (1.15.0)", () => {
     const model = editor();
-    assert.equal(model.lockOf("logo"), "template");
+    assert.deepEqual(model.parts().map((part) => [part.id, part.name, part.landmark, part.kind]), [["hd", "header", "banner", "template"], ["mn", "main", "main", "page"], ["ft", "footer", "contentinfo", "template"]]);
+    assert.equal(model.currentPart().id, "mn");
+    assert.equal(model.lockOf("logo"), "part");
+    assert.equal(model.lockOf("regs"), "template", "the frame waits for the template");
     assert.equal(model.lockOf("p1"), null);
     const events = [];
     model.subscribe((event) => events.push(event));
     assert.equal(model.editTemplate(true).ok, true);
+    assert.equal(model.currentPart().id, "hd");
+    assert.equal(model.templateEditing, true);
     assert.equal(model.lockOf("logo"), null);
-    assert.equal(model.lockOf("p1"), "page");
+    assert.equal(model.lockOf("copy"), "part", "one part at a time: the footer waits");
+    assert.equal(model.lockOf("p1"), "part");
+    assert.equal(model.lockOf("regs"), null);
     model.setText("logo", "content", t("New site"));
     assert.equal(events.at(-1).scope, "template");
+    assert.equal(events.at(-1).part, "header");
+    assert.equal(model.setPart("ft").ok, true);
+    assert.equal(model.lockOf("copy"), null);
+    assert.equal(model.lockOf("logo"), "part");
+    assert.equal(model.setPart("nope").reason, "unknown");
     model.editTemplate(false);
-    assert.equal(model.lockOf("logo"), "template");
+    assert.equal(model.currentPart().id, "mn");
+    assert.equal(model.templateEditing, false);
+    assert.equal(model.lockOf("logo"), "part");
+});
+
+test("area marks (document port 1.0.3): the section's and the site's parts are shown and locked, a part the page holds is its own (1.15.0)", () => {
+    const doc = page();
+    const [hd, mn, ft] = doc.root.slots.regions;
+    hd.extensions = {"simai:area": {origin: "site", state: "inherited", locked: false}};
+    mn.extensions = {"simai:area": {origin: "page", state: "replaced", locked: false}};
+    ft.extensions = {"simai:area": {origin: "page", state: "replaced", locked: false}};
+    doc.root.slots.regions.splice(1, 0, {id: "nv", type: "layout.region", props: {name: "nav", landmark: "navigation", label: "Courses"}, extensions: {"simai:area": {origin: "section", state: "inherited", locked: true}}, slots: {default: [{id: "menu", type: "content.paragraph", data: {content: t("All")}}]}});
+    const model = editor({document: doc, rights: {template: false}});
+    assert.deepEqual(model.parts().map((part) => [part.id, part.kind, part.origin, part.label]), [["hd", "inherited", "site", null], ["nv", "inherited", "section", "Courses"], ["mn", "page", "page", null], ["ft", "own", "page", null]]);
+    assert.equal(model.lockOf("logo"), "site");
+    assert.equal(model.lockOf("menu"), "section");
+    assert.equal(model.setText("logo", "content", t("x")).reason, "site");
+    assert.equal(model.setPart("hd").reason, "site");
+    assert.equal(model.setPart("nv").reason, "section");
+    assert.equal(model.lockOf("copy"), "part");
+    assert.equal(model.setPart("ft").ok, true, "a part the page holds needs no template right");
+    assert.equal(model.templateEditing, false);
+    assert.equal(model.lockOf("copy"), null);
+    const events = [];
+    model.subscribe((event) => events.push(event));
+    model.setText("copy", "content", t("(c) 2027"));
+    assert.equal(events.at(-1).scope, "page");
+    assert.equal(events.at(-1).part, "footer");
+    assert.equal(model.lockOf("p1"), "part");
 });
 
 test("data: a source through the host's binding, the mapping and empty text, a runtime link in the same section", async () => {

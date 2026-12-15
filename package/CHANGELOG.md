@@ -3,6 +3,16 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.15.0
+
+A page from parts, one part edited at a time (owner decision 2026-12-15; study docs/studies/page-parts, option A):
+
+- The page's parts are its Composition Regions in reading order. The whole page is drawn; the part being edited is open, the others are dimmed and locked, each named in its corner (its label, else «Шапка», «Меню», «Содержимое», «Боковая колонка», «Подвал» by its landmark, else its name).
+- The bar's part switch («Часть: Содержимое») lists the parts; one that cannot be edited here is off with the reason. A press on a dimmed part makes it the one edited; the panel of a block in another part offers «Изменить шапку» (or the other part). The page's content (the main landmark) is the part by default.
+- With a document port that resolves levels (simai.document-port 1.0.3, levels) the editor shows the resolved document: each part is marked with where it comes from. A part of the section or the site is shown, said («для всего раздела», «для всего сайта») and not edited here; editing it where it is stored waits for the Framework's port (order of 2026-12-15). A part the page holds itself is edited like its content. Without marks the parts other than the content are the site template, as before, edited with the template right.
+- «Изменить шаблон» (edit-template) makes the template's first part the one edited. New action edit-part {part} (a part's id or name); change carries part, the name of the part being edited.
+- `inheritedBlocks` (1.13.0, deprecated in 1.14.0) is removed: the section's and the site's parts replace the locked blocks.
+
 ## Unreleased — 1.14.0
 
 A table's value per column (each: "column", core.runtime 1.88.0, GB33; the Framework order of 2026-12-12):

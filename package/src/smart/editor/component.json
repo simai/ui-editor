@@ -54,12 +54,6 @@
       "default": false,
       "summary": "With printed-types: only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered only when printed-types lists them, and a paragraph still goes in a host block's own text place (a letter page, 1.13.0). Off: as before."
     },
-    "inherited-blocks": {
-      "type": "object",
-      "default": null,
-      "x-markup": "a property: {<node id>: \"section\" | \"site\"}.",
-      "summary": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way. Deprecated since 1.14.0: the page is to be edited one part (Composition Region) at a time, which replaces this lock; it is removed with that part switch. Do not adopt it."
-    },
     "words": {
       "type": "object",
       "default": null,
@@ -139,10 +133,11 @@
             "template"
           ]
         },
-        "valid": "boolean"
+        "valid": "boolean",
+        "part": "string"
       },
       "x-summary": "vocabulary §5 change: the Document changed (typing, a block added, moved, split into columns, a parameter, data, a site block, undo); the editor stores nothing, the host does. scope says whether the page or the site template was changed.",
-      "summary": "The page changed: {document, reason, scope, valid}. The host saves the document; scope template means the header or footer of every page. valid is false while the Document fails the SIMAI Framework check (a page that came in broken): the host keeps nothing then."
+      "summary": "The page changed: {document, reason, scope, part, valid}. The host saves the document; scope template means a part of the site template (the header or footer of every page); part names the part (Composition Region) being edited, empty on a page without regions. valid is false while the Document fails the SIMAI Framework check (a page that came in broken): the host keeps nothing then."
     },
     "select": {
       "carries": {
@@ -306,10 +301,26 @@
         "applied",
         "refused"
       ],
-      "summary": "Start (or end, on false) editing the site template: the header and footer of every page.",
+      "summary": "Start (or end, on false) editing the site template: its first part (header) becomes the one edited; on false the page's content is again.",
       "x-returns": {
         "type": "object",
         "description": "{outcome: applied} or {outcome: refused, reason: rights}"
+      }
+    },
+    "edit-part": {
+      "with": {
+        "part": {
+          "type": "string"
+        }
+      },
+      "x-outcomes": [
+        "applied",
+        "refused"
+      ],
+      "summary": "Make a part of the page (a Composition Region, by its id or name) the one edited; the others stay drawn, dimmed and locked (1.15.0).",
+      "x-returns": {
+        "type": "object",
+        "description": "{outcome: applied} or {outcome: refused, reason: unknown | rights | section | site | locked | read-only}"
       }
     },
     "build-block": {

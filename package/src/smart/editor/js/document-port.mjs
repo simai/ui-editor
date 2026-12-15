@@ -127,6 +127,24 @@ export class DocumentSession {
         return values && Object.prototype.hasOwnProperty.call(values, language) ? values[language] : null;
     }
 
+    /**
+     * What the editor shows for a language: with the levels capability the
+     * resolved document of this revision (every region marked with its origin
+     * under extensions["simai:area"], port 1.0.3), else the stored value. A
+     * resolved document saved as shown keeps inherited areas inheriting: the
+     * host stores this level's areas and drops the marks.
+     */
+    shownOf(language) {
+        const resolved = this.element?.resolved;
+        if (resolved && this.resolvedAt === this.revision && Object.prototype.hasOwnProperty.call(resolved, language)) return resolved[language];
+        return this.valueOf(language);
+    }
+
+    /** Notes the revision the element's resolved documents belong to, when it carries them. */
+    markResolved() {
+        this.resolvedAt = this.element?.resolved && typeof this.element.resolved === "object" ? this.revision : undefined;
+    }
+
     async load() {
         this.set("loading");
         const answer = await this.send("document.load", {});
@@ -136,6 +154,7 @@ export class DocumentSession {
             return answer;
         }
         this.element = answer.data ?? {};
+        this.markResolved();
         this.pending = null;
         this.conflict = null;
         this.emit("loaded");
@@ -187,7 +206,11 @@ export class DocumentSession {
                 if (value === null) delete next[language];
                 else next[language] = value;
             }
-            this.element = {...this.element, revision: data.revision ?? this.revision, values: next};
+            // What was saved is what is shown now: the resolved documents follow it.
+            const shown = this.resolvedAt === this.revision && this.element?.resolved ? {...this.element.resolved} : null;
+            if (shown) for (const [language, value] of Object.entries(values)) if (value !== null) shown[language] = value;
+            this.element = {...this.element, revision: data.revision ?? this.revision, values: next, ...(shown ? {resolved: shown} : {})};
+            if (shown) this.resolvedAt = this.revision;
             if (changedMeanwhile) {
                 // Only what came after this save is still unsaved.
                 const rest = {};
@@ -254,6 +277,7 @@ export class DocumentSession {
         if (this.state !== "conflict" || !this.conflict) return false;
         const current = this.conflict.current;
         this.element = {...this.element, ...(current ?? {}), revision: this.conflict.revision ?? current?.revision ?? this.revision};
+        if (current?.resolved) this.markResolved();
         this.conflict = null;
         this.pending = null;
         this.pendingKey = null;

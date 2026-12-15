@@ -153,7 +153,6 @@ function slotted(component, name) {
 
 function bar(component, view, w) {
     const model = view.model;
-    const template = view.hasTemplate && component.main.rights.template && !component.builder;
     const theme = component.main.theme;
     const themeName = theme?.label ?? theme?.name ?? "";
     return html`
@@ -171,10 +170,7 @@ function bar(component, view, w) {
                                 ?disabled=${!model.canUndo} @click=${() => component.history("undo")}></sf-button-icon>
                 <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText(KEYMAP.redo)})`}
                                 ?disabled=${!model.canRedo} @click=${() => component.history("redo")}></sf-button-icon>`}
-                ${template && !view.readOnly && (view.layout === "wide" || model.templateEditing) ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
-                        icon-start=${model.templateEditing ? "check" : ""} text=${w(model.templateEditing ? "template-done" : "template-edit")}
-                        @click=${() => component.toggleTemplate(!model.templateEditing)}></sf-button>` : nothing}
-                ${model.templateEditing ? html`<span class="sf-editor-badge">${w("template-badge")}</span>` : nothing}
+                ${partSwitch(component, view, w)}
             </div>
             <sf-segmented class="sf-editor-screens" size="1/2" appearance="track" plate="raised" aria-label=${w("screen-label")}
                              .items=${view.screens} .value=${component.screenName}
@@ -744,6 +740,29 @@ function refusedBar(view, w) {
 // ------------------------------------------------------------ the right panel
 
 /** The panel's head: the block's (or the page's) icon, its name and the section it belongs to. */
+/**
+ * The part switch (owner decision 2026-12-15): the page is edited one part
+ * (Composition Region) at a time. The bar names the part being edited; its
+ * menu lists the parts in reading order, those that cannot be edited here
+ * off with the reason. Only a page with two parts or more has it; a phone
+ * shows it while a part other than the page's content is edited.
+ */
+function partSwitch(component, view, w) {
+    const main = component.main;
+    if (component.builder || view.readOnly || component.model !== main) return nothing;
+    const parts = main.parts();
+    if (parts.length < 2) return nothing;
+    const current = main.currentPart();
+    const away = current && current.kind !== "page";
+    if (view.layout === "phone" && !away) return nothing;
+    const name = component.partName(current);
+    const badge = away ? (component.partOrigin(current) || (current.kind === "template" ? w("part-badge-template") : "")) : "";
+    return html`<sf-button class="sf-editor-part-switch" size="1/3" appearance=${away ? "tonal" : "ghost"} scheme=${away ? "primary" : "on-surface-variant"}
+                    icon-end="expand_more" text=${w("part-switch", {vars: {part: name}})} aria-haspopup="menu" title=${w("part-switch-help")}
+                    @click=${(event) => component.openPartsMenu(event.currentTarget)}></sf-button>
+        ${badge ? html`<span class="sf-editor-badge">${badge}</span>` : nothing}`;
+}
+
 function panelHead(icon, title, sub) {
     return html`
         <div class="sf-editor-panel-head">
@@ -792,7 +811,8 @@ function right(component, view, w) {
     // Every block is just «Блок» (owner decision 2026-12-15: no kinds named here);
     // a block from the section or the site still says so until the part switch.
     const kind = w("kind-block");
-    const locked = view.lock === "section" || view.lock === "site" ? w(`lock-mark-${view.lock}`) : view.lock ? w("locked") : "";
+    const lockedPart = ["part", "section", "site", "locked"].includes(view.lock) ? component.model.partAt(view.selected.id) : null;
+    const locked = lockedPart ? [component.partName(lockedPart), component.partOrigin(lockedPart)].filter(Boolean).join(" · ") : view.lock ? w("locked") : "";
     const sub = [kind, view.sectionLabel, locked].filter(Boolean).join(" · ");
     return html`
         <aside class="sf-editor-right" aria-label=${w("right-label")}>
@@ -809,7 +829,9 @@ function right(component, view, w) {
             ${tab === "json" ? codeView(component, view, "json", w) : tab === "html" ? codeView(component, view, "html", w) : view.lock ? html`
                 <p class="sf-editor-locked-note" role="note"><sf-icon icon="lock" size="1/3"></sf-icon>${component.lockText(view.lock)}</p>
                 ${view.lock === "template" && component.main.rights.template ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("template-edit")}
-                        @click=${() => component.toggleTemplate(true)}></sf-button>` : nothing}` : tab === "data" ? dataPanel(component, view, w) : parameters(component, view, w)}
+                        @click=${() => component.toggleTemplate(true)}></sf-button>` : nothing}
+                ${view.lock === "part" && lockedPart && !component.main.partRefusal(lockedPart) ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${component.partEditText(lockedPart)}
+                        @click=${() => component.switchPart(lockedPart.id)}></sf-button>` : nothing}` : tab === "data" ? dataPanel(component, view, w) : parameters(component, view, w)}
         </aside>
     `;
 }

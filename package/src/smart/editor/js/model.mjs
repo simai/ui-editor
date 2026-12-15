@@ -41,7 +41,7 @@ const TYPING_PAUSE = 800;
 const DOCUMENT = {schema: "simai.composition.document", schema_version: 1};
 // Not held to the check: the history returns to a Document the check already
 // passed; the others start a mode, or (the builder's save) check the site block themselves.
-const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "saveBuilder"]);
+const UNCHECKED = new Set(["undo", "redo", "startTyping", "startBuilder", "editTemplate", "setPart", "saveBuilder"]);
 const HISTORY = new Set(["undo", "redo"]);
 // What writes into one block's own content or settings, its id first: never
 // into a foreign or unknown block (desk return R1, 1.8.0 round 1). Moving and
@@ -281,12 +281,37 @@ export function withoutStarter(document) {
 const PRESS_PASSES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
 
 export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
-/** The host's inherited blocks: ids to "section" or "site"; anything else is dropped. */
-function normalizeInherited(map) {
-    const out = new Map();
-    if (!isPlainObject(map)) return out;
-    for (const [id, from] of Object.entries(map)) if (from === "section" || from === "site") out.set(id, from);
-    return out;
+/** The levels a part can come from (simai.document-port 1.0.3 area marks). */
+const LEVELS = new Set(["site", "section", "page"]);
+
+/**
+ * One part of the page (a Composition Region, layout.region) as the editor
+ * sees it: its name, landmark and label, and where it comes from. A host
+ * whose document port resolves levels marks each region under
+ * extensions["simai:area"] ({origin, origin_ref, state, locked}); `kind` is
+ * "page" (the page's content, the main landmark), "own" (another part this
+ * page holds itself), "template" (no mark: the site template, changed with
+ * the template right) or "inherited" (the section's or the site's).
+ */
+export function partOf(node) {
+    const props = node?.props ?? {};
+    const mark = node?.extensions?.["simai:area"];
+    const marked = isPlainObject(mark) && LEVELS.has(mark.origin);
+    const main = props.landmark === "main";
+    const origin = marked ? mark.origin : null;
+    const kind = marked
+        ? (origin === "page" && mark.locked !== true ? (main ? "page" : "own") : "inherited")
+        : (main ? "page" : "template");
+    return {
+        id: node?.id ?? "",
+        name: typeof props.name === "string" ? props.name : "",
+        landmark: typeof props.landmark === "string" ? props.landmark : "none",
+        label: typeof props.label === "string" && props.label ? props.label : null,
+        origin,
+        state: marked && typeof mark.state === "string" ? mark.state : null,
+        locked: marked && mark.locked === true,
+        kind,
+    };
 }
 
 /** With printedStrict only the page's frame is printed unasked (ui-mail: a letter has no section, area or loose paragraph). */
@@ -343,7 +368,7 @@ export function normalizeRights(rights) {
 // a change after which the Document fails Composition.validate where it did
 // not fail before is undone before anyone hears of it and refused as
 // 'invalid' (a list item dragged out of its list, a required field cleared).
-const MUTATORS = ["startPage", "convert", "setVariant", "addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate"];
+const MUTATORS = ["startPage", "convert", "setVariant", "addColumn", "dropBeside", "duplicate", "editListField", "editTableField", "setField", "insert", "insertBeside", "insertFromSlash", "insertNode", "joinBack", "markdownShortcut", "move", "moveBy", "redo", "remove", "resetParam", "saveBuilder", "setModifiers", "setParam", "setRuntime", "setSettings", "setSource", "setText", "splitColumns", "splitText", "startBuilder", "startTyping", "undo", "writeText", "editTemplate", "setPart"];
 
 export class EditorModel {
     /**
@@ -361,9 +386,9 @@ export class EditorModel {
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.printed = normalizePrinted(options.printedTypes);
         this.printedStrict = options.printedStrict === true;
-        this.inherited = normalizeInherited(options.inheritedBlocks);
         warnDropped(this.printed);
-        this.templateEditing = false;
+        // The part being edited (a layout.region id); null: the page's content.
+        this.partId = null;
         this.readOnly = options.readOnly === true;
         this.historyOpen = false;
         this.checking = false;
@@ -401,7 +426,7 @@ export class EditorModel {
         this.historyOpen = this.readOnly && history === true;
         if (this.readOnly) {
             this.typing = null;
-            this.templateEditing = false;
+            this.partId = null;
         }
     }
 
@@ -435,29 +460,7 @@ export class EditorModel {
 
     setRights(rights) {
         this.rights = normalizeRights(rights);
-        if (!this.rights.template) this.templateEditing = false;
-    }
-
-    /**
-     * The blocks the host's page takes from its section or the whole site
-     * (C170 2g, owner decision 2026-12-14): `{id: "section" | "site"}`. They
-     * and everything in them are locked here like the template, marked «Из
-     * раздела» / «Из сайта», and changed where they come from.
-     */
-    setInherited(map) {
-        this.inherited = normalizeInherited(map);
-    }
-
-    /** "section" or "site" when the node or a block around it comes from there, else null. */
-    inheritedOf(id) {
-        if (!this.inherited.size) return null;
-        const at = this.place(id);
-        if (!at) return null;
-        for (const node of [at.node, ...[...at.ancestors].reverse()]) {
-            const from = this.inherited.get(node.id);
-            if (from) return from;
-        }
-        return null;
+        if (!this.rights.template && this.currentPart()?.kind === "template") this.partId = null;
     }
 
     /** The types the host's site prints; null or no array: no filter. */
@@ -535,7 +538,7 @@ export class EditorModel {
             this.held.push([reason, extra]);
             return;
         }
-        for (const listener of this.listeners) listener({reason, scope: this.templateEditing ? "template" : "page", ...extra});
+        for (const listener of this.listeners) listener({reason, scope: this.templateEditing ? "template" : "page", part: this.currentPart()?.name ?? "", ...extra});
     }
 
     manifestOf(type) {
@@ -556,6 +559,60 @@ export class EditorModel {
     }
 
     // ------------------------------------------------------------ template and rights
+
+    /** The page's parts (Composition Regions) in reading order; none on a page without regions. */
+    parts() {
+        const out = [];
+        walk(this.doc.root, (node) => {
+            if (node.type === "layout.region") out.push(partOf(node));
+        });
+        return out;
+    }
+
+    /** The part being edited: the one chosen with setPart, else the page's content (main). */
+    currentPart() {
+        const parts = this.parts();
+        return parts.find((part) => part.id === this.partId) ?? parts.find((part) => part.kind === "page") ?? null;
+    }
+
+    /** The part a node stands in (its nearest layout.region), or null (the frame, or a page without regions). */
+    partAt(id) {
+        const at = this.place(id);
+        if (!at) return null;
+        const region = [...at.ancestors, at.node].reverse().find((node) => node.type === "layout.region");
+        return region ? partOf(region) : null;
+    }
+
+    /** Why a part cannot be edited here, or null: read-only, the section's or the site's, or no template right. */
+    partRefusal(part) {
+        if (!part) return "unknown";
+        if (this.readOnly) return "read-only";
+        if (part.kind === "inherited") return part.origin === "page" ? "locked" : part.origin;
+        if (part.kind === "template" && !this.rights.template) return "rights";
+        return null;
+    }
+
+    /** Whether the site template is being edited: the current part is one of the template's (no area marks). */
+    get templateEditing() {
+        return this.currentPart()?.kind === "template";
+    }
+
+    /**
+     * Makes a part the one edited (owner decision 2026-12-15: the page is
+     * edited one part at a time); the others are shown and locked. The page's
+     * content is the part by default.
+     */
+    setPart(id) {
+        const part = this.parts().find((entry) => entry.id === id);
+        const refusal = this.partRefusal(part);
+        if (refusal) return refused(refusal);
+        this.finishTyping();
+        this.partId = part.kind === "page" ? null : part.id;
+        this.selected = null;
+        this.typing = null;
+        this.changed("part", {silent: true});
+        return done();
+    }
 
     /** 'template' (a region of the site template), 'frame' (the regions themselves) or 'page'. */
     scopeOf(id) {
@@ -587,19 +644,29 @@ export class EditorModel {
 
     /**
      * Why a node cannot be changed, or null when it can: 'template' (the site
-     * template, changed only through «Edit template»), 'page' (the page while
-     * the template is edited), 'layout' (the layout, which the person has no
-     * right to; an author writes only in text areas), 'section' or 'site' (a
-     * block the page takes from its section or the site, inheritedBlocks).
+     * template's frame, the regions themselves, changed while a template part
+     * is edited), 'part' (another part than the one edited: switch to it),
+     * 'section' or 'site' (a part the page takes from its section or the site,
+     * changed there), 'locked' (a part a level above holds), 'layout' (the
+     * layout, which the person has no right to; an author writes only in text
+     * areas).
      */
     lockOf(id) {
         if (this.readOnly) return "read-only";
-        const from = this.inheritedOf(id);
-        if (from) return from;
-        const scope = this.scopeOf(id);
-        if ((scope === "template" || scope === "frame") && !this.templateEditing) return "template";
-        if (scope === "page" && this.templateEditing) return "page";
+        const part = this.partAt(id);
+        const parted = this.partLock(part, id);
+        if (parted) return parted;
         if (!this.rights.layout && !this.insideArea(id)) return "layout";
+        return null;
+    }
+
+    /** The lock a part puts on what stands in it (or the frame on itself), or null. */
+    partLock(part, id) {
+        if (part) {
+            if (part.kind === "inherited") return part.origin === "page" ? "locked" : part.origin;
+            return part.id === this.currentPart()?.id ? null : "part";
+        }
+        if (this.scopeOf(id) === "frame" && !this.templateEditing) return "template";
         return null;
     }
 
@@ -608,22 +675,25 @@ export class EditorModel {
         const parent = this.node(parentId);
         if (!parent) return "unknown";
         if (this.readOnly) return "read-only";
-        const from = this.inheritedOf(parentId);
-        if (from) return from;
-        const scope = this.scopeOf(parentId);
-        if ((scope === "template" || scope === "frame") && !this.templateEditing) return "template";
-        if (scope === "page" && this.templateEditing) return "page";
+        const parted = this.partLock(this.partAt(parentId), parentId);
+        if (parted) return parted;
         if (!this.rights.layout && parent.type !== "layout.area" && !this.insideArea(parentId)) return "layout";
         return null;
     }
 
+    /** «Edit template» as before: the first template part, or back to the page's content. */
     editTemplate(on) {
         if (on && !this.rights.template) return refused("rights");
+        if (on) {
+            const part = this.parts().find((entry) => entry.kind === "template");
+            if (!part) return refused("unknown");
+            return this.setPart(part.id);
+        }
         this.finishTyping();
-        this.templateEditing = Boolean(on);
+        this.partId = null;
         this.selected = null;
         this.typing = null;
-        this.changed("template-mode", {silent: true});
+        this.changed("part", {silent: true});
         return done();
     }
 
