@@ -237,7 +237,7 @@
     "tab-parameters": "Parameters",
     "tab-text": "Text",
     "template-edit": "Edit template",
-    "template-help": "The header and footer are the same on every page. Change them only on purpose: Edit template.",
+    "template-help": "The header and footer are parts of the template, the same on every page. To edit one, press it or choose it under «Part» above.",
     "template-no-rights": "The header and footer are the site template; your role does not change it.",
     "template-title": "Site template",
     "text-placeholder": "Type, or / for a block",

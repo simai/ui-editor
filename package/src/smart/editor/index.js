@@ -4822,7 +4822,7 @@ class SfEditor extends EditorElement {
             screens: SCREEN_ORDER.map((name) => ({value: name, label: this.sfWord(`screen-${name}`), icon: SCREEN_ICONS[name], "icon-only": true})),
             states: STATES.map((value) => ({value, label: this.sfWord(`state-${value}`)})),
             origins: ORIGINS,
-            hasTemplate: this.main.hasRegions(),
+            hasTemplate: this.main.parts().some((part) => part.kind === "template"),
             heading: this.getAttribute("heading") || "",
             caption: this.getAttribute("caption") || "",
             page: this.pageSettings && typeof this.pageSettings === "object" && !Array.isArray(this.pageSettings) ? this.pageSettings : null,
