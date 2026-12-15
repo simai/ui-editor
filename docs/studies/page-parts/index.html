@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru" class="theme-light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Страница из частей: одна часть за раз — исследование</title>
+  <script>
+    if (new URLSearchParams(location.search).get("theme") === "dark") { document.documentElement.className = "theme-dark"; document.documentElement.dataset.theme = "dark"; }
+    window.sfPath = new URL("../../scenarios/fw/", document.baseURI).href;
+    window.SF_BOOT_CONFIG = {theme: false};
+  </script>
+  <link rel="stylesheet" href="../../scenarios/fw/core/css/core.css">
+  <script src="../../scenarios/fw/core/lang/ru.js"></script>
+  <script src="../../scenarios/fw/core/js/core.js"></script>
+  <style>
+    table.options { border-collapse: collapse; }
+    table.options th, table.options td { border-block-end: 1px solid var(--sf-outline-variant); padding: 0.5rem; vertical-align: top; text-align: start; }
+    .proto-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem; border-block-end: 1px solid var(--sf-outline-variant); }
+    .proto-page { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; }
+    .proto-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+    @container (min-width: 40rem) { .proto-row { grid-template-columns: 12rem minmax(0, 1fr); } }
+    .proto-wrap { container-type: inline-size; }
+    .proto-part { position: relative; border-radius: 0.5rem; padding: 0.75rem; border: 1px dashed var(--sf-outline-variant); }
+    .proto-part[data-current] { border: 2px solid var(--sf-primary); background: var(--sf-surface); }
+    .proto-part:not([data-current]) > .proto-body { opacity: 0.45; pointer-events: none; user-select: none; }
+    .proto-part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-block-end: 0.5rem; }
+    .proto-part-name { font-size: 0.8125rem; color: var(--sf-on-surface-variant); }
+    .proto-part[data-current] .proto-part-name { color: var(--sf-primary); font-weight: 600; }
+    .proto-block { outline: none; border-radius: 0.25rem; padding: 0.125rem 0.25rem; }
+    .proto-part[data-current] .proto-block:hover { box-shadow: 0 0 0 1px var(--sf-outline-variant); }
+    .proto-block:focus { box-shadow: 0 0 0 2px var(--sf-primary); }
+  </style>
+</head>
+<body class="m-0 bg-surface color-on-surface">
+<main class="flex flex-col gap-2 p-3" style="max-inline-size: 64rem; margin-inline: auto">
+  <h1 class="m-0 text-3">Страница из частей: в редакторе правится одна часть за раз</h1>
+  <p class="m-0 color-on-surface-variant">Исследование для версии 1.15.0 по вашему решению от 15.12: страница собирается в настройках из частей (шапка, подвал, содержимое), а в редакторе каждую часть правят отдельно. Код набора по нему не меняется до вашего «да». Внизу — живой прототип.</p>
+
+  <h2 class="m-0 text-2">Коротко</h2>
+  <p class="m-0"><b>Рекомендую вариант А — вся страница на одном холсте, правится одна часть, остальные приглушены.</b> Над страницей — переключатель «Часть: Содержимое ▾» со списком частей. Каждая приглушённая часть подписана своим именем, рядом кнопка «Изменить шапку» (или другую часть). Нажатие на кнопку или выбор в списке делает часть текущей. Текущая часть обведена, остальные видны как фон и не правятся. Нынешний режим «Изменить шаблон» становится одним из случаев: шапка и подвал — просто две части. Запертые и подписанные блоки «Из раздела» / «Из сайта» уходят.</p>
+  <p class="m-0">Уверенность: скорее да. Возражение: если частей много (шапка, меню, две боковые колонки, подвал), переключатель и подписи могут шуметь на маленьком экране. На телефоне я бы показывал только текущую часть, а остальные — свёрнутыми полосками с именем. Второе: Framework пока не говорит, чья часть — страницы, раздела или сайта. Без этого редактор не знает, куда сохранять правку части и кто вправе её менять. Это — заказ во Framework (ниже).</p>
+
+  <h2 class="m-0 text-2">Что есть сейчас (проверил в коде набора)</h2>
+  <ul class="m-0 flex flex-col gap-1/2">
+    <li>Редактор уже понимает раскладку из частей (тип <code>layout.regions</code>). Часть с ролью «основное содержимое» (<code>main</code>) — страница, все остальные вместе — «шаблон».</li>
+    <li>Шаблон правится через «Изменить шаблон»: тогда страница ждёт, а шапка и подвал открыты. Частей, по сути, две: «страница» и «всё остальное».</li>
+    <li>В 1.13.0 появилось свойство <code>inheritedBlocks</code>: блок внутри страницы, который пришёл из раздела или со всего сайта, заперт и подписан. С 1.14.0 оно помечено устаревшим и уйдёт вместе с переключателем частей. Larena его не использует.</li>
+  </ul>
+
+  <h2 class="m-0 text-2">Что даёт стандарт Framework (Composition Regions 1.0.0)</h2>
+  <ul class="m-0 flex flex-col gap-1/2">
+    <li>Раскладка — от 1 до 12 частей; порядок в документе — порядок чтения.</li>
+    <li>У части есть имя (<code>header</code>, <code>main</code> — выбирает автор, Framework их не закрепляет), роль (шапка, меню, основное, боковая колонка, подвал, раздел, без роли), положение, необязательная подпись, «закрепить при прокрутке», какие блоки она принимает и сколько.</li>
+    <li>Framework умеет описать части документа по порядку и дать каждой свой отпечаток: правка одной части меняет только её отпечаток. Это как раз то, что нужно для сохранения по частям.</li>
+    <li><b>Чего нет:</b> чья часть — этой страницы, её раздела или всего сайта, и где её хранить. Подпись необязательна; имя техническое.</li>
+  </ul>
+
+  <h2 class="m-0 text-2">Три варианта</h2>
+  <div style="overflow-x: auto">
+  <table class="options text-1/2">
+    <tr><th></th><th>А. Вся страница, правится одна часть (рекомендую)</th><th>Б. Только одна часть на холсте</th><th>В. Как сейчас: «страница» и «шаблон»</th></tr>
+    <tr><th>Суть</th>
+      <td>Холст показывает страницу целиком. Текущая часть обведена и правится, остальные приглушены, на каждой — «Изменить &lt;часть&gt;». Над страницей — переключатель со списком частей.</td>
+      <td>На холсте только выбранная часть, как отдельный документ. Части — в списке слева или во вкладках.</td>
+      <td>Оставить две группы (страница / шаблон) и только убрать запертые блоки «Из раздела» / «Из сайта».</td></tr>
+    <tr><th>Плюсы</th>
+      <td>Видно, как часть сидит на странице. Ровно ваша модель. «Изменить шаблон» становится частным случаем. Правки одной части не задевают другие.</td>
+      <td>Просто и чисто; на телефоне удобно. Легко сохранять каждую часть отдельно.</td>
+      <td>Почти ничего делать. Ничего не ломается у сайтов.</td></tr>
+    <tr><th>Минусы</th>
+      <td>Больше интерфейса: переключатель, подписи частей. На узком экране надо сворачивать чужие части.</td>
+      <td>Не видно страницы целиком — шапку правят «вслепую», без содержимого под ней.</td>
+      <td>Не ваша модель: части раздела не отличить от частей сайта, меню и боковая колонка не правятся по отдельности.</td></tr>
+    <tr><th>Цена (оценка)</th><td>Средняя для редактора; от Framework — заказ про владельца части.</td><td>Средняя.</td><td>Малая.</td></tr>
+  </table>
+  </div>
+
+  <h2 class="m-0 text-2">Как вариант А ведёт себя</h2>
+  <ul class="m-0 flex flex-col gap-1/2">
+    <li><b>Открытие</b>: текущая часть — содержимое страницы (роль «основное»). Остальные приглушены.</li>
+    <li><b>Имя части</b>: подпись части, если есть; иначе слово по роли — «Шапка», «Меню», «Содержимое», «Боковая колонка», «Подвал»; для части без роли — её имя.</li>
+    <li><b>Переход</b>: кнопка «Изменить &lt;часть&gt;» на приглушённой части, выбор в переключателе или клавишами в переключателе. Выделение и курсор остаются в своей части; вернувшись, вы найдёте их на месте. Отмена и повтор — свои у каждой части.</li>
+    <li><b>Чья часть</b>: рядом с именем — откуда она: «на этой странице», «для всего раздела», «для всего сайта». Правка общей части предупреждает один раз: «Изменится на всех страницах раздела».</li>
+    <li><b>Нет права</b>: часть видна, кнопки «Изменить» нет, а нажатие на часть говорит, кто её меняет.</li>
+    <li><b>Сохранение</b>: каждая часть уходит туда, где она хранится; отпечаток части говорит, что именно изменилось.</li>
+    <li><b>Клавиатура и чтение с экрана</b>: переключатель — обычный список выбора; смена части объявляется вслух; приглушённые части не попадают в обход клавишей Tab, кроме их кнопки «Изменить».</li>
+    <li><b>Телефон</b>: чужие части свёрнуты в полоски с именем и кнопкой «Изменить».</li>
+  </ul>
+
+  <h2 class="m-0 text-2">Прототип варианта А</h2>
+  <p class="m-0 color-on-surface-variant">Это не редактор: страница из пяти частей, текст правится прямо в текущей части. Попробуйте «Изменить шапку», переключатель вверху и клавишу Escape (возврат к содержимому). Меню раздела в прототипе вам менять нельзя — так видно часть без права. «Узкий экран» показывает, как сворачиваются чужие части.</p>
+  <section class="flex flex-col radius-1 bg-surface-container-low" aria-label="Прототип">
+    <div class="proto-bar">
+      <label class="text-1/2" for="part-select">Часть:</label>
+      <select id="part-select" class="text-1/2"></select>
+      <span id="part-origin" class="text-1/2 color-on-surface-variant"></span>
+      <span style="flex: 1"></span>
+      <sf-button id="narrow" appearance="outline" scheme="on-surface" size="1/2" text="Узкий экран"></sf-button>
+      <sf-button id="reset" appearance="ghost" scheme="on-surface" size="1/2" text="Начать заново"></sf-button>
+    </div>
+    <div class="proto-wrap"><div id="page" class="proto-page"></div></div>
+    <p id="live" class="m-0 p-2 text-1/2 color-on-surface-variant" role="status" aria-live="polite"></p>
+  </section>
+  <strong class="text-1/2">Что сохранится (по частям)</strong>
+  <ol id="saves" class="m-0 text-1/3 color-on-surface-variant" style="padding-inline-start: 1rem"></ol>
+
+  <h2 class="m-0 text-2">Заказ во Framework</h2>
+  <p class="m-0">Слово «Composition Regions» я беру из стандарта и нового не придумываю. Для варианта А не хватает одного:</p>
+  <ul class="m-0 flex flex-col gap-1/2">
+    <li><b>Чья часть и куда её сохранять.</b> Раскладка собирается в настройках из частей разных владельцев (страница, раздел, сайт), а документ этого не говорит. Нужен общий способ, которым сайт сообщает редактору для каждой части: владелец (страница / раздел / сайт), подпись для людей и право менять. Это знание сайта, а не самого документа, поэтому я бы положил его в договор с сайтом (порт документа), а не в свойства части. Пусть решит Framework.</li>
+    <li><b>Слова для ролей частей</b> («Шапка», «Меню», «Содержимое», «Боковая колонка», «Подвал») — в общих словах Framework, чтобы Larena и Docara называли части так же.</li>
+    <li>Что часть «основное содержимое» — это страница, стандарт уже даёт ролью <code>main</code>, отдельный признак не нужен.</li>
+  </ul>
+
+  <h2 class="m-0 text-2">Что нужно от вас</h2>
+  <p class="m-0">Выбрать вариант: <b>А</b> (рекомендую), <b>Б</b> или <b>В</b>. После «да» на А: Framework получает заказ про владельца части, а редактор делает переключатель частей. «Изменить шаблон» становится его частным случаем, <code>inheritedBlocks</code> уходит. Сроков не называю.</p>
+  <p class="m-0"><a href="../../scenarios/">стенд редактора</a></p>
+</main>
+<script type="module" src="proto.js"></script>
+</body>
+</html>
