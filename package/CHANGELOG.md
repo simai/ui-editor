@@ -3,7 +3,14 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.13.0
+## 1.13.0 — 2026-12-15
+
+`sf-editor` 1.13.0 (head 6323c07, accepted by the acceptance desk in
+round 2), released over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group
+build 35; ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0); the set needs core.runtime 1.88.0 or newer, and the
+parts' bar lights up from core.runtime 1.89.0 (`slotItems`, `typeRun`).
+Evidence: ui-control `control/evidence/2026-12-15-editor-1.13-release`.
 
 Owner remarks 10–12 of 2026-12-12 (the blocks study, docs/studies/round-1.13/blocks.ru.md).
 
@@ -33,7 +40,7 @@ Expert book C170 (owner decisions 2026-12-14): the panel's head starts with the 
 
 A press on a locked block (the template's, one from the section or the site) puts the focus on the canvas: ⌫ there is refused and said, no longer the browser's back in WebKit. `printed-strict` and `inherited-blocks` are declared in component.json, so a host that sets them after the first draw is heard.
 
-Pinned to the SIMAI Framework release ui-87018fb0417e (group build 33, ui-source 396889842, core.runtime 1.88.0). That release has no `slotItems` and `typeRun` yet: there the parts' bar stays off, and it lights up on the release that carries them.
+Pinned to the SIMAI Framework release ui-ed1ebcc48f9f (group build 35, ui-source ed3ba142e, core.runtime 1.98.0), which carries `slotItems` and `typeRun`: the parts' bar is on. On an older core (1.88.0 to 1.88.x, as group build 33) the parts' bar stays off.
 
 ui-mail order (letter page round 2): `printedStrict`. With it on, only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered (catalogue, library, /, Markdown, copies) only when `printedTypes` lists them, and a paragraph still goes in a host block's own text place. Off, nothing changes.
 
