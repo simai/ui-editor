@@ -281,6 +281,18 @@ export function withoutStarter(document) {
 const PRESS_PASSES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
 
 export const ALWAYS_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "content.paragraph"]);
+/** The host's inherited blocks: ids to "section" or "site"; anything else is dropped. */
+function normalizeInherited(map) {
+    const out = new Map();
+    if (!isPlainObject(map)) return out;
+    for (const [id, from] of Object.entries(map)) if (from === "section" || from === "site") out.set(id, from);
+    return out;
+}
+
+/** With printedStrict only the page's frame is printed unasked (ui-mail: a letter has no section, area or loose paragraph). */
+export const STRICT_PRINTED = Object.freeze(["layout.page", "layout.regions", "layout.region"]);
+/** The frame a place of which is the page's own, not a host block's text place. */
+const FRAME_TYPES = new Set(["layout.page", "layout.regions", "layout.region", "layout.section", "layout.area", "layout.columns"]);
 const PRINTED_ENTRY = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*(?:\.\*)?$/u;
 
 /**
@@ -348,6 +360,8 @@ export class EditorModel {
         this.rights = normalizeRights(options.rights);
         this.theme = isPlainObject(options.theme) ? options.theme : null;
         this.printed = normalizePrinted(options.printedTypes);
+        this.printedStrict = options.printedStrict === true;
+        this.inherited = normalizeInherited(options.inheritedBlocks);
         warnDropped(this.printed);
         this.templateEditing = false;
         this.readOnly = options.readOnly === true;
@@ -424,9 +438,32 @@ export class EditorModel {
         if (!this.rights.template) this.templateEditing = false;
     }
 
+    /**
+     * The blocks the host's page takes from its section or the whole site
+     * (C170 2g, owner decision 2026-12-14): `{id: "section" | "site"}`. They
+     * and everything in them are locked here like the template, marked «Из
+     * раздела» / «Из сайта», and changed where they come from.
+     */
+    setInherited(map) {
+        this.inherited = normalizeInherited(map);
+    }
+
+    /** "section" or "site" when the node or a block around it comes from there, else null. */
+    inheritedOf(id) {
+        if (!this.inherited.size) return null;
+        const at = this.place(id);
+        if (!at) return null;
+        for (const node of [at.node, ...[...at.ancestors].reverse()]) {
+            const from = this.inherited.get(node.id);
+            if (from) return from;
+        }
+        return null;
+    }
+
     /** The types the host's site prints; null or no array: no filter. */
-    setPrinted(list) {
+    setPrinted(list, strict = this.printedStrict) {
         this.printed = normalizePrinted(list);
+        this.printedStrict = strict === true;
         warnDropped(this.printed);
     }
 
@@ -436,7 +473,14 @@ export class EditorModel {
      * block (made for this site) always; else a listed type or family.
      */
     prints(type, place = null) {
-        if (!this.printed || ALWAYS_PRINTED.includes(type)) return true;
+        if (!this.printed) return true;
+        if ((this.printedStrict ? STRICT_PRINTED : ALWAYS_PRINTED).includes(type)) return true;
+        // Strict (printedStrict): a paragraph still goes in a host block's own
+        // text place (a slot of a block that is not the page's frame).
+        if (this.printedStrict && type === "content.paragraph" && place) {
+            const parent = this.node(place.parent);
+            if (parent && !FRAME_TYPES.has(parent.type) && this.accepts(parent.id, place.slot, type)) return true;
+        }
         // A part (a list's item, a tabs block's tab) follows its parent: the
         // parent's slot names its type, and the parent is already there.
         if (place && this.slotNames(place.parent, place.slot, type)) return true;
@@ -455,7 +499,7 @@ export class EditorModel {
         if (!node || !this.manifestOf(node.type)) return false;
         // A part is never marked by itself: it follows its parent.
         if (at.parent && this.slotNames(at.parent.id, at.slot, node.type)) return false;
-        return !this.prints(node.type);
+        return !this.prints(node.type, at.parent ? {parent: at.parent.id, slot: at.slot} : null);
     }
 
     /** Whether a block's slot names a type among the few it takes: the parts of that block (list items, tabs). */
@@ -545,10 +589,13 @@ export class EditorModel {
      * Why a node cannot be changed, or null when it can: 'template' (the site
      * template, changed only through «Edit template»), 'page' (the page while
      * the template is edited), 'layout' (the layout, which the person has no
-     * right to; an author writes only in text areas).
+     * right to; an author writes only in text areas), 'section' or 'site' (a
+     * block the page takes from its section or the site, inheritedBlocks).
      */
     lockOf(id) {
         if (this.readOnly) return "read-only";
+        const from = this.inheritedOf(id);
+        if (from) return from;
         const scope = this.scopeOf(id);
         if ((scope === "template" || scope === "frame") && !this.templateEditing) return "template";
         if (scope === "page" && this.templateEditing) return "page";
@@ -561,6 +608,8 @@ export class EditorModel {
         const parent = this.node(parentId);
         if (!parent) return "unknown";
         if (this.readOnly) return "read-only";
+        const from = this.inheritedOf(parentId);
+        if (from) return from;
         const scope = this.scopeOf(parentId);
         if ((scope === "template" || scope === "frame") && !this.templateEditing) return "template";
         if (scope === "page" && this.templateEditing) return "page";
@@ -1193,7 +1242,7 @@ export class EditorModel {
             const rest = sliceInline(content, match[0].length, inlineLength(content));
             const made = make(match);
             const at = locate(this.doc.root, id);
-            if (!this.prints(made.type)) return refused("not-printed");
+            if (!this.prints(made.type, {parent: at.parent.id, slot: at.slot})) return refused("not-printed");
             if (!this.accepts(at.parent.id, at.slot, made.type)) return refused("place");
             this.remember();
             let fresh;
@@ -1252,7 +1301,7 @@ export class EditorModel {
         if (!at?.parent || this.placeLock(at.parent.id) || this.lockOf(id)) return [];
         const seen = new Set();
         return entries.filter((entry) => isPlainObject(entry) && typeof entry.type === "string" && entry.type !== node.type && !seen.has(entry.type)
-            && seen.add(entry.type) && this.manifestOf(entry.type) && this.prints(entry.type) && this.accepts(at.parent.id, at.slot, entry.type))
+            && seen.add(entry.type) && this.manifestOf(entry.type) && this.prints(entry.type, {parent: at.parent.id, slot: at.slot}) && this.accepts(at.parent.id, at.slot, entry.type))
             .map((entry) => ({type: entry.type, entry, lost: entry.content_lost === true}));
     }
 
@@ -1462,6 +1511,8 @@ export class EditorModel {
         this.remember();
         this.next.reserve?.(node);
         insertAt(this.node(place.parent), place.slot, place.index, node);
+        // A column added from its bar counts: the columns' number follows (in-place actions, 1.13.0).
+        if (this.node(place.parent)?.type === "layout.columns") this.syncColumns(this.node(place.parent));
         this.selected = node.id;
         this.typing = null;
         const typing = this.typingTarget(node);
@@ -1499,7 +1550,7 @@ export class EditorModel {
         const at = locate(this.doc.root, paragraphId);
         if (!at?.parent) return refused("unknown");
         const words = this.textOf(paragraphId, "content").filter((entry) => entry.type === "text").map((entry) => entry.value).join("");
-        if (!this.prints(choice?.type)) return refused("not-printed");
+        if (!this.prints(choice?.type, {parent: at.parent.id, slot: at.slot})) return refused("not-printed");
         const only = /^\/\S*$/u.test(words.trim()) || !words.trim();
         if (!only) return this.insert(choice, {parent: at.parent.id, slot: at.slot, index: at.index + 1});
         const node = this.make(choice);
@@ -1692,6 +1743,93 @@ export class EditorModel {
         return moved;
     }
 
+    // ------------------------------------------------------------ parts of a block (in-place actions)
+
+    /**
+     * The collection a block is a part of, as its place declares it (core
+     * runtime 1.89.0, the block standard's items and run; owner decision
+     * 2026-12-12, option A of the in-place actions study): a tab of tabs, a
+     * step, a list item, a column, a question of a run of details, a card of
+     * a run of cards. Null for a block that is no part, or with an older core.
+     * `can` says which actions stand now: an insert or a copy below the
+     * place's max, a removal above its min, a move inside the collection.
+     */
+    itemOf(id) {
+        const at = locate(this.doc.root, id);
+        if (!at?.parent || typeof Composition.slotItems !== "function") return null;
+        const parent = this.manifestOf(at.parent.type);
+        const own = this.manifestOf(at.node.type);
+        if (!parent || !own) return null;
+        const list = at.parent.slots[at.slot] ?? [];
+        let declared = Composition.slotItems(parent, at.slot);
+        let ids = declared ? list.map((node) => node.id) : null;
+        if (!declared && typeof Composition.typeRun === "function") {
+            declared = Composition.typeRun(own, parent, at.slot);
+            if (declared) {
+                // A run: the neighbours of the same type around the block.
+                let first = at.index;
+                let last = at.index;
+                while (first > 0 && list[first - 1].type === at.node.type) first -= 1;
+                while (last < list.length - 1 && list[last + 1].type === at.node.type) last += 1;
+                ids = list.slice(first, last + 1).map((node) => node.id);
+            }
+        }
+        if (!declared || !ids) return null;
+        const actions = new Set(declared.actions ?? []);
+        // Columns stop at the editor's own four, as their menu does.
+        const max = Math.min(Number.isFinite(declared.max) ? declared.max : Infinity, at.parent.type === "layout.columns" ? MAX_COLUMNS : Infinity);
+        const min = Number.isFinite(declared.min) ? declared.min : 0;
+        const locked = Boolean(this.placeLock(at.parent.id) ?? this.lockOf(id));
+        const position = ids.indexOf(id);
+        const room = list.length < max;
+        return {
+            id, type: at.node.type, parent: at.parent.id, slot: at.slot, index: at.index,
+            axis: declared.axis ?? "block", titleField: declared.title_field ?? null, kindField: declared.kind_field ?? null,
+            labelKey: declared.label_key ?? null, min, max, ids, position, count: ids.length, total: list.length,
+            can: {
+                before: !locked && actions.has("insert") && room,
+                after: !locked && actions.has("insert") && room,
+                back: !locked && actions.has("move") && position > 0,
+                forward: !locked && actions.has("move") && position < ids.length - 1,
+                duplicate: !locked && actions.has("duplicate") && room,
+                rename: actions.has("rename") && Boolean(declared.title_field),
+                kind: !locked && actions.has("kind") && Boolean(declared.kind_field),
+                remove: !locked && actions.has("remove") && list.length > min,
+            },
+        };
+    }
+
+    /**
+     * One action on a part, one undo step: «before» and «after» insert a new
+     * part of its type, «back» and «forward» move it inside its collection,
+     * «duplicate» and «remove» as for any block, «kind» sets its kind field.
+     * A refusal names its reason: «full» at the place's max, «required» at
+     * its min, «edge» at the collection's end.
+     */
+    itemAction(id, op, value) {
+        const item = this.itemOf(id);
+        if (!item) return refused("unknown");
+        if (op === "before" || op === "after") {
+            if (!item.can[op]) return refused(item.total >= item.max ? "full" : "place");
+            // A name the part must have (a tab's) comes with it, the caller's word.
+            const place = {parent: item.parent, slot: item.slot, index: item.index + (op === "after" ? 1 : 0)};
+            if (!isPlainObject(value)) return this.insert({type: item.type}, place);
+            if (!this.prints(item.type, place)) return refused("not-printed");
+            const node = this.make({type: item.type});
+            if (!node) return refused("unknown");
+            node.data = {...(node.data ?? {}), ...value};
+            return this.insertNode(node, place);
+        }
+        if (op === "back" || op === "forward") {
+            if (!item.can[op]) return refused("edge");
+            return this.moveBy(id, op === "back" ? -1 : 1);
+        }
+        if (op === "duplicate") return item.can.duplicate ? this.duplicate(id) : refused("full");
+        if (op === "remove") return item.can.remove ? this.remove(id) : refused("required");
+        if (op === "kind") return item.can.kind ? this.setParam(id, item.kindField, value) : refused("unknown");
+        return refused("unknown");
+    }
+
     // ------------------------------------------------------------ columns
 
     /**
@@ -1857,6 +1995,29 @@ export class EditorModel {
     }
 
     /** The columns parameter follows the number of columns; the phone keeps its own value. */
+    /**
+     * «Колонки: 3» on two columns adds the third, a column to type in (the
+     * 1.13.0 blocks study: it added an empty grid track nobody could reach);
+     * fewer takes away only empty columns at the end, else the number stays
+     * the columns'. The number chosen counts (a reset: the widest left).
+     */
+    fitColumns(node, chosen) {
+        const value = Number.isFinite(Number(chosen)) && chosen !== null ? chosen : node.props?.columns;
+        const numbers = (isBreakpointValue(value) ? Object.values(value) : [value]).map(Number).filter(Number.isFinite);
+        if (!numbers.length) return;
+        const wanted = Math.min(MAX_COLUMNS, Math.max(1, ...numbers));
+        node.slots ??= {};
+        const list = (node.slots.columns ??= []);
+        while (list.length < wanted) {
+            const area = this.blank("layout.area");
+            if (!area) break;
+            list.push(area);
+        }
+        const empty = (area) => (area.slots?.default ?? []).every((child) => child.type === "content.paragraph" && !inlineLength(child.data?.content ?? []));
+        while (list.length > wanted && empty(list[list.length - 1])) list.pop();
+        this.syncColumns(node);
+    }
+
     syncColumns(node) {
         const count = node.slots?.columns?.length ?? 0;
         if (!count) return;
@@ -1887,9 +2048,17 @@ export class EditorModel {
         for (const [type, manifest] of this.canvasRegistry.types) {
             const name = manifest?.renderer?.kind === "registered" ? manifest.renderer.name : null;
             if (!name || renderers.has(name)) continue;
-            const drawn = [...inPlaceFields(this.editorManifest(type)).values()].find((field) => field.constraints?.view === "drawn" && field.constraints?.inline === "plain");
+            const editor = this.editorManifest(type);
+            const drawn = [...inPlaceFields(editor).values()].find((field) => field.constraints?.view === "drawn" && field.constraints?.inline === "plain");
             if (!drawn) continue;
-            renderers.set(name, ({node}) => `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre></div>`);
+            // Its caption (a diagram's title, a formula's label: panel text)
+            // stands under the source, as the site shows it (the 1.13 blocks
+            // study: the fallback dropped it).
+            const caption = (editor?.fields ?? []).find((field) => field.plane === "props" && field.property?.type === "string" && !field.choices && field.visibility !== "hidden" && ["title", "label", "caption"].includes(field.key));
+            renderers.set(name, ({node}) => {
+                const words = caption ? String(node.props?.[caption.target ?? caption.key] ?? "").trim() : "";
+                return `<div data-sf-composition-id="${escapeHtml(node.id)}" class="sf-editor-drawn" data-sf-editor-drawn="${escapeHtml(type)}"><pre ${FIELD_MARK}="${escapeHtml(drawn.key)}">${escapeHtml(String(node.data?.[drawn.target] ?? ""))}</pre>${words ? `<p class="sf-editor-drawn-caption">${escapeHtml(words)}</p>` : ""}</div>`;
+            });
             added = true;
         }
         if (added) this.canvasRegistry = {...this.canvasRegistry, renderers};
@@ -2070,6 +2239,7 @@ export class EditorModel {
         this.remember();
         Object.assign(node, next);
         for (const plane of ["props", "data"]) if (!(plane in next)) delete node[plane];
+        if (node.type === "layout.columns" && key === "columns") this.fitColumns(node, value);
         this.changed("parameter", {id: node.id, key});
         return done();
     }

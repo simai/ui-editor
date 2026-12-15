@@ -3,6 +3,42 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.13.0
+
+Owner remarks 10–12 of 2026-12-12 (the blocks study, docs/studies/round-1.13/blocks.ru.md).
+
+- A block with nothing to set keeps its gear in place, off, its title saying why («У блока «Шаг» нет настроек»); +, the grip and the gear still stand and move together (remark 10).
+- Enter on a chosen empty section or columns goes into a line typed in its first empty place.
+- A panel or quick field commits to the block it was drawn for: words typed in a button's quick field and left by a press on another block stay with that button (remark 12).
+- / finds a block named in two words typed whole («/пустое место»); a space that leaves nothing found closes the list, so a slash in running text stays text (remark 11).
+
+In-place actions (owner decision 2026-12-12, option A; core.runtime 1.89.0 `slotItems` and `typeRun`, read when the page's runtime has them):
+
+- A part of a block that its place declares an item (a tab, a step, a question, a card, a list item, a column) has its own bar over it: insert before or after, move back or forward, rename, its kind (a step's), duplicate, remove. An action the limits forbid is drawn off with its reason (the least, the most, the edge); each action is one undo step and is said in the live region. Mod+Enter and Shift+Mod+Enter insert after and before, F2 renames.
+- A press on a tab's button chooses that tab; a second press puts the caret in its name. A new tab comes named «Вкладка N», the name chosen so typing replaces it.
+- A new block that opens with a named part (steps, a question, a card) starts in that part's name; a question's name takes spaces in its summary.
+- A button's words are typed on the canvas, where core.runtime 1.89.0 draws them: the placeholder word is chosen, so the first key replaces it and nothing is stored before (choosing, not emptying, keeps WebKit's first letter).
+- A refused part action and a key on a block from the section or the site say their words («Левее: дальше некуда», «Этот блок из раздела.»), not the word key; the part's bar asks for no missing word (desk round 2, B1).
+- Alt+Shift+←→ in a tab's or a column's name moves the part, so word selection by keys is not there; documented in the keys table (desk note N4).
+- The first-paint snapshots author, empty and reference retaken: each now carries the part's bar and its trailing + as hidden places (desk round 2, B2).
+- «Колонки: N» and the columns stay one number: more adds columns to type in, fewer takes away only empty ones at the end; a column added from its bar counts.
+- A formula or a diagram drawn as its source (no renderer on the site) keeps its label or title under it.
+- One chrome at a time: while a part's bar stands, the block's gear is not drawn (its settings stay in the panel).
+- A trailing + after a collection's last part adds one at its end (beside it in a row of tabs or columns, under it in a column of steps or questions), off at the place's most.
+- Shift+F10 or the menu key puts the focus on the part's bar (← → walk it, Home and End, one Tab stop); Escape brings it back to the canvas.
+- Alt+arrows move a part along its collection: ↑ ↓ for steps, questions and cards, ← → for tabs and columns (turned over right to left); with Shift while its name has the caret, so Alt+← → still walk words there. The buttons' titles say the keys.
+- On a phone the part's bar docks at the screen's bottom in place of the block's actions, its buttons full size.
+
+Expert book C170 (owner decisions 2026-12-14): the panel's head starts with the block's kind — «Контентный блок» for a block that shows a host source's records (it has bindings), «Блок сайта» for a built site block, «Блок» for the rest (2v). `inheritedBlocks` (`{id: "section" | "site"}`): a block the page takes from its section or the site, and all inside it, is locked like the template, marked «Из раздела» / «Из сайта»; a press and the panel say where it is changed (2g).
+
+A press on a locked block (the template's, one from the section or the site) puts the focus on the canvas: ⌫ there is refused and said, no longer the browser's back in WebKit. `printed-strict` and `inherited-blocks` are declared in component.json, so a host that sets them after the first draw is heard.
+
+Pinned to the SIMAI Framework release ui-87018fb0417e (group build 33, ui-source 396889842, core.runtime 1.88.0). That release has no `slotItems` and `typeRun` yet: there the parts' bar stays off, and it lights up on the release that carries them.
+
+ui-mail order (letter page round 2): `printedStrict`. With it on, only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered (catalogue, library, /, Markdown, copies) only when `printedTypes` lists them, and a paragraph still goes in a host block's own text place. Off, nothing changes.
+
+Desk E1 on 1.12.0 (the ui-mail letter page): a double press on a text inside a host block puts the caret there at once in Chromium and Firefox too. A pointerdown's detail is 0 in Blink and Gecko (only WebKit counts there), so the browser's dblclick finishes the double press there; two single presses stay two (S4's three presses in a host block hold). The 1.2 probe double-presses a host block's text in all three engines.
+
 ## 1.12.0 — 2026-12-13
 
 `sf-editor` 1.12.0 (head d3b135a, accepted by the acceptance desk in

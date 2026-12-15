@@ -64,6 +64,11 @@
         "default": "",
         "description": "Inline style declarations set on the root element the component draws, custom properties included."
       },
+      "printed-strict": {
+        "type": "boolean",
+        "default": false,
+        "description": "With printed-types: only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered only when printed-types lists them, and a paragraph still goes in a host block's own text place (a letter page, 1.13.0). Off: as before."
+      },
       "screen": {
         "type": "string",
         "default": "desktop",
@@ -130,6 +135,11 @@
         "type": "array",
         "default": null,
         "description": "The types the host's site prints: type names (content.table) and families (content.*). The catalogue, the slash menu, Markdown shortcuts, copies and columns offer and make only these; the page's frame (page, regions, section, area, paragraph) and the site's own blocks always stand. A block already on the page whose type is not listed is kept, saved as it is and marked as not shown on the site. Not set (null): every type, as before."
+      },
+      "inherited-blocks": {
+        "type": "object",
+        "default": null,
+        "description": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way."
       },
       "words": {
         "type": "object",
@@ -610,11 +620,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "5f1ec2e39f879e34ceb17076d09c2db868b7e13971a94c9a6651a4da76dccd2d"
+        "sha256": "5df31153cd0aebd3a991518cc47703fa25dc46a03c04484d43221124cbb976e7"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "69b04ffc071cbeaee92a99690d5d4fef2f76b214dab61645e25379ce94b5b02c"
+        "sha256": "9c6778659d166ea7342457e643491f21a7c39db05297bfa49c91e15b3c1032b2"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -634,15 +644,15 @@
       },
       {
         "path": "src/smart/editor/js/keymap.mjs",
-        "sha256": "32b2873d3bdd851a6166d81f8dc818bb4acd8b075e296b32cb3a8755bc299460"
+        "sha256": "e25de4cc407346b9d4c763f3e80517e513bde2c4b4095c0bd3ceb9289e12cf89"
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "6bb3e659ad75ef21c58a160f8d7cef95622ec8ff84eb2a8fabdc49b465101798"
+        "sha256": "2547c98a11dcbe6885da8bac67f36f57b8c245f098f5e5167846d259ef8367a4"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "bb099aa0efc87c5c1363e584548560d98643021ec0998ff1cafbd519003d0fd9"
+        "sha256": "7361ec5dea9b356def6c63f6825fb5c94b2442fecbc55a96f11dd91a99df90df"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -650,19 +660,19 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "dd0223d9e25ef7b28d5df78b331dd273d9d1deb2f0817a02d623634e2eb88db2"
+        "sha256": "a36931e652ed80f7ccef6964705263a39e2f28babd26d3c9961663b2e21f92f1"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "d4503a95406f0134ef1ef02b554810431544ef03207e4e58005e819a72ed8800"
+        "sha256": "9ca11410b5871be8c3954b5eedbb9ad06e5f2a40547a66b01d2aa2832a1cdf1e"
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "017a357791dd4d0f7220726feadf71ec7ecff83c32662a35dc1e3f048ebe201c"
+        "sha256": "1a8b264b63246d56d930ccf8389872f4fd90b1b6e57f09dbd622a5212653fd55"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "a9e657bad2508aad223bfa51d2d8cc07a07c5e7bffedacd317c8c473c1c4d33f"
+        "sha256": "c44419ba5fd4a43419d18bd9c61c749bcb9b613092ef6d9d8072e727ed4b8209"
       }
     ],
     "generated_runtime": []

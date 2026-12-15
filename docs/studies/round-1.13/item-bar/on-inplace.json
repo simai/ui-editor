@@ -1,0 +1,75 @@
+{
+ "build": "sf-editor 1.13.0 at 8a281e2",
+ "framework": "inplace-c2 (core.runtime 1.89.0, Composition.slotItems)",
+ "runs": [
+  {
+   "engine": "chromium",
+   "width": 1440,
+   "bar": "sf-editor-itembar",
+   "gear": false,
+   "phoneActions": false,
+   "plusVisible": "visible",
+   "tabsAfterPlus": 2,
+   "inBar": true,
+   "afterEscape": "sf-editor-canvas",
+   "tabsAfterAlt": "ew,be9",
+   "stepBar": "el",
+   "caretIn": "ex",
+   "stepsAfterAltInText": "el,ex",
+   "stepsAfterAlt": "ex,el"
+  },
+  {
+   "engine": "chromium",
+   "width": 390,
+   "bar": "sf-editor-itembar sf-editor-itembar--docked",
+   "gear": false,
+   "phoneActions": false
+  },
+  {
+   "engine": "firefox",
+   "width": 1440,
+   "bar": "sf-editor-itembar",
+   "gear": false,
+   "phoneActions": false,
+   "plusVisible": "visible",
+   "tabsAfterPlus": 2,
+   "inBar": true,
+   "afterEscape": "sf-editor-canvas",
+   "tabsAfterAlt": "ew,be9",
+   "stepBar": "el",
+   "caretIn": "ex",
+   "stepsAfterAltInText": "el,ex",
+   "stepsAfterAlt": "ex,el"
+  },
+  {
+   "engine": "firefox",
+   "width": 390,
+   "bar": "sf-editor-itembar sf-editor-itembar--docked",
+   "gear": false,
+   "phoneActions": false
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "bar": "sf-editor-itembar",
+   "gear": false,
+   "phoneActions": false,
+   "plusVisible": "visible",
+   "tabsAfterPlus": 2,
+   "inBar": true,
+   "afterEscape": "sf-editor-canvas",
+   "tabsAfterAlt": "ew,be9",
+   "stepBar": "el",
+   "caretIn": "ex",
+   "stepsAfterAltInText": "el,ex",
+   "stepsAfterAlt": "ex,el"
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "bar": "sf-editor-itembar sf-editor-itembar--docked",
+   "gear": false,
+   "phoneActions": false
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+{
+ "build": "sf-editor 1.13.0 at 8a281e2",
+ "framework": "GB33 ui-87018fb0417e (simai/ui 87018fb04 distr, core.runtime 1.88.0, no slotItems)",
+ "runs": [
+  {
+   "engine": "chromium",
+   "width": 1440,
+   "core": "undefined",
+   "selected": "be8",
+   "bar": 0,
+   "gear": true,
+   "phoneActions": false,
+   "focusAfterF10": "sf-editor-canvas",
+   "altMovesBlock": true,
+   "errors": []
+  },
+  {
+   "engine": "chromium",
+   "width": 390,
+   "core": "undefined",
+   "selected": "be8",
+   "bar": 0,
+   "gear": true,
+   "phoneActions": true,
+   "focusAfterF10": "sf-editor-canvas",
+   "altMovesBlock": true,
+   "errors": []
+  },
+  {
+   "engine": "firefox",
+   "width": 1440,
+   "core": "undefined",
+   "selected": "be8",
+   "bar": 0,
+   "gear": true,
+   "phoneActions": false,
+   "focusAfterF10": "sf-editor-canvas",
+   "altMovesBlock": true,
+   "errors": []
+  },
+  {
+   "engine": "firefox",
+   "width": 390,
+   "core": "undefined",
+   "selected": "be8",
+   "bar": 0,
+   "gear": true,
+   "phoneActions": true,
+   "focusAfterF10": "sf-editor-canvas",
+   "altMovesBlock": true,
+   "errors": []
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "core": "undefined",
+   "selected": "be8",
+   "bar": 0,
+   "gear": true,
+   "phoneActions": false,
+   "focusAfterF10": "sf-editor-canvas",
+   "altMovesBlock": true,
+   "errors": [
+    "ResizeObserver loop completed with undelivered notifications."
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "core": "undefined",
+   "selected": "be8",
+   "bar": 0,
+   "gear": true,
+   "phoneActions": true,
+   "focusAfterF10": "sf-editor-canvas",
+   "altMovesBlock": true,
+   "errors": [
+    "ResizeObserver loop completed with undelivered notifications."
+   ]
+  }
+ ]
+}

@@ -49,6 +49,17 @@
       "x-markup": "a property: [\"content.table\", \"content.*\", ...]; null is no filter.",
       "summary": "The types the host's site prints: type names (content.table) and families (content.*). The catalogue, the slash menu, Markdown shortcuts, copies and columns offer and make only these; the page's frame (page, regions, section, area, paragraph) and the site's own blocks always stand. A block already on the page whose type is not listed is kept, saved as it is and marked as not shown on the site. Not set (null): every type, as before."
     },
+    "printed-strict": {
+      "type": "boolean",
+      "default": false,
+      "summary": "With printed-types: only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered only when printed-types lists them, and a paragraph still goes in a host block's own text place (a letter page, 1.13.0). Off: as before."
+    },
+    "inherited-blocks": {
+      "type": "object",
+      "default": null,
+      "x-markup": "a property: {<node id>: \"section\" | \"site\"}.",
+      "summary": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way."
+    },
     "words": {
       "type": "object",
       "default": null,

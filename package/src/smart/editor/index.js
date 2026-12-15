@@ -39,6 +39,8 @@ import ru from "./lang/ru.json";
 const applied = (value) => (value === undefined ? {outcome: "applied"} : {outcome: "applied", value});
 const refused = (reason) => ({outcome: "refused", reason});
 const ID = "data-sf-composition-id";
+// A part's control drawn outside the part (core.runtime 1.89.0): a tab's button.
+const HANDLE = "data-sf-composition-handle";
 
 /**
  * The box an element is drawn in. A Framework button's host (sf-button,
@@ -133,7 +135,7 @@ const EditorElement = elementFromManifest(manifest, {
 class SfEditor extends EditorElement {
     constructor() {
         super();
-        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
+        for (const name of ["document", "types", "editorManifests", "siteBlocks", "printedTypes", "printedStrict", "inheritedBlocks", "words", "rights", "theme", "renderers", "pageSettings", "media"]) {
             if (Object.prototype.hasOwnProperty.call(this, name)) {
                 const early = this[name];
                 delete this[name];
@@ -243,10 +245,17 @@ class SfEditor extends EditorElement {
             redraw = true;
         }
         // The types the site prints: the catalogue and every way to make a block follow them.
-        if (this.printedTypes !== seen.printedTypes) {
+        if (this.printedTypes !== seen.printedTypes || this.printedStrict !== seen.printedStrict) {
             seen.printedTypes = this.printedTypes;
-            this.main.setPrinted(this.printedTypes);
-            if (this.builder) this.model.setPrinted?.(this.printedTypes);
+            seen.printedStrict = this.printedStrict;
+            this.main.setPrinted(this.printedTypes, this.printedStrict === true);
+            if (this.builder) this.model.setPrinted?.(this.printedTypes, this.printedStrict === true);
+            redraw = true;
+        }
+        // The blocks the page takes from its section or the site: locked here, marked where they come from.
+        if (this.inheritedBlocks !== seen.inheritedBlocks) {
+            seen.inheritedBlocks = this.inheritedBlocks;
+            this.main.setInherited(this.inheritedBlocks);
             redraw = true;
         }
         if (this.rights !== seen.rights) {
@@ -442,6 +451,7 @@ class SfEditor extends EditorElement {
         const rows = [
             ["barKeys", ".sf-editor-bar", ":scope > .sf-editor-bar-start > sf-button-icon, :scope > .sf-editor-bar-start > sf-button, :scope > .sf-editor-bar-end > sf-button-icon, :scope > .sf-editor-bar-end > sf-button"],
             ["toolbarKeys", ".sf-editor-toolbar", "sf-button, sf-button-icon"],
+            ["itemKeys", ".sf-editor-itembar:not([hidden])", "sf-button-icon"],
         ];
         for (const [field, selector, items] of rows) {
             const row = this.querySelector(selector);
@@ -664,6 +674,13 @@ class SfEditor extends EditorElement {
         }
         this.decorate(hidden);
         this.wireFields();
+        // A field drawn inside an element that draws itself a moment later
+        // (a button's words in sf-button's text slot, core.runtime 1.89.0)
+        // is made typeable once it stands.
+        for (const name of new Set([...page.querySelectorAll(":not(:defined)")].map((element) => element.localName))) {
+            customElements.whenDefined(name).then(() => requestAnimationFrame(() => this.pageElement === page && this.wireFields()));
+        }
+        requestAnimationFrame(() => this.pageElement === page && this.wireFields());
         this.placeOverlays();
         if (this.pendingField) {
             const {id, path, at} = this.pendingField;
@@ -1419,6 +1436,8 @@ class SfEditor extends EditorElement {
         }
         this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
         this.placeTableBar(canvas, box);
+        this.placeItemBar(canvas, box);
+        this.placeItemAppend(canvas, box);
         this.placeHint(gutter, gutterTarget, canvas, box);
     }
 
@@ -1808,6 +1827,7 @@ class SfEditor extends EditorElement {
 
     onPagePointerDown(event) {
         if (event.button !== 0 || !this.pageElement?.contains(event.target)) return;
+        const presses = this.pressCount(event);
         const media = event.target.closest?.("[data-sf-editor-media]");
         if (media) {
             event.preventDefault();
@@ -1830,7 +1850,30 @@ class SfEditor extends EditorElement {
         // press on the chosen block, on the one being typed in, or a double
         // press puts the caret at once.
         // An empty line has nothing to choose: a press on it types (S3 start line).
-        const direct = (id) => event.detail > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
+        const direct = (id) => presses > 1 || id === this.model.selected || (TEXT_TAGS.has(this.model.textNode(id)?.type) && !this.blockElement(id)?.textContent.trim());
+        // A part's control drawn outside the part (a tab's button): the
+        // press chooses that part at once, its bar shows (in-place actions:
+        // the person looks at the tab, not at the tabs); the tabs runtime
+        // shows its panel on the click. A press on the chosen one types.
+        const handle = event.target.closest?.(`[${HANDLE}]`);
+        const handled = handle && this.pageElement?.contains(handle) ? handle.getAttribute(HANDLE) : "";
+        if (handled && this.model.node(handled) && !this.model.lockOf(handled)) {
+            if (handled !== this.model.selected) {
+                event.preventDefault();
+                this.choose(handled);
+                this.canvasElement?.focus({preventScroll: true});
+                return;
+            }
+            // The chosen part's control pressed beside its name: the caret goes in the name.
+            if (!event.target.closest?.("[data-sf-editor-field]")) {
+                const title = this.model.itemOf(handled)?.titleField;
+                if (title) {
+                    event.preventDefault();
+                    this.focusField(handled, title, "end");
+                }
+                return;
+            }
+        }
         // A field typed in place (a table cell, code, a list item's text): on
         // its chosen block the browser puts the caret and focus keeps it.
         const field = event.target.closest?.("[data-sf-editor-field]");
@@ -1855,6 +1898,9 @@ class SfEditor extends EditorElement {
             event.preventDefault();
             const block = this.blockAt(raw);
             this.choose(block?.id ?? null);
+            // The keys go to the canvas, where a refused ⌫ is said, not to the
+            // browser (WebKit's ⌫ on the body goes back in history).
+            this.canvasElement?.focus({preventScroll: true});
             this.showLock(lock, event);
             return;
         }
@@ -1885,6 +1931,42 @@ class SfEditor extends EditorElement {
         if (block && block.id === this.model.selected && this.typeInInstance(block.id, {x: event.clientX, y: event.clientY})) return;
         this.choose(block?.id ?? null);
         this.canvasElement?.focus({preventScroll: true});
+    }
+
+    /**
+     * How many presses in a row this one is, as the browser counts them. A
+     * pointerdown's detail is 0 in Blink and Gecko (only WebKit counts
+     * there), so a double press is finished by the dblclick, which every
+     * engine counts (onPageDoublePress; the desk's E1 on 1.12.0).
+     */
+    pressCount(event) {
+        return Math.max(event.detail || 0, 1);
+    }
+
+    /**
+     * A double press puts the caret at once (S4), where the second press of
+     * the two did not already (Blink and Gecko: the press chose one level
+     * deeper). Two single presses stay two: only the browser's dblclick,
+     * not a timer of the editor's, makes a double press.
+     */
+    onPageDoublePress(event) {
+        if (event.button !== 0 || !this.pageElement?.contains(event.target) || this.model.readOnly) return;
+        const active = this.ownerDocument.activeElement;
+        const field = event.target.closest?.("[data-sf-editor-field]");
+        if (field) {
+            if (active === field || field.contains(active)) return;
+            const owner = field.dataset.sfEditorOwner;
+            if (owner && owner !== this.model.selected) this.choose(owner);
+            field.focus({preventScroll: true});
+            setCaret(field, caretAt(this.ownerDocument, field, event.clientX, event.clientY));
+            return;
+        }
+        if (active?.isContentEditable && this.pageElement.contains(active) && (active === event.target || active.contains(event.target))) return;
+        this.onPagePointerDown({
+            button: 0, detail: 2, target: event.target, clientX: event.clientX, clientY: event.clientY,
+            metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey,
+            preventDefault: () => event.preventDefault(),
+        });
     }
 
     /** The drawn text parts of a site block's instance: the elements of its composed texts. */
@@ -1984,7 +2066,14 @@ class SfEditor extends EditorElement {
     wireFields() {
         const page = this.pageElement;
         if (!page || this.model.readOnly || this.renderRefused) return;
-        const ownerOf = (element) => element.closest(`[${ID}]`)?.getAttribute(ID) ?? "";
+        // A field inside a part's control drawn outside the part (a tab's
+        // name in its button, core.runtime 1.89.0) belongs to that part.
+        const ownerOf = (element) => {
+            const block = element.closest(`[${ID}]`);
+            const handle = element.closest(`[${HANDLE}]`);
+            if (handle && (!block || block.contains(handle))) return handle.getAttribute(HANDLE) ?? "";
+            return block?.getAttribute(ID) ?? "";
+        };
         const usable = (id) => id && this.model.place(id) && !this.model.lockOf(id) && !this.model.isForeign(id) && !this.unfinished?.includes(id) && !this.unpreviewed?.includes(id);
         const wire = (element, id, path, plain, label) => {
             element.contentEditable = plain ? "plaintext-only" : "true";
@@ -2091,7 +2180,242 @@ class SfEditor extends EditorElement {
         if (!element) return false;
         element.focus({preventScroll: true});
         setCaret(element, "end");
+        this.choosePlaceholder(element);
         return true;
+    }
+
+    // ------------------------------------------------------------ parts of a block (in-place actions, 1.13.0)
+
+    /**
+     * The part the item bar acts on: the chosen block, or the one whose
+     * field or text has the caret, when its place declares it a part (a tab,
+     * a step, a list item, a column, a question, a card). None while a table
+     * cell is typed in: the table has its own bar.
+     */
+    itemFocus() {
+        if (this.model.readOnly || this.isReadOnly || this.builder || this.drag) return null;
+        const focus = this.fieldFocus;
+        if (focus && this.model.fieldAt(focus.id, focus.path)?.kind === "cell") return null;
+        const id = focus?.id ?? this.model.typing?.id ?? this.model.selected;
+        return id ? this.model.itemOf(id) : null;
+    }
+
+    /** A part's word: the place's own (Вкладка, Шаг), else its block's name. */
+    itemNoun(item) {
+        const own = item.labelKey ? this.word(item.labelKey) : "";
+        return own && own !== item.labelKey ? own : this.typeLabel(item.type);
+    }
+
+    /** The key of an action, after its name in the button's title: a row's parts move with Alt+← →. */
+    itemKeyHint(op, item = null) {
+        const inline = item?.axis === "inline";
+        const back = inline ? (this.isRtl ? "alt+right" : "alt+left") : KEYMAP.up;
+        const forward = inline ? (this.isRtl ? "alt+left" : "alt+right") : KEYMAP.down;
+        const key = {before: KEYMAP.itemBefore, after: KEYMAP.itemAfter, back, forward, rename: KEYMAP.rename, duplicate: KEYMAP.duplicate, remove: KEYMAP.remove}[op];
+        if (!key) return "";
+        const mac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "");
+        const names = {mod: mac ? "⌘" : "Ctrl", shift: mac ? "⇧" : "Shift", alt: mac ? "⌥" : "Alt", enter: "↵", up: "↑", down: "↓", left: "←", right: "→", backspace: "⌫", f2: "F2", d: "D"};
+        return ` (${key.split("+").map((part) => names[part] ?? part.toUpperCase()).join(mac ? "" : "+")})`;
+    }
+
+    /**
+     * Alt+arrows along a part's collection (1.13.0): -1 back, 1 forward, 0
+     * for another key. ↑ ↓ for a column of parts, ← → for a row (turned
+     * over right to left); with Shift while a text has the caret, as a
+     * typed block moves, so Alt+← → still walk the words there.
+     */
+    itemStep(event, item) {
+        if (!event.altKey || event.metaKey || event.ctrlKey) return 0;
+        const target = event.target;
+        const inText = Boolean(target?.isContentEditable || target?.closest?.("input, textarea"));
+        if (event.shiftKey !== inText) return 0;
+        const keys = item.axis === "inline" ? (this.isRtl ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"]) : ["ArrowUp", "ArrowDown"];
+        return event.key === keys[0] ? -1 : event.key === keys[1] ? 1 : 0;
+    }
+
+    /** An item action's name: an add or a move names its axis («Левее», «Добавить ниже»), the rest are plain. */
+    itemOpWord(op, item) {
+        const axial = op === "before" || op === "after" || op === "back" || op === "forward";
+        return this.sfWord(axial ? `item-${op}-${item?.axis === "inline" ? "inline" : "block"}` : `item-${op}`);
+    }
+
+    /** Shift+F10 or the menu key: the focus on the part's bar, its first action that stands. */
+    focusItemBar() {
+        const bar = this.querySelector(".sf-editor-itembar:not([hidden])");
+        const buttons = bar ? [...bar.querySelectorAll("sf-button-icon")].map((host) => host.querySelector(":scope > button")).filter(Boolean) : [];
+        const first = buttons.find((button) => !button.disabled) ?? buttons[0];
+        if (!first) return false;
+        first.focus({preventScroll: true});
+        return true;
+    }
+
+    /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
+    onItemBarKey(event) {
+        if (event.key !== "Escape") return;
+        const item = this.itemFocus();
+        event.preventDefault();
+        event.stopPropagation();
+        if (item && this.model.selected !== item.id) this.choose(item.id);
+        this.canvasElement?.focus({preventScroll: true});
+    }
+
+    /** One action of the item bar or its keys, one undo step, said in the status line; `at`, another part of the same collection (the trailing +). */
+    onItem(op, value, at = null) {
+        const focus = this.itemFocus();
+        const item = at && focus ? this.model.itemOf(at) : focus;
+        if (!item) return;
+        const noun = this.itemNoun(item);
+        if (op === "rename") {
+            this.finishSession(false);
+            if (!this.focusName(item.id, item.titleField)) {
+                this.choose(item.id);
+                this.afterDraw(() => this.focusName(item.id, item.titleField));
+            }
+            return;
+        }
+        this.finishSession(false);
+        this.fieldTyped = null;
+        this.fieldFocus = null;
+        // A plain name the part must have (a tab's: 1 to 120 letters) comes
+        // filled, «Вкладка 3», and chosen, so what is typed next replaces it.
+        if ((op === "before" || op === "after") && item.titleField && value === undefined) {
+            const title = this.model.fieldAt(item.id, item.titleField)?.field;
+            const plain = title?.constraints?.inline === "plain";
+            if (plain && (title.constraints.required || title.constraints.min_length > 0)) value = {[item.titleField]: `${this.itemNoun(item)} ${item.count + 1}`};
+        }
+        const result = this.model.itemAction(item.id, op, value);
+        if (!result.ok) {
+            const why = result.reason === "required" ? "item-why-min" : result.reason === "edge" ? "item-why-edge" : "item-why-max";
+            this.say(`${this.itemOpWord(op, item)}: ${this.sfWord(why, {vars: {item: noun}})}`, {tone: "error"});
+            return;
+        }
+        this.redraw();
+        // A new part: its name typed at once when it has one, else its first text.
+        const made = op === "before" || op === "after" || op === "duplicate" ? (result.id ?? this.model.selected) : null;
+        if (made && item.titleField && op !== "duplicate") this.afterDraw(() => this.focusName(made, item.titleField) || (this.model.typing && this.activate(this.model.typing.id, "end")));
+        else if (this.model.typing) {
+            const typed = this.model.typing.id;
+            this.afterDraw(() => this.activate(this.model.typing?.id ?? typed, "end"));
+        } else this.afterDraw(() => {
+            this.choose(this.model.selected);
+            if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
+        });
+        this.say(this.sfWord(`item-done-${op}`, {vars: {item: noun}}));
+    }
+
+    /**
+     * A field showing the page's word for it, not a value (a button with no
+     * words yet: «Кнопка», marked data-sf-composition-placeholder) has that
+     * word chosen, so the first key replaces it and nothing is stored until
+     * then. Choosing it, not emptying it, keeps WebKit's first letter (the
+     * desk's caveat on core.runtime 1.89.0).
+     */
+    choosePlaceholder(element) {
+        const word = element?.getAttribute?.("data-sf-composition-placeholder");
+        if (word === null || word === undefined || element.textContent !== word) return false;
+        const selection = this.ownerDocument.getSelection();
+        if (!selection) return false;
+        const range = this.ownerDocument.createRange();
+        range.selectNodeContents(element);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return true;
+    }
+
+    /** The caret in a part's name, its words chosen: what is typed replaces them. */
+    focusName(id, path) {
+        if (!this.focusField(id, path, "end")) return false;
+        const element = this.ownerDocument.activeElement;
+        const selection = this.ownerDocument.getSelection();
+        if (element?.textContent && selection) {
+            const range = this.ownerDocument.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+        return true;
+    }
+
+    /** The kind of a part (a step: plain, done, current) from a menu under the bar's button. */
+    openKindMenu(id, anchor) {
+        const menu = this.querySelector(".sf-editor-menu");
+        const item = this.model.itemOf(id);
+        const field = item?.kindField ? this.formOf(id).find((entry) => entry.key === item.kindField) : null;
+        if (!menu || !field?.choiceLabels?.length) return;
+        const now = String(field.value ?? field.choiceLabels[0]?.value ?? "");
+        menu.entries = field.choiceLabels.map((choice) => ({id: `item-kind:${choice.value}`, text: choice.text, icon: String(choice.value) === now ? "check" : "radio_button_unchecked"}));
+        this.openMenuAt(menu, id, anchor);
+    }
+
+    /** The item bar over its part (a tab's bar over its button), never over the page's text. */
+    placeItemBar(canvas, box, retry = 0) {
+        const bar = this.querySelector(".sf-editor-itembar");
+        if (!bar || bar.hidden) return;
+        const id = bar.dataset.for;
+        const page = this.pageElement;
+        const target = (id && page ? page.querySelector(`[${HANDLE}="${cssEscape(id)}"]`) : null) ?? (id ? this.blockElement(id) : null);
+        if (!target || !canvas || !box) {
+            bar.style.visibility = "hidden";
+            return;
+        }
+        if (!bar.offsetWidth) {
+            bar.style.visibility = "hidden";
+            if (retry < 3) requestAnimationFrame(() => this.placeItemBar(this.canvasElement, this.canvasElement?.getBoundingClientRect(), retry + 1));
+            return;
+        }
+        const rect = target.getBoundingClientRect();
+        const width = bar.offsetWidth;
+        const height = bar.offsetHeight;
+        const gap = this.space("--sf-space-1\\/2");
+        const end = this.isRtl ? rect.left : rect.right - width;
+        const start = this.isRtl ? rect.right - width : rect.left;
+        const candidates = [
+            {left: start, top: rect.top - height - gap, side: "above"},
+            {left: end, top: rect.top - height - gap, side: "above"},
+            {left: start, top: rect.bottom + gap, side: "below"},
+            {left: end, top: rect.bottom + gap, side: "below"},
+        ];
+        if (rect.top < box.top) candidates.unshift({left: start, top: box.top + gap, side: "inside"});
+        const avoid = [this.querySelector(".sf-editor-tablebar:not([hidden])"), this.querySelector(".sf-editor-toolbar")].filter((entry) => entry?.offsetWidth).map((entry) => entry.getBoundingClientRect());
+        const chosen = this.freeSpot(candidates, {width, height}, box, avoid) ?? this.leastCovered(candidates, {width, height}, box, avoid);
+        const spot = {
+            ...chosen,
+            top: Math.min(Math.max(chosen.top, box.top + gap), box.bottom - height - gap),
+            left: Math.min(Math.max(chosen.left, box.left + gap), box.right - width - gap),
+        };
+        Object.assign(bar.style, {
+            visibility: "visible",
+            insetBlockStart: `${spot.top - box.top + canvas.scrollTop}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - spot.left - width : spot.left - box.left) + canvas.scrollLeft}px`,
+        });
+        bar.dataset.side = spot.side;
+    }
+
+    /** The trailing + just after the collection's last part: beside it in a row, under it in a column. */
+    placeItemAppend(canvas, box) {
+        const plus = this.querySelector(".sf-editor-canvas > .sf-editor-item-append");
+        if (!plus || plus.hidden) return;
+        const id = plus.dataset.for;
+        const page = this.pageElement;
+        const target = (id && page ? page.querySelector(`[${HANDLE}="${cssEscape(id)}"]`) : null) ?? (id ? this.blockElement(id) : null);
+        if (!target || !canvas || !box || !plus.offsetWidth) {
+            plus.style.visibility = "hidden";
+            return;
+        }
+        const rect = target.getBoundingClientRect();
+        const width = plus.offsetWidth;
+        const height = plus.offsetHeight;
+        const gap = this.space("--sf-space-1\\/4");
+        const inline = plus.dataset.axis === "inline";
+        let left = inline ? (this.isRtl ? rect.left - gap - width : rect.right + gap) : (this.isRtl ? rect.right - width : rect.left);
+        let top = inline ? rect.top + (rect.height - height) / 2 : rect.bottom + gap;
+        left = Math.min(Math.max(left, box.left), box.right - width);
+        top = Math.min(Math.max(top, box.top), box.bottom - height);
+        Object.assign(plus.style, {
+            visibility: "visible",
+            insetBlockStart: `${top - box.top + canvas.scrollTop}px`,
+            insetInlineStart: `${(this.isRtl ? box.right - left - width : left - box.left) + canvas.scrollLeft}px`,
+        });
     }
 
     /** What is typed in a field goes into the Document at its path (one undo step per run of typing). */
@@ -2137,6 +2461,9 @@ class SfEditor extends EditorElement {
             event.preventDefault();
             this.ownerDocument.execCommand("insertText", false, text);
         };
+        // A question's name is typed in its <summary>: a space there opens or
+        // closes the question instead of typing (in-place actions, 1.13.0).
+        if (key === " " && !event.metaKey && !event.ctrlKey && element.closest("summary")) return insert(" ");
         if (key === "Escape") {
             event.preventDefault();
             this.fieldTyped = null;
@@ -2444,15 +2771,30 @@ class SfEditor extends EditorElement {
     /** / in an empty line opens the catalogue on the Text tab, filtered by what follows the slash. */
     watchSlash(id, element) {
         const words = this.model.textOf(id, "content").filter((entry) => entry.type === "text").map((entry) => entry.value).join("");
-        const match = /^\/(\S*)$/u.exec(words);
+        // A name of two words is typed whole («/пустое место», 1.13.0 remark
+        // 11): the words may hold spaces; a space that leaves nothing found
+        // closes the list, so a slash in running text stays text.
+        const match = /^\/(\S[^\n]{0,60})?$/u.exec(words);
         if (!match) {
             if (this.pop?.mode === "slash") this.closeCatalogue();
             return;
         }
         const at = locate(this.model.doc.root, id);
         if (!at?.parent) return;
+        const query = match[1] ?? "";
+        if (/\s/u.test(query) && this.pop?.mode === "slash") {
+            const before = this.popQuery;
+            this.popQuery = query;
+            const found = this.popItems().length;
+            this.popQuery = before;
+            if (!found) {
+                this.closeCatalogue();
+                return;
+            }
+        }
+        if (/\s/u.test(query) && this.pop?.mode !== "slash") return;
         if (this.pop?.mode !== "slash") this.openCatalogue(element, {parent: at.parent.id, slot: at.slot, index: at.index + 1}, "slash", id);
-        this.popQuery = match[1];
+        this.popQuery = query;
         this.popActive = 0;
         this.refresh();
     }
@@ -2463,7 +2805,7 @@ class SfEditor extends EditorElement {
         if (event.defaultPrevented || event.isComposing) return;
         const mod = event.metaKey || event.ctrlKey;
         const key = event.key;
-        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop");
+        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append");
         if (this.pop && this.onCatalogueKey(event)) return;
         if (this.helpOpen && key === "Escape") {
             event.preventDefault();
@@ -2500,6 +2842,22 @@ class SfEditor extends EditorElement {
             return;
         }
         if (inPanel) return;
+        // A chosen or typed-in part (a tab, a step, a column): Shift+F10 or the
+        // menu key goes into its bar; Alt+arrows along its collection move it
+        // (with Shift while its text has the caret, as for any block).
+        const part = this.itemFocus();
+        if (part && (key === "ContextMenu" || (event.shiftKey && key === "F10")) && this.focusItemBar()) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+        const along = part ? this.itemStep(event, part) : 0;
+        if (along) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.onItem(along < 0 ? "back" : "forward");
+            return;
+        }
         if (event.target.closest?.("[data-sf-editor-field]")) return this.onFieldKey(event);
         if (this.session) return this.onTypingKey(event);
         const id = this.model.selected;
@@ -2521,6 +2879,19 @@ class SfEditor extends EditorElement {
             }
             return;
         }
+        // A chosen part of a block (a tab, a step, a list item): a new one
+        // after or before it, and F2 puts the caret in its name.
+        const item = this.model.itemOf(id);
+        if (item && (pressed(event, KEYMAP.itemBefore) || pressed(event, KEYMAP.itemAfter))) {
+            event.preventDefault();
+            this.onItem(event.shiftKey ? "before" : "after");
+            return;
+        }
+        if (item?.can.rename && pressed(event, KEYMAP.rename)) {
+            event.preventDefault();
+            this.onItem("rename");
+            return;
+        }
         if (key === "Enter") {
             event.preventDefault();
             const result = this.model.down();
@@ -2534,6 +2905,11 @@ class SfEditor extends EditorElement {
             // puts the caret in its first field, as Enter on a paragraph
             // puts it in the text (S4: a table follows the paragraph's rule).
             if (!result.ok && this.focusFirstField(id)) return;
+            // Enter on an empty box (a section after its variant was chosen)
+            // goes down into a line typed in its first empty place (1.13.0,
+            // remark 12: the landing built by hand had no way in).
+            const inside = !result.ok ? this.firstEmptyPlace(id) : null;
+            if (inside) return void this.insertChoice({type: "content.paragraph"}, inside);
             this.choose(this.model.selected);
             return;
         }
@@ -2964,8 +3340,10 @@ class SfEditor extends EditorElement {
             this.finishSession(false);
             const result = this.model.insertFromSlash(choice, pop.slashId);
             this.remember(item);
+            const named = this.nameFirst(result);
             const done = this.run(result, "inserted-text");
-            if (result.ok) this.typeInInserted({line: true});
+            if (named) this.afterDraw(() => this.focusName(named.id, named.title));
+            else if (result.ok) this.typeInInserted({line: true});
             return done;
         }
         return this.insertChoice(choice, pop?.place ?? null, item);
@@ -2975,9 +3353,31 @@ class SfEditor extends EditorElement {
         this.finishSession(false);
         const result = this.model.insert(choice, place);
         if (result.ok) this.remember(item ?? choice);
+        const named = this.nameFirst(result);
         const done = this.run(result, "inserted-text");
-        if (result.ok) this.typeInInserted();
+        if (named) this.afterDraw(() => this.focusName(named.id, named.title));
+        else if (result.ok) this.typeInInserted();
         return done;
+    }
+
+    /**
+     * A new block that is, or opens with, a named part (steps, a question, a
+     * card; in-place actions 1.13.0) starts in that part's name: what is
+     * typed next titles it, its body comes after. Chosen before the insert
+     * is drawn, so no typing session starts in its body. False with none.
+     */
+    nameFirst(result) {
+        const node = result?.ok ? this.model.node(this.model.selected) : null;
+        if (!node) return false;
+        const first = (entry) => Object.values(entry.slots ?? {}).find((list) => list.length)?.[0] ?? null;
+        const part = [node, first(node)].find((entry) => entry && this.model.itemOf(entry.id)?.titleField);
+        const title = part ? this.model.itemOf(part.id).titleField : null;
+        // A tab comes named («1»): its body is typed first, as before.
+        if (!part || title === "label") return false;
+        this.model.finishTyping();
+        this.model.typing = null;
+        this.model.selected = part.id;
+        return {id: part.id, title};
     }
 
     /**
@@ -2991,8 +3391,9 @@ class SfEditor extends EditorElement {
     typeInInserted({line = false} = {}) {
         if (this.model.typing) return;
         const id = this.model.selected;
-        this.afterDraw(() => {
+        this.afterDraw(() => requestAnimationFrame(() => {
             if (this.model.typing || this.model.selected !== id || this.session) return;
+            this.wireFields();
             if (id && this.focusFirstField(id)) return;
             // An empty box (a section, columns, a card) gets a line in its
             // first empty place that takes text, typed in (owner remark 7,
@@ -3010,11 +3411,26 @@ class SfEditor extends EditorElement {
                 if (place?.parent) return void this.insertChoice({type: "content.paragraph"}, {parent: place.parent.id, slot: place.slot, index: place.index + 1});
             }
             if (!this.contains(this.ownerDocument.activeElement)) this.canvasElement?.focus({preventScroll: true});
-        });
+        }));
+    }
+
+    /**
+     * Whether the gear has anything to open (owner remark 10, 1.13.0): a
+     * field of the panel, a variant to choose, or own classes in developer
+     * mode, as the panel's «no parameters» hint asks. With none the gear
+     * stands with + and the grip, off, its title saying why.
+     */
+    hasSettings(id) {
+        const node = this.model.node(id);
+        if (!node) return false;
+        if (!this.model.isForeign(id) && this.formOf(id).some((field) => field.visibility !== "hidden")) return true;
+        if (this.model.variants(id).list.length) return true;
+        return Boolean(this.model.rights?.layout && !this.model.manifestOf(node.type)?.composed && this.developerMode);
     }
 
     /** The gear (S3): its quick fields beside the block; with none, the panel. */
     onGear(id) {
+        if (!this.hasSettings(id)) return;
         if (this.quickFor === id) return this.closeQuick(true);
         // The gear shows while typing too (one state with + and the grip): its
         // press leaves the typing and chooses the block whose fields it opens.
@@ -3730,6 +4146,13 @@ class SfEditor extends EditorElement {
             });
             return;
         }
+        if (typeof action === "string" && action.startsWith("item-kind:")) {
+            queueMicrotask(() => {
+                this.canvasElement?.focus({preventScroll: true});
+                this.onItem("kind", action.slice("item-kind:".length));
+            });
+            return;
+        }
         if (typeof action === "string" && (action.startsWith("convert:") || action.startsWith("convert-yes:"))) {
             const confirmed = action.startsWith("convert-yes:");
             queueMicrotask(() => {
@@ -3790,7 +4213,7 @@ class SfEditor extends EditorElement {
         const builder = started.builder;
         const doc = {schema: "simai.composition.document", schema_version: 1, id: "builder", profile: "ui-layout", locale: this.main.doc.locale, root: {id: "builder-root", type: "layout.page", slots: {default: [builder.root]}}};
         this.builder = {...builder, name: type ? this.typeLabel(type) : "", diagnostics: []};
-        this.model = new EditorModel({document: doc, types: this.main.types, siteBlocks: this.main.siteBlocks, renderers: this.main.renderers, editorManifests: this.main.editorManifests, theme: this.main.theme, printedTypes: this.printedTypes});
+        this.model = new EditorModel({document: doc, types: this.main.types, siteBlocks: this.main.siteBlocks, renderers: this.main.renderers, editorManifests: this.main.editorManifests, theme: this.main.theme, printedTypes: this.printedTypes, printedStrict: this.printedStrict === true});
         this.model.select(builder.root.id);
         this.redraw();
         return {ok: true};
@@ -3889,6 +4312,10 @@ class SfEditor extends EditorElement {
         // «show on this screen», with the value turned over (yes = not hidden).
         return this.model.fields(id, this.breakpoint).map((field) => ({
             ...field,
+            // The block the field was drawn for: a value committed as the
+            // field loses the focus to a press on another block goes to its
+            // own block, not to the one the press chose (1.13.0, remark 12).
+            blockId: id,
             ...(field.target === "hidden" && field.kind === "toggle" ? {shown: true} : {}),
             label: field.target === "hidden" && field.kind === "toggle" ? this.sfWord("show-on-screen") : this.word(field.label_key),
             originLabel: this.sfWord(`origin-${field.origin}`),
@@ -3905,7 +4332,8 @@ class SfEditor extends EditorElement {
 
     onField(event, field) {
         event.stopPropagation();
-        const id = this.model.selected;
+        const id = field.blockId ?? this.model.selected;
+        if (!this.model.node(id)) return;
         const element = event.currentTarget;
         let value = event.detail?.value ?? element.value;
         if (Array.isArray(value)) value = value[0];
@@ -3927,7 +4355,7 @@ class SfEditor extends EditorElement {
     }
 
     onReset(field) {
-        this.model.resetParam(this.model.selected, field.key, this.breakpoint);
+        this.model.resetParam(field.blockId ?? this.model.selected, field.key, this.breakpoint);
         this.redraw();
     }
 
@@ -4123,6 +4551,7 @@ class SfEditor extends EditorElement {
             if (this.pop && !event.target.closest?.(".sf-editor-pop")) this.closeCatalogue();
             if (this.pageElement?.contains(event.target)) this.onPagePointerDown(event);
         }, signal);
+        this.addEventListener("dblclick", (event) => this.onPageDoublePress(event), signal);
         this.addEventListener("pointermove", (event) => this.onPointerMove(event), {...signal, passive: true});
         this.addEventListener("pointerleave", () => {
             if (this.drag) return;
@@ -4161,6 +4590,11 @@ class SfEditor extends EditorElement {
             this.fieldTyped = {element, at: this.fieldCaret()?.at ?? "end", until: performance.now() + 400};
             this.watchFieldCaret();
             this.onFieldInput(element);
+        }, {...signal, capture: true});
+        // A placeholder word is replaced by the first key wherever the caret stood in it.
+        this.addEventListener("beforeinput", (event) => {
+            const element = event.target.closest?.("[data-sf-editor-field][data-sf-composition-placeholder]");
+            if (element && this.pageElement?.contains(element)) this.choosePlaceholder(element);
         }, {...signal, capture: true});
         this.addEventListener("focusin", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
