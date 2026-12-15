@@ -161,11 +161,35 @@ const CELL_LOOKS = {
 };
 if (CELL_LOOKS[option]) document.head.insertAdjacentHTML('beforeend', `<style>${CELL_LOOKS[option]}</style>`);
 
+/** A page from parts: with levels, each part marked as the document port 1.0.3 marks a resolved document. */
+function partsPage(levels) {
+  const mark = (origin, state, locked = false) => (levels ? {extensions: {'simai:area': {origin, state, locked}}} : {});
+  return {...DOC, id: 'parts', root: {id: 'regs', type: 'layout.regions', slots: {regions: [
+    {id: 'hd', type: 'layout.region', props: {name: 'header', landmark: 'banner'}, ...mark('site', 'inherited'), slots: {default: [
+      {id: 'logo', type: 'content.heading', data: {level: 2, content: text('Школа «Сигма»')}},
+      {id: 'phone', type: 'content.paragraph', data: {content: text('8 800 000-00-00')}},
+    ]}},
+    ...(levels ? [{id: 'nv', type: 'layout.region', props: {name: 'nav', landmark: 'navigation', label: 'Меню раздела «Курсы»'}, ...mark('section', 'inherited', true), slots: {default: [
+      {id: 'menu', type: 'content.paragraph', data: {content: text('Все курсы · Летний интенсив · Расписание')}},
+    ]}}] : []),
+    {id: 'mn', type: 'layout.region', props: {name: 'main', landmark: 'main'}, ...mark('page', 'replaced'), slots: {default: [
+      {id: 's1', type: 'layout.section', props: {width: 'normal'}, slots: {default: [{id: 'a1', type: 'layout.area', slots: {default: [
+        {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Летний интенсив')}},
+        {id: 'p1', type: 'content.paragraph', data: {content: text('Три недели занятий в малых группах.')}},
+        {id: 'p2', type: 'content.paragraph', data: {content: text('Запись открыта до конца месяца.')}},
+      ]}}]}},
+    ]}},
+    {id: 'ft', type: 'layout.region', props: {name: 'footer', landmark: 'contentinfo'}, ...mark('page', 'replaced'), slots: {default: [
+      {id: 'copy', type: 'content.paragraph', data: {content: text('© Школа «Сигма» · Политика конфиденциальности')}},
+    ]}},
+  ]}}};
+}
+
 async function editorFor({heading, caption, document: page, setup}) {
   stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
   await customElements.whenDefined('sf-editor');
   const editor = stage.querySelector('#editor');
-  editor.addEventListener('change', (event) => say(`change · причина ${event.detail.reason}${event.detail.scope ? `, область ${event.detail.scope}` : ''}${event.detail.valid === false ? ', страница не проходит проверку' : ''}`));
+  editor.addEventListener('change', (event) => say(`change · причина ${event.detail.reason}${event.detail.scope ? `, область ${event.detail.scope}` : ''}${event.detail.part ? `, часть ${event.detail.part}` : ''}${event.detail.valid === false ? ', страница не проходит проверку' : ''}`));
   editor.addEventListener('sf-editor-page-action', (event) => say(`sf-editor-page-action · ${JSON.stringify(event.detail)}`));
   editor.addEventListener('sf-editor-page-change', (event) => say(`sf-editor-page-change · ${JSON.stringify(event.detail)}`));
   editor.rights = {layout: true, template: false, builder: false};
@@ -264,6 +288,8 @@ const run = {
   },
   'round-1120': () => editorFor({heading: '1.12.0: ручки, перетаскивание, таблица', caption: 'ничего не сохраняется', document: round112()}),
   'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),
+  // 1.15.0: a page from parts (Composition Regions), one part edited at a time.
+  parts: () => editorFor({heading: 'Курсы · Летний интенсив', caption: option === 'template' ? 'шапка и подвал — шаблон сайта' : 'части с уровнями: сайт, раздел, страница', document: partsPage(option !== 'template'), setup: (editor) => { editor.rights = {layout: true, template: true, builder: false}; }}),
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
   long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
   save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),
