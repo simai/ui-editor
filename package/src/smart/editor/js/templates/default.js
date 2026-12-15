@@ -754,6 +754,8 @@ function partSwitch(component, view, w) {
     if (parts.length < 2) return nothing;
     const current = main.currentPart();
     const away = current && current.kind !== "page";
+    // Nothing to switch to (an author without the template right): no switch.
+    if (!away && !parts.some((part) => part.id !== current?.id && !main.partRefusal(part))) return nothing;
     if (view.layout === "phone" && !away) return nothing;
     const name = component.partName(current);
     const badge = away ? (component.partOrigin(current) || (current.kind === "template" ? w("part-badge-template") : "")) : "";

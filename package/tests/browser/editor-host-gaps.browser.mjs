@@ -4,7 +4,7 @@
 // with sf-editor 1.0.x (ui-editor docs/GAPS.md, G-22 and G-24 to G-38, the
 // one-editor scenarios of scripts/e2e-one-editor.mjs), each driven by a real
 // pointer and keyboard as the host's driver does:
-// - G-27 after «Edit template» the editor still draws, and a page the host
+// - G-27 after a template part is edited and the content is again, the editor still draws, and a page the host
 //   sets later is drawn;
 // - G-28 the first press of «Output» opens the dialog while sf-modal is still
 //   being fetched;
@@ -239,9 +239,9 @@ try {
   // ---------------------------------------------------------------- G-27
   await scenario('G-27', async () => {
     const tab = await open();
-    await tab.evaluate(() => document.getElementById('editor').choose('copy'));
-    await settle(tab);
-    await tab.locator('#editor .sf-editor-bar-start sf-button button').first().click();
+    // A press on the footer makes it the part edited (1.15.0); the next one types.
+    const first = await box(tab, 'copy');
+    await pressText(tab, first.x + 4, first.y + first.height / 2);
     await settle(tab, 400);
     const at = await box(tab, 'copy');
     await pressText(tab, at.x + at.width - 4, at.y + at.height / 2);
@@ -249,14 +249,14 @@ try {
     await tab.keyboard.type(' Shared');
     await settle(tab, 300);
     await tab.keyboard.press('Escape');
-    await tab.locator('#editor .sf-editor-bar-start sf-button button').first().click();
+    await tab.evaluate(() => document.getElementById('editor').editPart({part: 'main'}));
     await settle(tab, 400);
     const after = await tab.evaluate(() => ({
       template: document.getElementById('editor').model.templateEditing,
       bar: document.querySelector('#editor .sf-editor-bar-start sf-button')?.getAttribute('text'),
       live: document.querySelector('#editor .sf-editor-live')?.textContent ?? '',
     }));
-    check('G-27: after «Edit template» and «Done» the bar is drawn again and says what happened', after.template === false && /Edit template/u.test(after.bar ?? '') && after.live.length > 0, after);
+    check('G-27: after editing the footer and back to the content the bar is drawn again and says what happened', after.template === false && /Part: Content/u.test(after.bar ?? '') && /Content/u.test(after.live), after);
     check('G-27: the template edit went out with scope template', (await tab.evaluate(() => window.changes.some((change) => change.scope === 'template' && JSON.stringify(change.document).includes('Footer line Shared')))), null);
     await tab.evaluate((doc) => { document.getElementById('editor').document = doc; }, ABOUT);
     await tab.waitForSelector('#editor [data-sf-composition-id="bp"]', {timeout: 5000}).catch(() => {});

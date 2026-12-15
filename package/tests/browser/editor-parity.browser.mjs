@@ -17,7 +17,7 @@
 //   desktop, the phone step on a phone), with a first-use hint until used;
 // 6 the canvas: the sheet fills the canvas beside the gutter's room, which
 //   follows the 1/3 control, with a shadow, on a quieter background; the
-//   gutter stays inside the window at 1440 and 390; the template lock is a chip in the corner; the
+//   gutter stays inside the window at 1440 and 390; another part's chip names it in the corner; the
 //   status bar is 32 high at 12px;
 // 7 the bar: one row, the screens in the centre, help, output and theme as
 //   32 px icon buttons, «Edit template» a link, the host's slotted controls
@@ -479,7 +479,7 @@ try {
       }
       const bar = await tab.evaluate(() => {
         const title = document.querySelector('#editor .sf-editor-title');
-        const toggle = document.querySelector('#editor .sf-editor-template-toggle');
+        const toggle = document.querySelector('#editor .sf-editor-part-switch');
         const path = document.querySelector('#editor .sf-editor-path');
         const ink = (element) => element ? getComputedStyle(element).color : '';
         const variant = getComputedStyle(document.querySelector('#editor .sf-editor-keys') ?? document.body).color;
@@ -493,10 +493,10 @@ try {
         };
       });
       check(`8 ${label}: the page's name (the editor's text, 14 at 1440) and caption (12) at the start of the bar`, bar.name === 'Главная' && bar.caption === 'Страница сайта · черновик' && bar.nameSize === bar.body && (options.viewport || bar.nameSize === '14px') && bar.captionSize === '12px', bar);
-      // On a phone the template is not edited (owner 2026-12-04, phone variant 3): no toggle in the
-      // bar; «Ещё» offers it off, «На планшете или компьютере».
-      if (options.viewport) check(`8 ${label}: no «Изменить шаблон» in the bar of a phone`, bar.toggleBorder === -1 && !bar.toggleIcon, bar);
-      else check(`8 ${label}: «Изменить шаблон» is a quiet text link with no icon`, !bar.toggleIcon && bar.toggleBorder === 0, bar);
+      // On a phone the template is not edited (owner 2026-12-04, phone variant 3): no part switch in the
+      // bar while the content is edited; «Ещё» offers the template off, «На планшете или компьютере».
+      if (options.viewport) check(`8 ${label}: no part switch in the bar of a phone`, bar.toggleBorder === -1 && !bar.toggleIcon, bar);
+      else check(`8 ${label}: the part switch (1.15.0) is a quiet text control with its menu chevron`, bar.toggleIcon && bar.toggleBorder === 0, bar);
       await choose(tab, 'h2');
       await settle(tab, 400);
       check(`8 ${label}: every step of the status bar is on-surface-variant`, bar.crumbs.length >= 0 && await tab.evaluate(() => {
@@ -686,7 +686,7 @@ try {
       }
       // One white sheet (owner, S3 A2): on the desktop screen the canvas is the sheet's own surface, with no edge.
       check(`6 ${label}: the desktop sheet is one white sheet, no edge`, !canvas.shadow && canvas.sheetBg === canvas.canvasBg, canvas);
-      check(`6 ${label}: the template lock is a chip in the template's corner, not a line of its own`, canvas.mark && canvas.mark.position === 'absolute' && canvas.mark.top >= 0 && canvas.mark.top <= 12 && canvas.mark.end >= 0 && canvas.mark.end <= 12 && canvas.mark.height <= 20 && canvas.mark.text === 'Шаблон', canvas.mark);
+      check(`6 ${label}: another part's chip names it in its corner, not a line of its own (1.15.0)`, canvas.mark && canvas.mark.position === 'absolute' && canvas.mark.top >= 0 && canvas.mark.top <= 12 && canvas.mark.end >= 0 && canvas.mark.end <= 12 && canvas.mark.height <= 20 && canvas.mark.text === 'Шапка', canvas.mark);
       // The Framework's control ladder is responsive: 32 at 1440, a step less on a phone.
       check(`6 ${label}: the status bar is a 1/2 control high (32 at 1440) at 12px`, canvas.path.height === canvas.path.control && (options.viewport || canvas.path.height === 32) && canvas.path.size === '12px', canvas.path);
       check(`6 ${label}: the page never scrolls sideways`, canvas.scroll <= 0, canvas.scroll);
@@ -705,7 +705,7 @@ try {
       const buttons = [...element.querySelectorAll('.sf-editor-screens button')].map((button) => button.getBoundingClientRect());
       const screens = {left: Math.min(...buttons.map((b) => b.left)), width: Math.max(...buttons.map((b) => b.right)) - Math.min(...buttons.map((b) => b.left))};
       const icon = (selector) => { const button = element.querySelector(`${selector} button`); const b = button?.getBoundingClientRect(); return b ? [Math.round(b.width), Math.round(b.height)] : null; };
-      const template = element.querySelector('.sf-editor-template-toggle > button');
+      const template = element.querySelector('.sf-editor-part-switch > button');
       // The hosts' sf-button and sf-button-icon draw no box of their own: their buttons do.
       const pages = document.querySelector('#host-pages button');
       const lang = document.querySelector('#host-lang button');
@@ -722,7 +722,7 @@ try {
     check('7: one bar row of 48 at 1440', bar.height === 48 && bar.rows === 1, bar);
     check('7: the screens are in the centre', Math.abs(bar.screensOffset) <= 2, bar.screensOffset);
     check('7: help, output and theme are 32px icon buttons', [bar.help, bar.output, bar.theme].every((size) => size && size[0] === 32 && size[1] === 32), {help: bar.help, output: bar.output, theme: bar.theme});
-    check('7: «Изменить шаблон» is a quiet ghost button, not a full outlined one', bar.template && bar.template.appearance === 'ghost' && bar.template.height <= 32, bar.template);
+    check('7: the part switch is a quiet ghost button, not a full outlined one', bar.template && bar.template.appearance === 'ghost' && bar.template.height <= 32, bar.template);
     check('7: the host\'s slotted controls (slots start and actions) stand in the same row', bar.pages !== null && bar.lang !== null && Math.abs(bar.pages - bar.barCentre) <= 2 && Math.abs(bar.lang - bar.barCentre) <= 2 && bar.pagesFirst && bar.langBeforeHelp, bar);
     await tab.locator('#editor .sf-editor-help-open button').click();
     await settle(tab, 200);

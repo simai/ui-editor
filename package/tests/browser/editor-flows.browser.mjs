@@ -139,7 +139,7 @@ try {
     return {selected: editor.model.selected, typing: editor.model.typing?.id ?? null, chosenVisible: !editor.querySelector('.sf-editor-chosen').hidden};
   });
 
-  // 1. The page drawn; the template locked with a reason.
+  // 1. The page drawn; the header another part, a press makes it the one edited.
   let page = await open();
   const drawn = await page.evaluate(() => ({
     heading: document.querySelector('#editor [data-sf-composition-id="h1"]')?.tagName,
@@ -152,9 +152,11 @@ try {
   let at = await box(page, 'logo');
   await pressText(page, at.x + 10, at.y + at.height / 2);
   await page.waitForTimeout(150);
-  const lockNote = await page.evaluate(() => document.querySelector('#editor .sf-editor-lock-note')?.textContent.trim() ?? '');
-  check('a press on the template says why it is locked', /template/iu.test(lockNote), lockNote);
-  check('a press on the template does not type in it', (await state(page)).typing === null, await state(page));
+  const partNow = await page.evaluate(() => document.getElementById('editor').main.currentPart()?.id ?? null);
+  check('a press on the header makes it the part edited (1.15.0)', partNow === 'hd', partNow);
+  check('a press on another part does not type in it', (await state(page)).typing === null, await state(page));
+  await page.evaluate(() => document.getElementById('editor').editTemplate({on: false}));
+  await page.waitForTimeout(200);
 
   // 2. Depth: a press on text types; Esc goes up; Enter goes down.
   at = await box(page, 'p1');
@@ -397,9 +399,9 @@ try {
   check('the builder saves a site block and the page holds an instance of it', JSON.stringify(built.saved) === JSON.stringify(['site.promo@1.0.0']) && !built.builder && childIds(now, 'mn').some((id) => find(now.root, id)?.type === 'site.promo'), {built, main: childIds(now, 'mn').map((id) => find(now.root, id)?.type)});
   await page.close();
 
-  // 10. Template: a separate, explicit edit.
+  // 10. Template: a separate, explicit edit (edit-template: the template's first part).
   page = await open();
-  await page.locator('#editor .sf-editor-bar-start sf-button button').first().click();
+  await page.evaluate(() => document.getElementById('editor').editTemplate({on: true}));
   await page.waitForTimeout(400);
   at = await box(page, 'logo');
   await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
