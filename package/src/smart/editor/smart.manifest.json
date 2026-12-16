@@ -528,6 +528,28 @@
         },
         "additionalProperties": true
       }
+    },
+    "sf-editor-mode-change": {
+      "summary": "The editing mode changed: {mode: page | template, part}. part names the part being edited (empty without regions).",
+      "payload": {
+        "type": "object",
+        "required": [
+          "mode",
+          "part"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "page",
+              "template"
+            ]
+          },
+          "part": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "state": {
@@ -644,7 +666,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "5eeeaebe188592d033caa7ec081505e5cb3b27b3c78c925fe9e16a6f6562f47f"
+        "sha256": "b769288ec1258944686a8242b1d20cc14f12ab32c4a3d5ace8bbc9d8163c6d8e"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
@@ -684,11 +706,11 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "b91871af448545ee4b08967c513c5f82dc295ad2eaadf2fb29505e76b330a874"
+        "sha256": "6dd13a950c706a07a4b8819ff61d9804550c01de605f29ece932145168dd16b4"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "92157a9e844bb6ebd5a4e3c2a7ab7e756b364e8cf9f0497d1d67064efb06cd34"
+        "sha256": "a45eeb0b44cd142919f5469fccdb831dd42bc4af873816e937490ab0b7a74c16"
       },
       {
         "path": "src/smart/editor/lang/en.json",
