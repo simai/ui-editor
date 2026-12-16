@@ -2,51 +2,59 @@
   "schema": "simai.ui-editor.framework-lock",
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
-  "pair": "ui-a3ed606b08dc",
-  "pinned_on": "2026-12-13",
+  "pair": "ui-ed1ebcc48f9f",
+  "pinned_on": "2026-12-15",
   "ui": {
     "repository": "simai/ui",
-    "commit": "a3ed606b08dcde1a652ecbc25fc66d4d407b575c",
+    "commit": "ed1ebcc48f9f820d16bc6a48b3b450d37f88b659",
     "npm": {
       "package": "@simai-studio/ui",
-      "version": "5.20261212.755",
-      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261212.755.tgz",
-      "integrity": "sha512-e3HwSnEPkTQF6eJyDqUUkhRiYJQ0bLQrwbiOXzcvMB5dsLqcIAYqL6SyJxg7Bt9zvZVBhveqAPoFplUGfZCxpg==",
-      "shasum": "3c6fdb9de91d0f12789a56754cc7faa9c0f2959d",
-      "tarball_sha256": "930f5256ca5d60cb8c74874f9c504f7f33adfda6c3525b101a931c63e5b04d71",
+      "version": "5.20261215.246",
+      "tarball": "https://registry.npmjs.org/@simai-studio/ui/-/ui-5.20261215.246.tgz",
+      "integrity": "sha512-TiBBQDdRjkwXSrdBj0CdrPbMM6OaHO4N2daZLbnKX9vRjnbh+pRnrft4MLJHzzemrNrmcTQOM/Q1x1V0S7e55A==",
+      "shasum": "a384ee140196722074114343128e52fdf3bee9f5",
+      "tarball_sha256": "30f97eb732ef99b1f033bfe34bc022759dcfe87593e6b584eeaf5f1b698f25b0",
       "file_count": 8417,
       "license": "Apache-2.0"
     },
     "package_manifest": {
       "path": "package-manifest.json",
-      "sha256": "f7220769e9224557c20b317d601ff2cf3ecc2f8a31e679dadd6886ca7b2729e4",
+      "sha256": "2cd61e511a70bc89b0dcaba6e05d790df67d5d31cd20f67555b534e46a552fe7",
       "files": 8411
     }
   },
   "ui_source": {
     "repository": "simai/ui-source",
-    "commit": "cc540c0244aaa5f0b76eee4a34d288199c35a2dd"
+    "commit": "ed3ba142e332b7c863fff6bd91317d6f78fac9d9"
   },
   "package": {
     "name": "editor",
-    "release": "editor-a339b751a27f",
-    "version": "1.12.0",
+    "release": "editor-ed34235918d1",
+    "version": "1.13.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "a339b751a27f48421818777bba0f5f3de4b6e88c"
+      "commit": "ed34235918d1c294b61a660cc437a8bff7c81b09"
     },
-    "release_lock": "contracts/releases/editor-a339b751a27f.lock.json",
+    "release_lock": "contracts/releases/editor-ed34235918d1.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "b949b8fadff6a842537a4889e93e1f7e36cd7c7bfdb88194d3e892dc22773191",
-    "built_over": "ui-a3ed606b08dc",
-    "core_runtime": ">=1.84.0",
+    "receipt_sha256": "9b1fe23a52dd5b7cfb1136366545edcfbbe4d578051047a48a67aa199d979671",
+    "built_over": "ui-ed1ebcc48f9f",
+    "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
     "one_editor": "sf-editor",
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-a3ed606b08dc",
+      "npm": "5.20261212.755",
+      "package": "editor-a339b751a27f",
+      "pinned_on": "2026-12-13",
+      "replaced_on": "2026-12-15",
+      "why": "pair GB35 ui-ed1ebcc48f9f (core.runtime 1.98.0, Composition slotItems and typeRun) and editor 1.13.0 (editor-ed34235918d1): the parts' in-place actions, expert book C170 (block kinds, inherited blocks), printedStrict, the double press in every engine, owner remarks 10-12"
+    },
     {
       "pair": "ui-a3ed606b08dc",
       "npm": "5.20261212.755",
