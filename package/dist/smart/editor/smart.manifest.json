@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.8.0",
+  "version": "1.13.0",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -64,6 +64,11 @@
         "default": "",
         "description": "Inline style declarations set on the root element the component draws, custom properties included."
       },
+      "printed-strict": {
+        "type": "boolean",
+        "default": false,
+        "description": "With printed-types: only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered only when printed-types lists them, and a paragraph still goes in a host block's own text place (a letter page, 1.13.0). Off: as before."
+      },
       "screen": {
         "type": "string",
         "default": "desktop",
@@ -125,6 +130,16 @@
         "type": "array",
         "default": [],
         "description": "The site's own blocks made in the block builder; the newest version of each is offered in the catalogue."
+      },
+      "printed-types": {
+        "type": "array",
+        "default": null,
+        "description": "The types the host's site prints: type names (content.table) and families (content.*). The catalogue, the slash menu, Markdown shortcuts, copies and columns offer and make only these; the page's frame (page, regions, section, area, paragraph) and the site's own blocks always stand. A block already on the page whose type is not listed is kept, saved as it is and marked as not shown on the site. Not set (null): every type, as before."
+      },
+      "inherited-blocks": {
+        "type": "object",
+        "default": null,
+        "description": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way."
       },
       "words": {
         "type": "object",
@@ -605,27 +620,39 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "39342dced634e2897aebc4f537939b26419f93cd5cdb6738ea581071662bad8b"
+        "sha256": "5df31153cd0aebd3a991518cc47703fa25dc46a03c04484d43221124cbb976e7"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "df9be498fa4a1b223243f87edcc318e918503583a52a697d98b886e6a6b369aa"
+        "sha256": "9c6778659d166ea7342457e643491f21a7c39db05297bfa49c91e15b3c1032b2"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
-        "sha256": "8057322fd1c3b69ee577a6c67e886b4cf9591d42a812fc5effce625ec872b8d8"
+        "sha256": "f9f5027248abbb2e84c86464d2e93c2bfdcb9ddc11d5ba7467800e31b03e078e"
+      },
+      {
+        "path": "src/smart/editor/js/fields.mjs",
+        "sha256": "0b1f2410f64dae4d7217eac714357f838f149c46f61998c8ebf78b565dcf1b16"
+      },
+      {
+        "path": "src/smart/editor/js/composition.mjs",
+        "sha256": "48caead877e099c5ece94e5d2de600d3870ab556e3c458b851aeab0909b2afe0"
       },
       {
         "path": "src/smart/editor/js/tree.mjs",
         "sha256": "14bcc143fd8f8f86f6861c6551b6958ffdab68bbebe261a2f93a5c639221c26b"
       },
       {
+        "path": "src/smart/editor/js/keymap.mjs",
+        "sha256": "e25de4cc407346b9d4c763f3e80517e513bde2c4b4095c0bd3ceb9289e12cf89"
+      },
+      {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "1a0e6357e072e968872ab0c01aaf3cca739cefaeb1b172d50a1c37152f461aa9"
+        "sha256": "2547c98a11dcbe6885da8bac67f36f57b8c245f098f5e5167846d259ef8367a4"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "9612396230b2e02002daa76f90f942a5ec2c1da8b306850498c0abff85fb700d"
+        "sha256": "7361ec5dea9b356def6c63f6825fb5c94b2442fecbc55a96f11dd91a99df90df"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -633,19 +660,19 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "a59f55c450be6c1746e9dd08c885721cb00a308877be5d463b041a1784017958"
+        "sha256": "a36931e652ed80f7ccef6964705263a39e2f28babd26d3c9961663b2e21f92f1"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "4380c71f2fb5c3ff07b266ba662619435c1f71244d077c595ecdfa6dfa2a6ed2"
+        "sha256": "e5ab7d63493a9650c3b55d240e5e3ebec3ff50d6eacdb0b6fee36b3ba0b53377"
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "a57233a91a10988a379183fa09172e4e89914f93d911faffc4d3b298d9e91bd2"
+        "sha256": "1a8b264b63246d56d930ccf8389872f4fd90b1b6e57f09dbd622a5212653fd55"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "299b9468309f5832adab73e6be68db18082aaabe2d68f1cfdee2881f7b191a22"
+        "sha256": "c44419ba5fd4a43419d18bd9c61c749bcb9b613092ef6d9d8072e727ed4b8209"
       }
     ],
     "generated_runtime": []
