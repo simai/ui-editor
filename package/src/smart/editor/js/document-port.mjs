@@ -1,4 +1,4 @@
-// The editor's side of simai.document-port (SIMAI Framework, editions 1.0.0-1.0.3, contract file 1.0.2):
+// The editor's side of simai.document-port (SIMAI Framework, editions 1.0.0-1.1.0, contract file 1.0.2):
 // one storage element, a value per language and one revision for all. The
 // host hands a port {id: "simai.document-port", capabilities, send(intent,
 // payload) -> Promise<answer>}; this session asks it to load, then saves the
@@ -13,7 +13,7 @@
 // same input and the same client_key, after retry_after when the host gave
 // it; session-expired waits for retry() after sign-in. With the capabilities
 // publish and history the session also publishes, rolls back, lists the
-// history and restores a draft (port editions 1.0.0-1.0.3 name them alike).
+// history and restores a draft (port editions 1.0.0-1.1.0 name them alike).
 
 export const DOCUMENT_PORT = "simai.document-port";
 

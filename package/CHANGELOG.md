@@ -13,6 +13,8 @@ A page from parts, one part edited at a time (owner decision 2026-12-15; study d
 - «Изменить шаблон» (edit-template) makes the template's first part the one edited. New action edit-part {part} (a part's id or name); change carries part, the name of the part being edited.
 - `inheritedBlocks` (1.13.0, deprecated in 1.14.0) is removed: the section's and the site's parts replace the locked blocks.
 
+- simai.document-port 1.1.0 is declared (x-port supports 1.0.0-1.1.0; Framework msg-af9eac87). 1.1.0 only adds fields, so the editor's side is unchanged; opening the origin level, rights before opening and «заменить только для этой страницы» come in a later round.
+
 ## Unreleased — 1.14.0
 
 A table's value per column (each: "column", core.runtime 1.88.0, GB33; the Framework order of 2026-12-12):
