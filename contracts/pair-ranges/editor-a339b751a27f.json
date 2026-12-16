@@ -1,0 +1,224 @@
+{
+  "schema": "simai.framework.set-pair-range",
+  "schema_version": 1,
+  "set": "editor",
+  "release": "editor-a339b751a27f",
+  "version": "1.12.0",
+  "repository": "simai/ui-editor",
+  "package": {
+    "source_revision": "a339b751a27f48421818777bba0f5f3de4b6e88c",
+    "build_revision": "f8c2e9e39c5a2629d4207ff98a104ce38bd9a972",
+    "receipt_sha256": "b949b8fadff6a842537a4889e93e1f7e36cd7c7bfdb88194d3e892dc22773191",
+    "manifest_sha256": "94aa383ac23a63aaf6acffd3267bf882c253ef5fbb4cf86a17693d243e4063be",
+    "archive_sha256": "613ddd6f9be5b73f80ea153b89c99b4d129161d740cec8d6ad84886acb2c085c",
+    "files_count": 37
+  },
+  "built_over": {
+    "pair": "ui-a3ed606b08dc",
+    "commit": "a3ed606b08dcde1a652ecbc25fc66d4d407b575c",
+    "source_revision": "cc540c0244aaa5f0b76eee4a34d288199c35a2dd"
+  },
+  "requires": {
+    "core_runtime": ">=1.84.0",
+    "runtime": {
+      "abi": 1,
+      "modules": {
+        "element-manifest": [
+          "elementFromManifest"
+        ],
+        "layer-stack": [
+          "closeLayer",
+          "openLayer"
+        ],
+        "lit": [
+          "html",
+          "nothing"
+        ],
+        "lit/directives/repeat.js": [
+          "repeat"
+        ],
+        "page-language": [
+          "localeText",
+          "pageLocale"
+        ],
+        "smart-base": [
+          "default"
+        ]
+      }
+    },
+    "relations": [
+      {
+        "name": "cl-button",
+        "resolves_to": "cl-button"
+      },
+      {
+        "name": "cl-button-icon",
+        "resolves_to": "cl-button-icon"
+      },
+      {
+        "name": "cl-drawer",
+        "resolves_to": "cl-drawer"
+      },
+      {
+        "name": "cl-dropdown",
+        "resolves_to": "cl-dropdown"
+      },
+      {
+        "name": "cl-editor-inline",
+        "resolves_to": "cl-editor-inline"
+      },
+      {
+        "name": "cl-empty-state",
+        "resolves_to": "cl-empty-state"
+      },
+      {
+        "name": "cl-icon",
+        "resolves_to": "cl-icon"
+      },
+      {
+        "name": "cl-input",
+        "resolves_to": "cl-input"
+      },
+      {
+        "name": "cl-menu-context",
+        "resolves_to": "cl-menu-context"
+      },
+      {
+        "name": "cl-modal",
+        "resolves_to": "cl-modal"
+      },
+      {
+        "name": "cl-segmented",
+        "resolves_to": "cl-segmented"
+      },
+      {
+        "name": "cl-skeleton",
+        "resolves_to": "cl-skeleton"
+      },
+      {
+        "name": "cl-switch",
+        "resolves_to": "cl-switch"
+      },
+      {
+        "name": "cl-tabs",
+        "resolves_to": "cl-tabs"
+      },
+      {
+        "name": "cl-tree",
+        "resolves_to": "cl-tree"
+      }
+    ],
+    "elements": [
+      "sf-editor"
+    ],
+    "free_elements": [
+      "sf-button",
+      "sf-button-icon",
+      "sf-drawer",
+      "sf-dropdown",
+      "sf-editor-inline",
+      "sf-icon",
+      "sf-input",
+      "sf-menu-context",
+      "sf-modal",
+      "sf-segmented",
+      "sf-skeleton",
+      "sf-switch",
+      "sf-tabs",
+      "sf-tree"
+    ],
+    "core_folder": null,
+    "variables": [
+      "--sf-border--width",
+      "--sf-duration-fast",
+      "--sf-ease-move",
+      "--sf-error",
+      "--sf-error-container",
+      "--sf-f0",
+      "--sf-f6",
+      "--sf-focus--color",
+      "--sf-focus--offset",
+      "--sf-font-weight-bold",
+      "--sf-font-weight-medium",
+      "--sf-g2",
+      "--sf-h2",
+      "--sf-info",
+      "--sf-layer--popover",
+      "--sf-layer--sticky",
+      "--sf-mono",
+      "--sf-on-error-container",
+      "--sf-on-primary",
+      "--sf-on-primary-container",
+      "--sf-on-secondary-container",
+      "--sf-on-surface",
+      "--sf-on-surface-container-variant",
+      "--sf-on-surface-inverse",
+      "--sf-on-surface-popup-variant",
+      "--sf-on-warning-container",
+      "--sf-outline",
+      "--sf-outline-variant",
+      "--sf-primary",
+      "--sf-primary-50--alfa-4",
+      "--sf-primary-50--alfa-8",
+      "--sf-primary-container",
+      "--sf-primary-state-select",
+      "--sf-px",
+      "--sf-radius-1",
+      "--sf-radius-2",
+      "--sf-secondary",
+      "--sf-secondary-container",
+      "--sf-shadow-overlay",
+      "--sf-space-1",
+      "--sf-space-2",
+      "--sf-space-3",
+      "--sf-space-5",
+      "--sf-space-6",
+      "--sf-space-7",
+      "--sf-space-8",
+      "--sf-success",
+      "--sf-surface-area",
+      "--sf-surface-container",
+      "--sf-surface-inverse",
+      "--sf-surface-page",
+      "--sf-surface-popup",
+      "--sf-surface-state-hover",
+      "--sf-text--family",
+      "--sf-text-height-1",
+      "--sf-text-size-1",
+      "--sf-ui-1--control-height",
+      "--sf-warning-container"
+    ],
+    "js_api": [
+      "Composition",
+      "RuleLoader",
+      "breakpoints",
+      "runtimeModule",
+      "shortcuts",
+      "shortcuts.register"
+    ]
+  },
+  "interface_sha256": "21a168e709344a8b322d6e62c723a4f394fb635abbef76787f71e60973586331",
+  "expires": null,
+  "not_covered": [
+    "behaviour behind an unchanged interface: token values, free component looks, smart-base behaviour under the same ABI",
+    "Framework code a bundle inlined at build time: a rebuild over the pair may give other bytes (pair-receipt.py equivalence)",
+    "the set gates over the pair: unit, manifest, browser and first-paint probes",
+    "the attributes, events and slots of the free elements the set renders (renamed only with dated aliases)",
+    "window.SF reached through an alias the scan cannot see (const s = SF; s.x)"
+  ],
+  "tooling": {
+    "repository": "simai/ui-builder",
+    "revision": "3a4debeb5d0aed2d64b2f7821e8b8f5c522e76bc",
+    "clean": true,
+    "as_of": "2026-12-12",
+    "notes": {
+      "relations_to_required_sets": [],
+      "variables_bound_by_the_page": [],
+      "js_names_not_public": []
+    }
+  },
+  "created_on": "2026-12-12",
+  "claims": {
+    "production_ready": false
+  }
+}

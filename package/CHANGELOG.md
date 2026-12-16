@@ -26,11 +26,20 @@ Owner decisions of 2026-12-15:
 - The settings panel's head says «Блок» for every block; «Контентный блок» and «Блок сайта» are gone from it (the word kind-content is removed; «Блок сайта» stays in the add list).
 - `inheritedBlocks` is deprecated: the page is to be edited one part (Composition Region) at a time, which replaces locking and marking blocks from the section or the site. It still works and is removed with that part switch; do not adopt it.
 
+Over the SIMAI Framework pair ui-ed1ebcc48f9f (group build 35, as 1.13.0). Its sf-button-icon 1.15.0 `focusable-disabled` is set on the part's bar, its trailing + and the gear: an action that is off stays in the keyboard walk and says why («Левее: дальше некуда»), a press does nothing; Shift+F10 still lands on the first action that stands.
+
 ## Unreleased — 1.13.1
 
 - Right to left, a tab's or a column's move says the side it goes to: back is «Правее», forward «Левее», in the bar and in the status line (desk note on 1.13.0).
 
-## Unreleased — 1.13.0
+## 1.13.0 — 2026-12-15
+
+`sf-editor` 1.13.0 (head 6323c07, accepted by the acceptance desk in
+round 2), released over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group
+build 35; ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0); the set needs core.runtime 1.88.0 or newer, and the
+parts' bar lights up from core.runtime 1.89.0 (`slotItems`, `typeRun`).
+Evidence: ui-control `control/evidence/2026-12-15-editor-1.13-release`.
 
 Owner remarks 10–12 of 2026-12-12 (the blocks study, docs/studies/round-1.13/blocks.ru.md).
 
@@ -60,13 +69,19 @@ Expert book C170 (owner decisions 2026-12-14): the panel's head starts with the 
 
 A press on a locked block (the template's, one from the section or the site) puts the focus on the canvas: ⌫ there is refused and said, no longer the browser's back in WebKit. `printed-strict` and `inherited-blocks` are declared in component.json, so a host that sets them after the first draw is heard.
 
-Pinned to the SIMAI Framework release ui-87018fb0417e (group build 33, ui-source 396889842, core.runtime 1.88.0). That release has no `slotItems` and `typeRun` yet: there the parts' bar stays off, and it lights up on the release that carries them.
+Pinned to the SIMAI Framework release ui-ed1ebcc48f9f (group build 35, ui-source ed3ba142e, core.runtime 1.98.0), which carries `slotItems` and `typeRun`: the parts' bar is on. On an older core (1.88.0 to 1.88.x, as group build 33) the parts' bar stays off.
 
 ui-mail order (letter page round 2): `printedStrict`. With it on, only the page's frame (page, template regions) is printed unasked; a section, an area and a paragraph are offered (catalogue, library, /, Markdown, copies) only when `printedTypes` lists them, and a paragraph still goes in a host block's own text place. Off, nothing changes.
 
 Desk E1 on 1.12.0 (the ui-mail letter page): a double press on a text inside a host block puts the caret there at once in Chromium and Firefox too. A pointerdown's detail is 0 in Blink and Gecko (only WebKit counts there), so the browser's dblclick finishes the double press there; two single presses stay two (S4's three presses in a host block hold). The 1.2 probe double-presses a host block's text in all three engines.
 
-## Unreleased — 1.12.0
+## 1.12.0 — 2026-12-13
+
+`sf-editor` 1.12.0 (head d3b135a, accepted by the acceptance desk in
+round 2), released over the SIMAI Framework pair `ui-a3ed606b08dc` (group
+build 32; ui-source `cc540c024`; npm `@simai-studio/ui@5.20261212.755`;
+core.runtime 1.86.0); the set needs core.runtime 1.84.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-13-editor-1.12.0-release`.
 
 - Desk round 1 return (R1-R3): a typed table cell is filled with the alpha scale's state step 8 (`--sf-primary-50--alfa-8`), not a mix of the editor's own; ↓ out of a code block at the page's end leaves the caret in the new line in Firefox and WebKit too (the watch that gives a redrawn code block its focus back took it from the new line); on a phone /кнопка opens the block's settings drawer with the caret in its words, since the gear row is not drawn there.
 
@@ -130,11 +145,16 @@ The owner's remarks of 2026-12-12 on the 1.12.0 stand, one round:
   and the panel): the address goes back to not filled and the block shows
   its empty plate, one undo step (study `docs/studies/round-1.12/`).
 
-## Unreleased — 1.11.0
+## 1.11.0 — 2026-12-12
 
-The study S3 and S4 decisions (owner 2026-12-11), built against the SIMAI
-Framework block standard candidate F1-F5 (ui-source b5d72f235,
-core.runtime 1.84.0); released after the Framework releases it (GB31).
+`sf-editor` 1.11.0 (head 65f4eff, accepted by the acceptance desk in
+round 6), released over the SIMAI Framework pair `ui-a3ed606b08dc` (group
+build 32; ui-source `cc540c024`; npm `@simai-studio/ui@5.20261212.755`;
+core.runtime 1.86.0), built against the block standard candidate F1-F5
+(ui-source b5d72f235, core.runtime 1.84.0), which group build 31 released.
+Evidence: ui-control `control/evidence/2026-12-12-editor-1.11.0-release`.
+
+The study S3 and S4 decisions (owner 2026-12-11).
 
 - Start line: an empty page and an empty place offer a line to type in.
 - Catalogue: one row per type; the variant is chosen in the panel while the
@@ -174,11 +194,24 @@ core.runtime 1.84.0); released after the Framework releases it (GB31).
   `.outline` and `.border`), not the context width that is 0; the gear's
   and the panel's field labels go on a second line instead of being cut.
 
-## Unreleased — 1.10.0
+## 1.10.0 — 2026-12-11
 
-The block standard on the canvas (E1-E6, E8 of the block standard plan),
-built against the SIMAI Framework candidate ui-source 0efe6945d
-(core.runtime 1.81.0); released after the Framework releases it.
+`sf-editor` 1.10.0 (head f287476: 985d217, accepted by the acceptance
+desk in round 3, and the catalogue-name fix bdbde73 accepted on GB31),
+released over the SIMAI Framework pair `ui-a5e1e66db743` (group
+build 31; ui-source `a56fc2a18`; npm `@simai-studio/ui@5.20261211.1513`;
+core.runtime 1.85.0), the first pair that carries the block standard it
+was built against (candidate ui-source 0efe6945d, core.runtime 1.81.0).
+Evidence: ui-control `control/evidence/2026-12-11-editor-1.10.0`.
+
+The block standard on the canvas (E1-E6, E8 of the block standard plan).
+
+- The set needs core.runtime 1.81.0 or newer (`set.json`, was 1.43.0): the
+  canvas takes Composition and the block standard from the runtime.
+- Catalogue names (a section, a type, a variant card) are one line cut
+  with an ellipsis by the Framework's own `overflow="truncate"`, the whole
+  name in its tooltip: over buttons 1.24.0 (GB30, D + B) a long label had
+  drawn past its 108 px card button (the GB31 train's editor-parity red).
 
 - The editor's keys in one table (owner decision 2026-12-10): `js/keymap.mjs`
   holds every combination once; the menus, the titles, the status line's
@@ -216,7 +249,23 @@ built against the SIMAI Framework candidate ui-source 0efe6945d
 - The guide: «Стандарт блоков» (E8).
 - The scenario stand takes a built Framework candidate (`FW_DISTR`).
 
-## 1.9.0 (awaiting the desk)
+Desk returns (rounds 1 and 2):
+
+- Code keeps its caret when the page's highlighter draws it again (R1).
+- A text block offers no optional empty place, so a list is not drawn
+  three times as tall (R2).
+- A new code block can be typed into (R3): its empty field fills its
+  line, so a press puts the caret there; Enter on a chosen code block
+  puts the caret in its field; the field takes the focus back when the
+  page's highlighter first frames the block.
+
+## 1.9.0 — 2026-12-11
+
+`sf-editor` 1.9.0 (head dd86f86, accepted by the acceptance desk after a
+narrow check of round 2's returns), released over the SIMAI Framework pair
+`ui-3d3993ba74b4` (group build 29; ui-source `17d034ea8`; npm
+`@simai-studio/ui@5.20261210.611`), the pair of 1.8.x. Evidence: ui-control
+`control/evidence/2026-12-11-editor-1.9.0`.
 
 Study S2, option A (owner 2026-12-10: the current behaviour, put in order)
 and E7 of the block standard plan.
@@ -281,8 +330,36 @@ C16):
   modes (B9); the structure is the compact tree, size 1/2 (B8); a
   catalogue row is one item — the whole row takes the hover and the focus
   ring, the name draws no plate of its own (B14).
+- The desktop screen is one white sheet; the frame is drawn only in the
+  tablet and phone previews (owner, S3 A2). The library's favourite star
+  is the Framework's plain toggle with one stable name, and a favourite's
+  star stays seen in its row.
 
-## Unreleased — 1.8.2
+Narrow check (desk return 2):
+
+- At every width below the wide layout the notice («Блок удалён», «Блок
+  перемещён», a refusal) takes the status line under the canvas; the path's
+  crumbs give way to it while it stands (2.4 s), and it is at least
+  2 × `--sf-space-7` wide.
+- A catalogue row draws one focus ring: the name's button inside it takes
+  none by its focus tokens.
+- + and the grip stand at once beside the block, with no glide (all widths,
+  reduced motion too), so a quick click on a block's first line reaches the
+  text and puts the caret there instead of opening the catalogue.
+
+## 1.8.2 — 2026-12-10
+
+`sf-editor` 1.8.2 (head e2d2cd9, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0 and 1.8.1. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.2`.
+
+For hosts: a host may pass `printedTypes` (owner option A, 2026-12-10).
+The editor then offers only the listed types; a stored block the site no
+longer prints is kept, marked «Не на сайте» and stays editable; the parts
+of a block follow their parent. The guide is `guide/connection.md` (site
+`site/content/ru/guide/connection.md`). With no `printedTypes` nothing
+changes.
 
 The catalogue filter, agreed by the owner (option A: the name
 `printedTypes`, families with `.*`, the page's frame always stands).
@@ -305,10 +382,20 @@ The catalogue filter, agreed by the owner (option A: the name
   is offered, the warning says so.
 - File versions 1.8.2.
 
-## Unreleased — 1.8.1
+## 1.8.1 — 2026-12-10
+
+`sf-editor` 1.8.1 (head be64089, accepted by the acceptance desk, round 2),
+released over the SIMAI Framework pair `ui-3d3993ba74b4` (group build 29;
+ui-source `17d034ea8`; npm `@simai-studio/ui@5.20261210.611`), the pair of
+1.8.0. Evidence: ui-control `control/evidence/2026-12-10-editor-1.8.1`.
 
 Carries the 1.7.3 repair, released on the 1.7 line as `editor-c644fd8e17e1`
 (Larena 1.7.69).
+
+For Larena: a page saved earlier with an empty code, formula, diagram or
+HTML block now refuses to save until the block is filled or removed. The
+page opens and stays editable; the block stands as a plate marked
+«Не заполнен» and the save line names the block and the field.
 
 - A block that fails the Framework's check no longer stops the page (owner
   test: a Formula inserted from the catalogue made the page read-only,

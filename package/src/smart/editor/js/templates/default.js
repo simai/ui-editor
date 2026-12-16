@@ -535,7 +535,7 @@ function toolbar(component, view, w) {
     const title = none ? w("gear-none", {block: component.typeLabel(component.model.node(node.id)?.type)}) : w("gear-label");
     return html`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
-            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings" ?disabled=${none}
+            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings" ?disabled=${none} focusable-disabled
                                           aria-label=${title} title=${title} aria-expanded=${component.quickFor === node.id ? "true" : "false"}
                                           @click=${() => component.onGear(node.id)}></sf-button-icon>` : nothing}
             ${show && component.quickFor === node.id ? quickFields(component, view, w) : nothing}
@@ -640,7 +640,7 @@ function itemBar(component, w, {docked = false} = {}) {
     const button = (op) => {
         const off = !item.can[op];
         const label = `${word(op)}${component.itemKeyHint(op, item)}`;
-        return html`<sf-button-icon size=${docked ? "1" : "1/3"} appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off}
+        return html`<sf-button-icon size=${docked ? "1" : "1/3"} appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off} focusable-disabled
             data-item-op=${op} aria-label=${off ? `${word(op)}: ${why(op)}` : label} title=${off ? `${word(op)}: ${why(op)}` : label}
             @pointerdown=${keep} @mousedown=${keep} @click=${(event) => (op === "kind" ? component.openKindMenu(item.id, event.currentTarget) : component.onItem(op))}></sf-button-icon>`;
     };
@@ -673,7 +673,7 @@ function itemAppend(component, w) {
     const label = off ? `${w("item-append", {item: noun})}: ${w("item-why-max", {item: noun})}` : w("item-append", {item: noun});
     return html`
         <div class="sf-editor-item-append" data-for=${item.ids.at(-1)} data-axis=${item.axis}>
-            <sf-button-icon size="1/3" appearance="outline" scheme="on-surface-variant" icon="add" ?disabled=${off} aria-label=${label} title=${label}
+            <sf-button-icon size="1/3" appearance="outline" scheme="on-surface-variant" icon="add" ?disabled=${off} focusable-disabled aria-label=${label} title=${label}
                             @pointerdown=${(event) => event.preventDefault()} @mousedown=${(event) => event.preventDefault()}
                             @click=${() => component.onItem("after", undefined, item.ids.at(-1))}></sf-button-icon>
         </div>`;

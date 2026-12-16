@@ -2267,7 +2267,7 @@ class SfEditor extends EditorElement {
     focusItemBar() {
         const bar = this.querySelector(".sf-editor-itembar:not([hidden])");
         const buttons = bar ? [...bar.querySelectorAll("sf-button-icon")].map((host) => host.querySelector(":scope > button")).filter(Boolean) : [];
-        const first = buttons.find((button) => !button.disabled) ?? buttons[0];
+        const first = buttons.find((button) => !button.disabled && button.getAttribute("aria-disabled") !== "true") ?? buttons[0];
         if (!first) return false;
         first.focus({preventScroll: true});
         return true;
