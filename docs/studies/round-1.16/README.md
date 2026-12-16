@@ -27,3 +27,7 @@ screenshots are chromium's.
 
 No page errors in any engine; webkit reports one benign ResizeObserver loop
 notice in `reader`.
+
+## sf-editor-mode-change
+
+`mode.mjs` on the stand scenario `parts` (template choice) in three engines, `mode.jsonl`: nothing on first draw; `{mode: template, part: header}` when the header becomes the part, nothing when the footer follows (still template), `{mode: page, part: main}` back; the same through edit-template on and off and a press on the footer. The event agrees with the root class every time. No page errors.
