@@ -185,6 +185,111 @@ function partsPage(levels) {
   ]}}};
 }
 
+/**
+ * The stand's host of simai.document-port 1.1.0 with origin-levels: the
+ * page, its section and the site kept apart in this browser, the page drawn
+ * resolved (every part marked where it comes from). A part from the site or
+ * the section opens there (document.open-level) with its own port; a save
+ * of the page names what it replaces, and an inherited part carried in
+ * without its name is refused. ?opt=reader: the site is not yours to change
+ * (its link is shown); ?opt=preset: the site's parts are a theme preset.
+ */
+function levelsHost() {
+  const LKEY = `sf-editor-stand:levels:${option}`;
+  const regions = (list) => ({...DOC, id: 'levels', root: {id: 'regs', type: 'layout.regions', slots: {regions: list}}});
+  const region = (id, name, landmark, nodes, extra = {}) => ({id, type: 'layout.region', props: {name, landmark, ...extra}, slots: {default: nodes}});
+  const first = () => ({
+    site: {revision: '40', values: {ru: regions([
+      region('hd', 'header', 'banner', [{id: 'logo', type: 'content.heading', data: {level: 2, content: text('Школа «Сигма»')}}, {id: 'phone', type: 'content.paragraph', data: {content: text('8 800 000-00-00')}}]),
+      region('ft', 'footer', 'contentinfo', [{id: 'copy', type: 'content.paragraph', data: {content: text('© Школа «Сигма» · Политика конфиденциальности')}}]),
+    ])}},
+    section: {revision: '12', values: {ru: regions([region('nv', 'nav', 'navigation', [{id: 'menu', type: 'content.paragraph', data: {content: text('Все курсы · Летний интенсив · Расписание')}}], {label: 'Меню раздела «Курсы»'})])}},
+    page: {revision: '7', values: {ru: regions([region('mn', 'main', 'main', [{id: 's1', type: 'layout.section', props: {width: 'normal'}, slots: {default: [{id: 'a1', type: 'layout.area', slots: {default: [
+      {id: 'h1', type: 'content.heading', data: {level: 1, content: text('Летний интенсив')}},
+      {id: 'p1', type: 'content.paragraph', data: {content: text('Три недели занятий в малых группах.')}},
+    ]}}]}}])])}},
+  });
+  let store;
+  try { store = JSON.parse(localStorage.getItem(LKEY)); } catch { store = null; }
+  store ??= first();
+  const keep = () => { try { localStorage.setItem(LKEY, JSON.stringify(store)); } catch { /* kept until reload */ } };
+  const ORDER = ['header', 'nav', 'main', 'footer'];
+  const LEVELS = [['page', 'page:/courses/summer/'], ['section', 'section:/courses/'], ['site', 'site:sigma']];
+  const siteRights = option === 'reader' ? {save: false, publish: false} : {save: true, publish: false};
+  const parents = [
+    {level: 'section', ref: 'section:/courses/', title: 'Курсы', rights: {save: false, publish: false}, changed_by: [{label: 'Редактор раздела'}]},
+    {level: 'site', ref: 'site:sigma', title: 'Школа «Сигма»', rights: siteRights, changed_by: [{label: 'Администратор сайта'}], href: '/stand/site-layout/'},
+  ];
+  const areasOf = (document) => document?.root?.slots?.regions ?? [];
+  const findIn = (document, name) => areasOf(document).find((one) => one.props.name === name) ?? null;
+  const unmark = (one) => { const c = copy(one); if (c.extensions) { delete c.extensions['simai:area']; if (!Object.keys(c.extensions).length) delete c.extensions; } return c; };
+  const resolved = (pageValue) => {
+    const list = [];
+    for (const name of ORDER) {
+      const [level, ref] = LEVELS.find(([key]) => findIn(key === 'page' ? pageValue : store[key].values.ru, name)) ?? [];
+      if (!level) continue;
+      const one = copy(findIn(level === 'page' ? pageValue : store[level].values.ru, name));
+      one.extensions = {...(one.extensions ?? {}), 'simai:area': {origin: level, origin_ref: ref, state: level === 'page' ? 'replaced' : 'inherited', locked: name === 'nav'}};
+      list.push(one);
+    }
+    return regions(list);
+  };
+  const levelPort = (level, ref) => {
+    const rights = level === 'site' ? siteRights : {save: false, publish: false};
+    const target = {level, ref, parents: level === 'section' ? [parents[1]] : []};
+    return {id: 'simai.document-port', capabilities: [], async send(intent, payload) {
+      const kept = store[level];
+      if (intent === 'document.load') { say(`хост · ${level} ← document.load · версия ${kept.revision}`); return {answer: 'applied', data: {target, revision: kept.revision, languages: ['ru'], values: copy(kept.values), rights, limits: {max_nodes: 2000, max_bytes: 1048576}}}; }
+      if (intent !== 'document.save') return {answer: 'refused', reason: 'capability-not-provided'};
+      if (!rights.save) { say(`хост · ${level} ← document.save · refused access-denied`); return {answer: 'refused', reason: 'access-denied'}; }
+      if (payload.expected_revision !== kept.revision) return {answer: 'conflict', reason: 'stale-revision', current_revision: kept.revision, current: {revision: kept.revision, values: copy(kept.values)}};
+      kept.values = {ru: regions(areasOf(payload.values.ru).map(unmark))};
+      kept.revision = String(Number(kept.revision) + 1);
+      keep();
+      say(`хост · ${level} ← document.save · applied, версия ${kept.revision}: часть меняется на всех страницах`);
+      return {answer: 'applied', data: {revision: kept.revision, values: copy(kept.values)}};
+    }};
+  };
+  return {
+    id: 'simai.document-port', capabilities: ['levels', 'origin-levels'],
+    async send(intent, payload) {
+      const page = store.page;
+      if (intent === 'document.load') {
+        say(`хост ← document.load · версия страницы ${page.revision}`);
+        return {answer: 'applied', data: {target: {level: 'page', ref: LEVELS[0][1], parents}, revision: page.revision, languages: ['ru'], values: copy(page.values), resolved: {ru: resolved(page.values.ru)}, rights: {save: true, publish: false}, limits: {max_nodes: 2000, max_bytes: 1048576}}};
+      }
+      if (intent === 'document.open-level') {
+        const mark = findIn(resolved(page.values.ru), payload.area)?.extensions['simai:area'];
+        if (!mark) { say(`хост ← document.open-level ${payload.area} · refused not-found`); return {answer: 'refused', reason: 'not-found'}; }
+        if (mark.origin === 'page') return {answer: 'applied', data: {target: {level: 'page', ref: LEVELS[0][1], parents}, rights: {save: true, publish: false}, same: true}};
+        if (mark.origin === 'site' && option === 'preset') { say(`хост ← document.open-level ${payload.area} · refused level-not-editable (пресет темы)`); return {answer: 'refused', reason: 'level-not-editable'}; }
+        const entry = parents.find((one) => one.ref === mark.origin_ref);
+        say(`хост ← document.open-level ${payload.area} · applied: уровень ${mark.origin}${mark.origin === 'site' ? ', 12 страниц' : ''}`);
+        return {answer: 'applied', data: {target: {level: entry.level, ref: entry.ref, parents: entry.level === 'section' ? [parents[1]] : []}, rights: entry.rights, port: levelPort(entry.level, entry.ref), ...(entry.level === 'site' ? {reach: {pages: 12}} : {})}};
+      }
+      if (intent !== 'document.save') { say(`хост ← ${intent} · refused unknown-intent`); return {answer: 'refused', reason: 'unknown-intent'}; }
+      if (payload.expected_revision !== page.revision) return {answer: 'conflict', reason: 'stale-revision', current_revision: page.revision, current: {revision: page.revision, values: copy(page.values)}};
+      const named = new Set(payload.replace ?? []);
+      const stored = new Set(areasOf(page.values.ru).map((one) => one.props.name));
+      const kept = [];
+      const diagnostics = [];
+      areasOf(payload.values.ru).forEach((one, index) => {
+        const state = one.extensions?.['simai:area']?.state;
+        if (state === 'inherited') return;
+        const name = one.props.name;
+        if (!stored.has(name) && name !== 'main' && payload.replace && !named.has(name)) diagnostics.push({code: 'inherited-area-replaced-implicitly', severity: 'error', path: `/root/slots/regions/${index}`, language: 'ru'});
+        kept.push(unmark(one));
+      });
+      if (diagnostics.length) { say(`хост ← document.save · refused would-lose: часть пришла без replace`); return {answer: 'refused', reason: 'would-lose', data: {diagnostics}}; }
+      page.values = {ru: regions(kept)};
+      page.revision = String(Number(page.revision) + 1);
+      keep();
+      say(`хост ← document.save replace=${JSON.stringify(payload.replace ?? null)} · applied, версия страницы ${page.revision}`);
+      return {answer: 'applied', data: {revision: page.revision, values: copy(page.values), resolved: {ru: resolved(page.values.ru)}}};
+    },
+  };
+}
+
 async function editorFor({heading, caption, document: page, setup}) {
   stage.innerHTML = `<sf-editor id="editor" heading="${escapeHtml(heading)}" caption="${escapeHtml(caption)}"${scenario === 'rights' && option === 'readonly' ? ' readonly' : ''}></sf-editor>`;
   await customElements.whenDefined('sf-editor');
@@ -290,6 +395,8 @@ const run = {
   'remarks-1120': () => editorFor({heading: '1.12.0: стрелки и пустая картинка', caption: 'ничего не сохраняется', document: remarks112()}),
   // 1.15.0: a page from parts (Composition Regions), one part edited at a time.
   parts: () => editorFor({heading: 'Курсы · Летний интенсив', caption: option === 'template' ? 'шапка и подвал — шаблон сайта' : 'части с уровнями: сайт, раздел, страница', document: partsPage(option !== 'template'), setup: (editor) => { editor.rights = {layout: true, template: true, builder: false}; }}),
+  // After 1.15.0, document-port 1.1.0: a part is edited at the level it comes from.
+  levels: () => editorFor({heading: 'Курсы · Летний интенсив', caption: option === 'reader' ? 'шапку сайта меняет администратор' : option === 'preset' ? 'шапка сайта — пресет темы' : 'шапка сайта правится на сайте', setup: (editor) => { editor.rights = {layout: true, template: false, builder: false}; editor.connectPort(levelsHost()); }}),
   empty: () => editorFor({heading: 'Новая страница', caption: 'ничего не сохраняется', document: empty()}),
   long: () => editorFor({heading: 'Длинная страница', caption: 'ничего не сохраняется', document: long()}),
   save: () => editorFor({heading: 'Страница в хранилище', caption: 'сохраняется в этом браузере', setup: (editor) => editor.connectPort(host(short('saved')))}),

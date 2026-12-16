@@ -308,6 +308,7 @@ export function partOf(node) {
         landmark: typeof props.landmark === "string" ? props.landmark : "none",
         label: typeof props.label === "string" && props.label ? props.label : null,
         origin,
+        originRef: marked && typeof mark.origin_ref === "string" ? mark.origin_ref : null,
         state: marked && typeof mark.state === "string" ? mark.state : null,
         locked: marked && mark.locked === true,
         kind,
@@ -587,7 +588,8 @@ export class EditorModel {
     partRefusal(part) {
         if (!part) return "unknown";
         if (this.readOnly) return "read-only";
-        if (part.kind === "inherited") return part.origin === "page" ? "locked" : part.origin;
+        // Port 1.1.0: a part from another level opens there when the reader may save it (openable, set by the editor).
+        if (part.kind === "inherited") return this.openable?.(part) ? null : part.origin === "page" ? "locked" : part.origin;
         if (part.kind === "template" && !this.rights.template) return "rights";
         return null;
     }
@@ -663,7 +665,7 @@ export class EditorModel {
     /** The lock a part puts on what stands in it (or the frame on itself), or null. */
     partLock(part, id) {
         if (part) {
-            if (part.kind === "inherited") return part.origin === "page" ? "locked" : part.origin;
+            if (part.kind === "inherited" && !this.openable?.(part)) return part.origin === "page" ? "locked" : part.origin;
             return part.id === this.currentPart()?.id ? null : "part";
         }
         if (this.scopeOf(id) === "frame" && !this.templateEditing) return "template";
