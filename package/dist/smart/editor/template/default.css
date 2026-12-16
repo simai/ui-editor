@@ -1198,6 +1198,51 @@
     display: none;
   }
 
+  /* A part's bar (in-place actions, option A): the table bar's surface. */
+  .sf-editor-itembar {
+    position: absolute;
+    z-index: var(--sf-layer--sticky);
+    display: flex;
+    align-items: center;
+    gap: var(--sf-space-1\/4);
+    padding: var(--sf-space-1\/4);
+    border: var(--sf-border--width) solid var(--sf-outline-variant);
+    border-radius: var(--sf-radius-1);
+    background: var(--sf-surface-popup);
+    box-shadow: var(--sf-shadow-overlay);
+    --sf-on-surface-variant: var(--sf-on-surface-popup-variant);
+    visibility: hidden;
+  }
+
+  .sf-editor-itembar[hidden] {
+    display: none;
+  }
+
+  /* On a phone the part's bar docks at the screen's bottom, where the block's actions stand. */
+  .sf-editor-itembar.sf-editor-itembar--docked {
+    position: static;
+    justify-content: space-between;
+    padding: var(--sf-space-1\/3) var(--sf-space-1\/2);
+    border: 0;
+    border-block-start: var(--sf-border--width) solid var(--sf-outline-variant);
+    border-radius: 0;
+    background: var(--sf-surface-area);
+    box-shadow: none;
+    --sf-on-surface-variant: inherit;
+    visibility: visible;
+  }
+
+  /* The trailing + after a collection's last part. */
+  .sf-editor-item-append {
+    position: absolute;
+    z-index: var(--sf-layer--sticky);
+    visibility: hidden;
+  }
+
+  .sf-editor-item-append[hidden] {
+    display: none;
+  }
+
   .sf-editor-tablebar-sep {
     align-self: stretch;
     inline-size: var(--sf-border--width);
@@ -1250,6 +1295,12 @@
     background: var(--sf-surface-container);
     font-family: var(--sf-code--font-family, monospace);
     white-space: pre-wrap;
+  }
+
+  .sf-editor-page .sf-editor-drawn > .sf-editor-drawn-caption {
+    margin: var(--sf-space-1\/2) 0 0;
+    color: var(--sf-on-surface-variant);
+    text-align: center;
   }
 
   .sf-editor-toolbar[hidden] {
