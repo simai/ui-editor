@@ -586,7 +586,7 @@ function tableBar(component, w) {
     const button = (op, icon) => html`<sf-button-icon size="1/3" appearance="ghost" scheme="on-surface-variant" icon=${icon}
         aria-label=${w(`table-${op}`)} title=${w(`table-${op}`)} @pointerdown=${keep} @mousedown=${keep} @click=${act(op)}></sf-button-icon>`;
     return html`
-        <div class="sf-editor-tablebar" role="toolbar" aria-label=${w("table-label")}>
+        <div class="sf-editor-tablebar" role="toolbar" aria-label=${w("table-label")} @keydown=${(event) => component.onTableBarKey(event)}>
             ${button("row-before", "add_row_above")}
             ${button("row-after", "add_row_below")}
             ${button("column-before", "add_column_left")}

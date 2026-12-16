@@ -459,6 +459,8 @@ class SfEditor extends EditorElement {
             ["barKeys", ".sf-editor-bar", ":scope > .sf-editor-bar-start > sf-button-icon, :scope > .sf-editor-bar-start > sf-button, :scope > .sf-editor-bar-end > sf-button-icon, :scope > .sf-editor-bar-end > sf-button"],
             ["toolbarKeys", ".sf-editor-toolbar", "sf-button, sf-button-icon"],
             ["itemKeys", ".sf-editor-itembar:not([hidden])", "sf-button-icon"],
+            // The table bar's buttons; its alignment (sf-segmented) is a stop of its own.
+            ["tableKeys", ".sf-editor-tablebar:not([hidden])", ":scope > sf-button-icon"],
         ];
         for (const [field, selector, items] of rows) {
             const row = this.querySelector(selector);
@@ -2305,6 +2307,39 @@ class SfEditor extends EditorElement {
         return true;
     }
 
+    /**
+     * Shift+F10 or the menu key in a table cell: the focus on the table bar's
+     * first button (a keyboard route to the bar, desk note on 1.15.0 round 2).
+     * Where the caret stood is kept for Escape.
+     */
+    focusTableBar(cell) {
+        const bar = this.querySelector(".sf-editor-tablebar:not([hidden])");
+        const first = bar?.querySelector(":scope > sf-button-icon > button");
+        if (!first || !this.fieldFocus) return false;
+        const selection = globalThis.getSelection?.();
+        const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+        this.tableReturn = {...this.fieldFocus, range: range && cell.contains(range.startContainer) ? range : null};
+        first.focus({preventScroll: true});
+        return true;
+    }
+
+    /** Escape in the table bar: back in the cell, the caret where it stood. */
+    onTableBarKey(event) {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        const back = this.tableReturn ?? this.fieldFocus;
+        const cell = back ? [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find((entry) => entry.dataset.sfEditorOwner === back.id && entry.dataset.sfEditorField === back.path) : null;
+        this.tableReturn = null;
+        if (!cell) return;
+        cell.focus({preventScroll: true});
+        const selection = globalThis.getSelection?.();
+        if (back.range && cell.contains(back.range.startContainer) && selection) {
+            selection.removeAllRanges();
+            selection.addRange(back.range);
+        }
+    }
+
     /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
     onItemBarKey(event) {
         if (event.key !== "Escape") return;
@@ -2867,7 +2902,7 @@ class SfEditor extends EditorElement {
         if (event.defaultPrevented || event.isComposing) return;
         const mod = event.metaKey || event.ctrlKey;
         const key = event.key;
-        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append");
+        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append, .sf-editor-tablebar");
         if (this.pop && this.onCatalogueKey(event)) return;
         if (this.helpOpen && key === "Escape") {
             event.preventDefault();
@@ -2883,7 +2918,7 @@ class SfEditor extends EditorElement {
             return;
         }
         // The chosen block's own bar (the gear, +, the grip) is no field: undo works there.
-        const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
+        const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar, .sf-editor-tablebar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
         if (pressed(event, KEYMAP.undo) && !inField) {
             event.preventDefault();
             event.stopPropagation();
@@ -2904,6 +2939,13 @@ class SfEditor extends EditorElement {
             return;
         }
         if (inPanel) return;
+        // A table cell: Shift+F10 or the menu key goes into the table's bar.
+        const cell = event.target.closest?.("[data-sf-editor-field]");
+        if (cell && (key === "ContextMenu" || (event.shiftKey && key === "F10")) && this.focusTableBar(cell)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         // A chosen or typed-in part (a tab, a step, a column): Shift+F10 or the
         // menu key goes into its bar; Alt+arrows along its collection move it
         // (with Shift while its text has the caret, as for any block).
@@ -4922,6 +4964,16 @@ class SfEditor extends EditorElement {
         this.addEventListener("focusin", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
             if (element && this.pageElement?.contains(element)) this.onFieldFocus(element);
+        }, signal);
+        // Out of the table bar to anywhere but the bar or a field: the cell is left.
+        this.addEventListener("focusout", (event) => {
+            if (!event.target.closest?.(".sf-editor-tablebar") || !this.fieldFocus) return;
+            const next = event.relatedTarget;
+            if (!next || next.closest?.(".sf-editor-tablebar") || next.closest?.("[data-sf-editor-field]")) return;
+            this.fieldFocus = null;
+            this.tableReturn = null;
+            this.refresh();
+            this.placeOverlays();
         }, signal);
         this.addEventListener("focusout", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");

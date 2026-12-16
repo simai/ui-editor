@@ -3,6 +3,10 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.1
+
+- The table bar can be reached by keyboard (desk note 1 on round 2 of 1.13.1-1.15.0, pre-existing): in a table cell Shift+F10 or the menu key puts the focus on the bar's first button, as for a part's bar. The bar's buttons are one toolbar stop (← → walk them, Home and End), the alignment sf-segmented is a stop of its own; Escape puts the caret back where it stood in its cell. A bar action leaves the caret in the cell it makes, as with a press. Leaving the bar for anything but the bar or a cell leaves the cell.
+
 ## Unreleased — 1.16.0
 
 A part of the page is edited where it is stored (simai.document-port 1.1.0, origin-levels; owner yes 2026-12-16, q-39185304b9, as in the study ui-source docs/studies/document-port-origin-level). The port edition is accepted by the desk (round 2, ui-source 94ce2e7ad) and goes out with the next Framework pair; this round runs against it as the candidate.
