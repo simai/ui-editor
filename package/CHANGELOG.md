@@ -25,6 +25,8 @@ A page from parts, one part edited at a time (owner decision 2026-12-15; study d
 - «Изменить шаблон» (edit-template) makes the template's first part the one edited. New action edit-part {part} (a part's id or name); change carries part, the name of the part being edited.
 - `inheritedBlocks` (1.13.0, deprecated in 1.14.0) is removed: the section's and the site's parts replace the locked blocks.
 
+- The table bar's column alignment is one icon-only sf-segmented (start, centre, end; named «Выравнивание столбца» / "Column alignment") instead of three buttons that wrote aria-pressed (owner decision C211: a choice of one among several is sf-segmented; the Framework warned in the console each time the bar was drawn). A press keeps the caret in its cell; the value written is unchanged. Desk returns msg-faa1016a (1.13.1 + 1.14.0) and msg-d6fd6365 (1.15.0).
+
 - simai.document-port 1.1.0 is declared (x-port supports 1.0.0-1.1.0; Framework msg-af9eac87). 1.1.0 only adds fields, so the editor's side is unchanged; opening the origin level, rights before opening and «заменить только для этой страницы» come in a later round.
 
 ## Unreleased — 1.14.0
