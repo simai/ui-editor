@@ -755,7 +755,8 @@ function partSwitch(component, view, w) {
     const current = main.currentPart();
     const away = current && current.kind !== "page";
     // Nothing to switch to (an author without the template right): no switch.
-    if (!away && !parts.some((part) => part.id !== current?.id && !main.partRefusal(part))) return nothing;
+    // With origin levels (port 1.1.0) the switch stays: its menu says where each part changes and who, and offers «replace for this page».
+    if (!away && !parts.some((part) => part.id !== current?.id && (!main.partRefusal(part) || component.partLevel(part) || component.canReplacePart(part)))) return nothing;
     if (view.layout === "phone" && !away) return nothing;
     const name = component.partName(current);
     // A part edited at its level says how many pages the change reaches (port 1.1.0 reach).

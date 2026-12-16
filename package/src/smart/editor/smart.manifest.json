@@ -672,7 +672,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "ca9a54f77d64b0fa194067e3d9e8f0b448e5f0db948d96ed1a83eb4c60b7ea3d"
+        "sha256": "c2cdfe46aaee70f945b19eb9e8f756a2d270045ee67c98785f727a760a85b2db"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
@@ -684,7 +684,7 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "e41b9b3d2131756d0b81322394ed5183307505cf1d02f294ddaa39a757429a4e"
+        "sha256": "b91871af448545ee4b08967c513c5f82dc295ad2eaadf2fb29505e76b330a874"
       },
       {
         "path": "src/smart/editor/component.json",
