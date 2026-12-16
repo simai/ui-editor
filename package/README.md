@@ -30,7 +30,7 @@ Paid sets publish on the public npm registry (owner, 2026-11-05); nothing here
 is published by this repository's own hand. One line connects it:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261215.246/distr/core/js/core.min.js" data-sf-sets="editor@1.13.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simai-studio/ui@5.20261215.246/distr/core/js/core.min.js" data-sf-sets="editor@1.15.0"></script>
 ```
 
 The page links the Core stylesheet itself, in its head; the Loader brings the
@@ -68,7 +68,7 @@ working tree), with this folder's `src/` and `tests/` laid over it. A file
 here may not replace a ui-source file.
 
 The pin is `ed3ba142e332`, the source of the released pair
-`ui-ed1ebcc48f9f` (group build 35: core.runtime 1.98.0, the parts' `slotItems` and `typeRun`), which carries 1.13.0;
+`ui-ed1ebcc48f9f` (group build 35: core.runtime 1.98.0, the parts' `slotItems` and `typeRun`), which carries 1.13.0 and 1.15.0;
 `ui-a3ed606b08dc` (group build 32, `cc540c0244aa`: core.runtime 1.86.0) carried 1.11.0 and 1.12.0; `ui-a5e1e66db743`
 (group build 31, `a56fc2a18791`: core.runtime 1.85.0, the block standard F1-F5) carried 1.10.0; `ui-3d3993ba74b4`
 (group build 29, `17d034ea843e`: core.runtime 1.79.1) carried 1.8.0-1.9.0; `ui-8c775096829b`

@@ -3,7 +3,16 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.15.0
+## 1.15.0 — 2026-12-17
+
+`sf-editor` 1.15.0 (head ea4b892, accepted by the acceptance desk in
+round 2), released over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group
+build 35; ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.13.0; the set needs core.runtime 1.88.0 or
+newer. It carries 1.14.0 and 1.13.1 below, which were not released on
+their own. simai.document-port editions 1.0.0-1.1.0 are accepted; the
+pair carries 1.0.x, and 1.1.0 comes with a later pair.
+Evidence: ui-control `control/evidence/2026-12-17-editor-1.15-release`.
 
 A page from parts, one part edited at a time (owner decision 2026-12-15; study docs/studies/page-parts, option A):
 
@@ -17,7 +26,7 @@ A page from parts, one part edited at a time (owner decision 2026-12-15; study d
 
 - simai.document-port 1.1.0 is declared (x-port supports 1.0.0-1.1.0; Framework msg-af9eac87). 1.1.0 only adds fields, so the editor's side is unchanged; opening the origin level, rights before opening and «заменить только для этой страницы» come in a later round.
 
-## Unreleased — 1.14.0
+## 1.14.0 — 2026-12-17, released in 1.15.0
 
 A table's value per column (each: "column", core.runtime 1.88.0, GB33; the Framework order of 2026-12-12):
 
@@ -32,7 +41,7 @@ Owner decisions of 2026-12-15:
 
 Over the SIMAI Framework pair ui-ed1ebcc48f9f (group build 35, as 1.13.0). Its sf-button-icon 1.15.0 `focusable-disabled` is set on the part's bar, its trailing + and the gear: an action that is off stays in the keyboard walk and says why («Левее: дальше некуда»), a press does nothing; Shift+F10 still lands on the first action that stands.
 
-## Unreleased — 1.13.1
+## 1.13.1 — 2026-12-17, released in 1.15.0
 
 - Right to left, a tab's or a column's move says the side it goes to: back is «Правее», forward «Левее», in the bar and in the status line (desk note on 1.13.0).
 
