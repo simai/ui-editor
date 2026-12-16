@@ -44,3 +44,17 @@ Units cover the helpers (`readColumns`, `shiftColumns`, `columnValue`,
 `columnBlank`) and the model: columnValues, setColumnValue,
 resetColumnValues, and the shift on column-after and column-remove, with
 undo.
+
+## On GB35 (2026-12-16)
+
+The round is pinned to ui-ed1ebcc48f9f (group build 35, ui-source ed3ba142e,
+core.runtime 1.98.0). Its sf-button-icon 1.15.0 `focusable-disabled` is set on
+the part's bar, its trailing + and the gear.
+
+- `focusable-disabled.mjs` / `.jsonl` — a tab chosen, Shift+F10 into its
+  bar, → walks every action: the off ones («Левее: дальше некуда», «Правее:
+  дальше некуда», «Удалить: нужна хотя бы одна часть») are reached and say
+  why; Enter on one changes nothing; Shift+F10 lands on the first action that
+  stands. Chromium, Firefox, WebKit, no page errors.
+- Checks on GB35: units 225/0; first paint check 0 and gate 0; the set's
+  browser probes 5/5 on the GB35 distribution.
