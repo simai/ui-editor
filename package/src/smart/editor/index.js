@@ -4342,6 +4342,14 @@ class SfEditor extends EditorElement {
         return [why || where, who].filter(Boolean).join(" ");
     }
 
+    /** The same, short, under the part's name in the parts menu: where it changes, and who. */
+    partMenuCaption(part) {
+        const level = this.partLevel(part);
+        const refused = this.levelRefused.get(part.name);
+        const where = refused ? this.reasonText(refused) : this.sfWord(`part-level-${part.origin === "section" ? "section" : "site"}-short`);
+        return [where, ...(level?.changedBy ?? [])].filter(Boolean).join(" · ");
+    }
+
     /** The host's own editor of the level a part comes from: only a link that stays on the host, only when it is not edited here. */
     partLevelHref(part) {
         if (this.partOpenable(part)) return null;
@@ -4432,10 +4440,16 @@ class SfEditor extends EditorElement {
      * into this page's value in every language, saved naming it, and becomes
      * this page's own part, the one edited.
      */
-    replacePart(id) {
-        const part = this.main.parts().find((entry) => entry.id === id);
+    async replacePart(id) {
+        let part = this.main.parts().find((entry) => entry.id === id);
         if (!this.canReplacePart(part)) return {ok: false, reason: "unknown"};
         this.finishSession(false);
+        // The part open at its level is left first: what it holds is saved there, and the page drawn again.
+        if (this.levelPart) {
+            await this.closeLevel();
+            part = this.main.parts().find((entry) => entry.name === part.name);
+            if (!this.canReplacePart(part)) return {ok: false, reason: "unknown"};
+        }
         const shown = this.documentSession.replaceArea(part.name);
         const value = shown?.[this.documentLanguage];
         if (!value) return {ok: false, reason: "unknown"};
@@ -4457,10 +4471,10 @@ class SfEditor extends EditorElement {
         menu.entries = this.main.parts().flatMap((part) => {
             const refusal = this.main.partRefusal(part);
             const origin = this.partOrigin(part);
-            const caption = refusal ? (this.partLevel(part) ? this.partLockText(part, refusal) : this.lockText(refusal === "rights" ? "part-rights" : refusal)) : origin;
+            const caption = refusal ? (this.partLevel(part) ? this.partMenuCaption(part) : this.lockText(refusal === "rights" ? "part-rights" : refusal)) : origin;
             const entry = {id: `part:${part.id}`, text: this.partName(part), current: part.id === current?.id, ...(refusal ? {disabled: true} : {}), ...(caption ? {caption} : {})};
             // «Replace for this page» is its own command, never what an edit does (port 1.1.0).
-            return this.canReplacePart(part) ? [entry, {id: `replace:${part.id}`, text: this.sfWord("part-replace-named", {vars: {part: this.partName(part)}})}] : [entry];
+            return this.canReplacePart(part) ? [entry, {id: `replace:${part.id}`, text: this.sfWord("part-replace"), caption: this.sfWord("part-replace-caption", {vars: {part: this.partName(part)}})}] : [entry];
         });
         menu.dataset.for = "parts";
         const button = anchor?.querySelector?.(":scope > button, button") ?? anchor;

@@ -3,6 +3,17 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.0
+
+A part of the page is edited where it is stored (simai.document-port 1.1.0, origin-levels; owner yes 2026-12-16, q-39185304b9, as in the study ui-source docs/studies/document-port-origin-level). The port edition is accepted by the desk (round 2, ui-source 94ce2e7ad) and goes out with the next Framework pair; this round runs against it as the candidate.
+
+- «Изменить шапку» on a part from the site or the section opens it there: the editor saves what the page holds, asks the host for the part's level (`document.open-level {area}`, the area by its region name, never a level or a ref), loads the level's own port and makes the part the one edited. Edits of the part go into the level's own value (the part put in its place, without the area mark); the page's value and revision do not change. Leaving the part saves it and loads the page again, so the page draws the new part.
+- Rights before opening: the parts menu and the block panel read `target.parents[].rights` of the page's load. A part whose level the reader may save is offered («Изменить шапку»); one the reader may not is off and says where it changes and who changes it: in the menu briefly («меняется в разделе · Редактор раздела»), in the block panel in full («Меню раздела «Курсы»» меняется на уровне раздела. Изменяет: Редактор раздела.»). `changed_by` is drawn as roles, at most five labels. A link to the level's own editor (`href`) is shown only when the part is not edited here and only when it stays on the host (the port's SAFE_HREF: a path not starting `//` or `/\`, or https; no backslash or white space).
+- «Заменить только для этой страницы» is its own command, in the parts menu (under the part, «Шапка» станет своей у этой страницы) and in the block panel, never what an edit does; a part open at its level is left (saved there) first: the inherited part is copied into the page's value in every language and saved with `replace` naming it; it becomes the page's own part. Every save to a host with origin-levels carries `replace` (an empty list included), so a part carried in without its name is refused by the host, not copied silently.
+- The warning: a part opened at a level that the host says reaches more than one page (`reach.pages`) says so when it opens («Изменения появятся на всех страницах с этой частью: 12.») and keeps a badge «страниц: 12» beside the part switch.
+- A refusal of the host is said with the part and the reason («Шапка здесь не правится: эту часть меняют не в редакторе.» for `level-not-editable`); the part then stays off with the same words and, when given, the link.
+- Tests: `tests/editor-document-port-levels.test.mjs` runs the editor's session in front of the Framework's reference host, which passes the port's 60-case kit (read from a ui-source checkout at the candidate, never copied here): the kit passes 60/60, the session loads in every case's state, draws only safe links and at most five roles, sends `replace` on every save to an origin-levels host with every payload valid against the port's schema; the two-level flows the kit cannot drive (the header saved at the site, the page unmoved; replace; an implicit replacement refused; rights false refused at the opened port). Stand scenario `levels` (three choices: the site header editable, no rights on the site, a theme preset).
+
 ## Unreleased — 1.15.0
 
 A page from parts, one part edited at a time (owner decision 2026-12-15; study docs/studies/page-parts, option A):
