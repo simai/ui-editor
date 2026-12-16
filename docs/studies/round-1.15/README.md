@@ -22,3 +22,23 @@ Evidence on the local GB33 stand (`scenarios-1150`, the scenario
 Checks of the round: units 223/0; first paint check 0 and gate 0 (the bar's
 part switch in place of «Изменить шаблон», snapshots retaken); the set's
 browser probes 5/5 (flows, host gaps and parity follow the part model).
+
+## Table alignment (desk B1, owner decision C211)
+
+The desk returned 1.13.1 + 1.14.0 and 1.15.0 for one blocker: the table bar's
+alignment group was three icon buttons that wrote `aria-pressed`, and the
+GB35 Framework warns about that in the console each time the bar is drawn.
+The group is now one icon-only `sf-segmented` (start, centre, end), named
+«Выравнивание столбца».
+
+`table-align.mjs` (`STAND_URL=<stand> node table-align.mjs`, Playwright) opens a
+table cell, chooses the end alignment by its segment, checks the value written
+(`align: [start, end, start]`), that the caret stays in its cell and that undo
+takes it back. It fails on any console warning or error and on any
+`aria-pressed` icon button left in the table bar; earlier studies looked only
+for missing words.
+
+- `table-align.jsonl`: the 1.15.0 stand, Chromium, Firefox, WebKit × LTR/RTL:
+  6/6 green, no console line.
+- `table-align-1.14-mutant.jsonl`: the same script on the 1.14 stand (the old
+  buttons): 6/6 red, each with the Framework's aria-pressed warning.
