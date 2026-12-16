@@ -620,7 +620,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "f6390a84b44d3569e184c91d7cc689736032c773097bb905048cdcc7a5e9f0c3"
+        "sha256": "3b6ea9c0b24c9caa9a0c15b3fa7849c1ead5cbf20785ccf7f23ce4c66c1f6315"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
@@ -648,7 +648,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "18e513c090c188727c6e1631f62ab6b67799fd022998a9b8c6adcc011c29adb7"
+        "sha256": "01d4585c92954e1e4ae149bd7e0070563c6d07539c2e5327be6d90519deeb9a6"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",

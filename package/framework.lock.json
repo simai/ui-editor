@@ -1,10 +1,10 @@
 {
   "schema": "simai.framework.product-package-source-lock",
   "schema_version": 1,
-  "summary": "The ui-source revision the set editor is built and tested against: the overlay is ui-source at this revision with this folder's src/, tests/ and docs/ laid over it, and ui-builder's package build builds the same (standards simai.component-set 1.0.0 and simai.component-package 1.1.1). It is the SIMAI Framework release ui-87018fb0417e (group build 33, core.runtime 1.88.0). The parts' in-place actions read Composition.slotItems and typeRun (core.runtime 1.89.0) when the core has them and stay off on an older one. The same commit is framework.source_revision in set.json.",
+  "summary": "The ui-source revision the set editor is built and tested against: the overlay is ui-source at this revision with this folder's src/, tests/ and docs/ laid over it, and ui-builder's package build builds the same (standards simai.component-set 1.0.0 and simai.component-package 1.1.1). It is the SIMAI Framework release ui-ed1ebcc48f9f (group build 35, core.runtime 1.98.0, npm @simai-studio/ui 5.20261215.246): sf-button-icon 1.15.0 focusable-disabled keeps the off buttons of the part's bar, its trailing + and the gear in the keyboard walk, saying why. The parts' in-place actions read Composition.slotItems and typeRun (core.runtime 1.89.0). The same commit is framework.source_revision in set.json.",
   "package": "editor",
   "source": {
     "repository": "simai/ui-source",
-    "revision": "39688984276b8cce34ef32fbf382f658c6909503"
+    "revision": "ed3ba142e332b7c863fff6bd91317d6f78fac9d9"
   }
 }

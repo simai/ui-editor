@@ -16,6 +16,8 @@ Owner decisions of 2026-12-15:
 - The settings panel's head says «Блок» for every block; «Контентный блок» and «Блок сайта» are gone from it (the word kind-content is removed; «Блок сайта» stays in the add list).
 - `inheritedBlocks` is deprecated: the page is to be edited one part (Composition Region) at a time, which replaces locking and marking blocks from the section or the site. It still works and is removed with that part switch; do not adopt it.
 
+Pinned to the SIMAI Framework release ui-ed1ebcc48f9f (group build 35, ui-source ed3ba142e, core.runtime 1.98.0; npm @simai-studio/ui 5.20261215.246). Its sf-button-icon 1.15.0 `focusable-disabled` is set on the part's bar, its trailing + and the gear: an action that is off stays in the keyboard walk and says why («Левее: дальше некуда»), a press does nothing; Shift+F10 still lands on the first action that stands. On GB35 the parts' in-place actions are on (slotItems and typeRun).
+
 ## Unreleased — 1.13.1
 
 - Right to left, a tab's or a column's move says the side it goes to: back is «Правее», forward «Левее», in the bar and in the status line (desk note on 1.13.0).
