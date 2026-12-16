@@ -402,6 +402,7 @@
     "item-after": "Add after",
     "item-back": "Move back",
     "item-forward": "Move forward",
+    "table-align-label": "Column alignment",
     "table-align-left": "Align the column left",
     "table-align-center": "Centre the column",
     "table-align-right": "Align the column right",

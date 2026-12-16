@@ -600,24 +600,27 @@ function tableBar(component, w) {
 
 /**
  * The caret's column alignment in the table bar (a value per column,
- * core.runtime 1.88.0): start, centre, end as three pressed-or-not icons,
- * named by the side they stand for as the reader sees it (start is the
- * right edge right to left).
+ * core.runtime 1.88.0): start, centre, end as one choice among three, so an
+ * icon-only sf-segmented like the screen switch (owner decision C211: a choice
+ * of one among several is sf-segmented, pressed only for a toggle). Each
+ * segment is named by the side it stands for as the reader sees it (start is
+ * the right edge right to left). A press keeps the caret in its cell.
  */
 function alignGroup(component, id, column, w, keep) {
     const entry = component.columnForm(id).find((item) => item.choice && item.field.target === "align");
     if (!entry || column >= entry.count) return nothing;
     const side = (value) => (value === "center" ? "center" : (value === "start") !== component.isRtl ? "left" : "right");
-    const current = entry.shown[column];
+    const items = entry.field.choices.map((value) => ({value, label: w(`table-align-${side(value)}`), icon: `format_align_${side(value)}`, "icon-only": true}));
     return html`
         <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
-        ${entry.field.choices.map((value) => html`<sf-button-icon size="1/3" appearance=${current === value ? "tonal" : "ghost"} scheme="on-surface-variant"
-            icon=${`format_align_${side(value)}`} aria-pressed=${current === value ? "true" : "false"}
-            aria-label=${w(`table-align-${side(value)}`)} title=${w(`table-align-${side(value)}`)}
-            @pointerdown=${keep} @mousedown=${keep} @click=${(event) => {
-                event.preventDefault();
-                component.tableAlign(id, entry.key, column, value);
-            }}></sf-button-icon>`)}`;
+        <sf-segmented class="sf-editor-tablebar-align" size="1/3" appearance="track" aria-label=${w("table-align-label")}
+                      .items=${items} .value=${entry.shown[column]}
+                      @pointerdown=${keep} @mousedown=${keep}
+                      @change=${(event) => {
+                          event.stopPropagation();
+                          const value = event.detail?.value ?? event.currentTarget.value;
+                          if (value) component.tableAlign(id, entry.key, column, value);
+                      }}></sf-segmented>`;
 }
 
 /**
