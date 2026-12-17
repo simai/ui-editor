@@ -924,7 +924,8 @@ class SfEditor extends EditorElement {
 
 
   watchKeys() {
-    const rows = [["barKeys", ".sf-editor-bar", ":scope > .sf-editor-bar-start > sf-button-icon, :scope > .sf-editor-bar-start > sf-button, :scope > .sf-editor-bar-end > sf-button-icon, :scope > .sf-editor-bar-end > sf-button"], ["toolbarKeys", ".sf-editor-toolbar", "sf-button, sf-button-icon"], ["itemKeys", ".sf-editor-itembar:not([hidden])", "sf-button-icon"]];
+    const rows = [["barKeys", ".sf-editor-bar", ":scope > .sf-editor-bar-start > sf-button-icon, :scope > .sf-editor-bar-start > sf-button, :scope > .sf-editor-bar-end > sf-button-icon, :scope > .sf-editor-bar-end > sf-button"], ["toolbarKeys", ".sf-editor-toolbar", "sf-button, sf-button-icon"], ["itemKeys", ".sf-editor-itembar:not([hidden])", "sf-button-icon"], // The table bar's buttons; its alignment (sf-segmented) is a stop of its own.
+    ["tableKeys", ".sf-editor-tablebar:not([hidden])", ":scope > sf-button-icon"]];
 
     for (const [field, selector, items] of rows) {
       const row = this.querySelector(selector);
@@ -2697,13 +2698,19 @@ class SfEditor extends EditorElement {
     const bar = this.querySelector(".sf-editor-toolbar");
     if (!bar || bar === this.watchedToolbar || typeof ResizeObserver !== "function") return;
     this.toolbarObserver?.disconnect();
-    this.watchedToolbar = bar;
+    this.watchedToolbar = bar; // Placed in the next frame, as the page's observer does: placing the bar
+    // inside the callback can change its size in the same frame, which
+    // WebKit reports as a ResizeObserver loop (a page error).
+
     this.toolbarObserver = new ResizeObserver(() => {
-      const canvas = this.canvasElement;
-      const box = canvas?.getBoundingClientRect();
-      this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
-      const gutter = this.querySelector(".sf-editor-gutter");
-      if (canvas && box) this.placeHint(gutter, this.blockElement(this.gutterId), canvas, box);
+      cancelAnimationFrame(this.toolbarFrame);
+      this.toolbarFrame = requestAnimationFrame(() => {
+        const canvas = this.canvasElement;
+        const box = canvas?.getBoundingClientRect();
+        this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
+        const gutter = this.querySelector(".sf-editor-gutter");
+        if (canvas && box) this.placeHint(gutter, this.blockElement(this.gutterId), canvas, box);
+      });
     });
     this.toolbarObserver.observe(bar);
   }
@@ -2910,6 +2917,7 @@ class SfEditor extends EditorElement {
 
       if (started.ok) {
         this.activate(rawId, at);
+        this.holdCaret(at);
         this.announce(rawId);
         return;
       }
@@ -3334,6 +3342,46 @@ class SfEditor extends EditorElement {
       preventScroll: true
     });
     return true;
+  }
+  /**
+   * Shift+F10 or the menu key in a table cell: the focus on the table bar's
+   * first button (a keyboard route to the bar, desk note on 1.15.0 round 2).
+   * Where the caret stood is kept for Escape.
+   */
+
+
+  focusTableBar(cell) {
+    const bar = this.querySelector(".sf-editor-tablebar:not([hidden])");
+    const first = bar?.querySelector(":scope > sf-button-icon > button");
+    if (!first || !this.fieldFocus) return false;
+    const selection = globalThis.getSelection?.();
+    const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null; // The caret as an offset in the cell's text, not a node (desk return on
+    // 1.16.1): an alignment change redraws the cell and its nodes go.
+
+    const at = range && cell.contains(range.startContainer) ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, range.startContainer, range.startOffset) : null;
+    this.tableReturn = { ...this.fieldFocus,
+      at
+    };
+    first.focus({
+      preventScroll: true
+    });
+    return true;
+  }
+  /** Escape in the table bar: back in the cell, the caret where it stood. */
+
+
+  onTableBarKey(event) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const back = this.tableReturn ?? this.fieldFocus;
+    const cell = back ? [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find(entry => entry.dataset.sfEditorOwner === back.id && entry.dataset.sfEditorField === back.path) : null;
+    this.tableReturn = null;
+    if (!cell) return;
+    cell.focus({
+      preventScroll: true
+    });
+    if (back.at !== null && back.at !== undefined) setCaret(cell, back.at);
   }
   /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
 
@@ -3973,6 +4021,33 @@ class SfEditor extends EditorElement {
     this.refresh();
     this.placeOverlays();
   }
+  /**
+   * The caret a press put stays in the text it started: WebKit's own
+   * selection for the press runs after pointerdown and can land in another
+   * element (a dimmed part's mark), leaving the session with no caret, so
+   * what is typed went nowhere. When the press ends, a caret outside the
+   * text is put back where the press landed; a selection made inside it is
+   * kept.
+   */
+
+
+  holdCaret(at) {
+    const element = this.sessionElement;
+    if (!element) return;
+    const doc = this.ownerDocument;
+
+    const put = () => {
+      if (this.sessionElement !== element || !element.isConnected) return;
+      const selection = doc.getSelection();
+      if (selection?.rangeCount && element.contains(selection.anchorNode)) return;
+      setCaret(element, at);
+    };
+
+    doc.addEventListener("pointerup", () => setTimeout(put), {
+      once: true,
+      capture: true
+    });
+  }
   /** Ends the typing session; the text is already in the Document. */
 
 
@@ -4087,7 +4162,7 @@ class SfEditor extends EditorElement {
     if (event.defaultPrevented || event.isComposing) return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key;
-    const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append");
+    const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append, .sf-editor-tablebar");
     if (this.pop && this.onCatalogueKey(event)) return;
 
     if (this.helpOpen && key === "Escape") {
@@ -4106,7 +4181,7 @@ class SfEditor extends EditorElement {
     } // The chosen block's own bar (the gear, +, the grip) is no field: undo works there.
 
 
-    const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
+    const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar, .sf-editor-tablebar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
 
     if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.undo) && !inField) {
       event.preventDefault();
@@ -4130,9 +4205,18 @@ class SfEditor extends EditorElement {
       return;
     }
 
-    if (inPanel) return; // A chosen or typed-in part (a tab, a step, a column): Shift+F10 or the
+    if (inPanel) return; // A table cell: Shift+F10 or the menu key goes into the table's bar.
+
+    const cell = event.target.closest?.("[data-sf-editor-field]");
+
+    if (cell && (key === "ContextMenu" || event.shiftKey && key === "F10") && this.focusTableBar(cell)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    } // A chosen or typed-in part (a tab, a step, a column): Shift+F10 or the
     // menu key goes into its bar; Alt+arrows along its collection move it
     // (with Shift while its text has the caret, as for any block).
+
 
     const part = this.itemFocus();
 
@@ -6961,6 +7045,16 @@ class SfEditor extends EditorElement {
     this.addEventListener("focusin", event => {
       const element = event.target.closest?.("[data-sf-editor-field]");
       if (element && this.pageElement?.contains(element)) this.onFieldFocus(element);
+    }, signal); // Out of the table bar to anywhere but the bar or a field: the cell is left.
+
+    this.addEventListener("focusout", event => {
+      if (!event.target.closest?.(".sf-editor-tablebar") || !this.fieldFocus) return;
+      const next = event.relatedTarget;
+      if (!next || next.closest?.(".sf-editor-tablebar") || next.closest?.("[data-sf-editor-field]")) return;
+      this.fieldFocus = null;
+      this.tableReturn = null;
+      this.refresh();
+      this.placeOverlays();
     }, signal);
     this.addEventListener("focusout", event => {
       const element = event.target.closest?.("[data-sf-editor-field]");
@@ -8028,7 +8122,7 @@ function tableBar(component, w) {
         aria-label=${w(`table-${op}`)} title=${w(`table-${op}`)} @pointerdown=${keep} @mousedown=${keep} @click=${act(op)}></sf-button-icon>`;
 
   return (0,lit__WEBPACK_IMPORTED_MODULE_0__.html)`
-        <div class="sf-editor-tablebar" role="toolbar" aria-label=${w("table-label")}>
+        <div class="sf-editor-tablebar" role="toolbar" aria-label=${w("table-label")} @keydown=${event => component.onTableBarKey(event)}>
             ${button("row-before", "add_row_above")}
             ${button("row-after", "add_row_below")}
             ${button("column-before", "add_column_left")}
@@ -13755,7 +13849,7 @@ function within(root, ancestorId, id) {
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.16.0","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.16.2","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 

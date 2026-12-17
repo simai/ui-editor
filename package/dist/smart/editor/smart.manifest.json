@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.16.0",
+  "version": "1.16.2",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -666,7 +666,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "a37ad095669a380b197c07ace103fba56ee54d7d6981a55ebfe9a1b011fe5821"
+        "sha256": "0aa0f40cc616c4ed1866209004e1bdd71ef83ebd66b7ca3363eac56b6cc495d8"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
@@ -694,7 +694,7 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "92e53ab225ede9c3d2cce2acb884f70ce43c66d9391049bc8757a01d09c2677c"
+        "sha256": "5e72a14e1435ef8a38cc2547506c2b60b6a0f289c5b97a5ad7759ab4fb2af318"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
@@ -706,11 +706,11 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "92348345e9c15c60a21cf7a61f1dbfe036415d32c47c528b57c7c04b4d2627de"
+        "sha256": "75e8368d0a97d68b35074582b4706dfd4d63ee0abaea77c427629396cf1dee85"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "fcaaac8900cea4597eaebfd3e1c7665bbf1313fd4a52851a0d336fdd4396ab81"
+        "sha256": "3712385dcd3f4abd5e6845fb0a07173dbfc343958abfcf37ed202d2d92cf1ef2"
       },
       {
         "path": "src/smart/editor/lang/en.json",

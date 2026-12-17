@@ -9,9 +9,9 @@
   },
   "package_source": {
     "repository": "simai/ui-editor",
-    "revision": "d96f5c8960eb4b8716099415cc9dba87c9d194ec",
+    "revision": "9d688bef15048465282d61184852f8dd013b06ef",
     "path": "package",
-    "tree": "3b50531ac90327411a6c4f09d94619838c4b3174"
+    "tree": "3260139606f277eb3228e32fccca9b8f9d864dbd"
   },
   "licence": {
     "ref": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
@@ -62,9 +62,9 @@
   "output": {
     "runtime_path": "smart",
     "files_count": 37,
-    "manifest_sha256": "1068eb8bd8bc3c82d534969cc0e14a0356a8b6ce15b7daedff074ca9511f9e11",
+    "manifest_sha256": "5519815fab326e13ad2afe97643c990da1cec323b343883e81a2145d38f8456b",
     "archive": "package-editor.tar",
-    "archive_sha256": "a68f478d22a83e7fb0c9b679ef54b3ecf7ae54683d89235688e5a8ce0c4d2b68",
+    "archive_sha256": "e8828bbc85041e60d7dea711718347cb3eb0f45ad212c154e6d83b31ca9b4663",
     "archive_format": "ustar; entries sorted; owner 0:0; mtime 0; modes 0755/0644"
   },
   "required_files": [
@@ -75,8 +75,8 @@
     },
     {
       "path": "smart/editor/js/editor.js",
-      "sha256": "369e6d7bbd04cc17da47c1e5847b7c60d7b3b85889872dd571bc604fdbd7d321",
-      "size": 695760
+      "sha256": "cc88d8fc5e46573b6e98aa34a1381e884a693711e4da7bb280a4e541e65e91eb",
+      "size": 699769
     },
     {
       "path": "smart/editor/css/editor.css",
@@ -145,13 +145,13 @@
     },
     {
       "path": "smart/editor/component.json",
-      "sha256": "fcaaac8900cea4597eaebfd3e1c7665bbf1313fd4a52851a0d336fdd4396ab81",
-      "size": 53138
+      "sha256": "3712385dcd3f4abd5e6845fb0a07173dbfc343958abfcf37ed202d2d92cf1ef2",
+      "size": 54043
     },
     {
       "path": "smart/editor/component.json.gz",
-      "sha256": "6a44677199875293f59cb8bbf7cf0b0abb2f4002b750269b74f3b2f3a997544b",
-      "size": 17162
+      "sha256": "1974c791f6d24f42ba5add1c0a454488860764e13100e20c55f5196ed175f979",
+      "size": 17445
     },
     {
       "path": "smart/editor/css/editor.css",
@@ -185,23 +185,23 @@
     },
     {
       "path": "smart/editor/js/editor.js",
-      "sha256": "369e6d7bbd04cc17da47c1e5847b7c60d7b3b85889872dd571bc604fdbd7d321",
-      "size": 695760
+      "sha256": "cc88d8fc5e46573b6e98aa34a1381e884a693711e4da7bb280a4e541e65e91eb",
+      "size": 699769
     },
     {
       "path": "smart/editor/js/editor.js.gz",
-      "sha256": "62d069b7a888a22f3949ebbeda362ab214c4e814f247ff1eb8753052e5291211",
-      "size": 171208
+      "sha256": "f785e6afdea97ef4ef6f23494b37b6f16bcbdd7a889f0042f1be87358ac91960",
+      "size": 172205
     },
     {
       "path": "smart/editor/js/editor.min.js",
-      "sha256": "06004f6c00ba6548300e314dffd81e53b0bbaa050cd9ca9f8ba8254b9bc601f3",
-      "size": 337504
+      "sha256": "8c4fcf38088e1faee1be462a14365af9e2a87ff375d66477dae00abdba07d0c8",
+      "size": 339305
     },
     {
       "path": "smart/editor/js/editor.min.js.gz",
-      "sha256": "3111ca1b1813f398fba475927669e7fecaf710574ee78cfcbb0e78a450f5dffa",
-      "size": 91864
+      "sha256": "609ca2fab6ca761dd32146ec37c7dd4531bfbfbb18611612c860d071594fb510",
+      "size": 92207
     },
     {
       "path": "smart/editor/lang/en.json",
@@ -225,12 +225,12 @@
     },
     {
       "path": "smart/editor/smart.manifest.json",
-      "sha256": "6bb714bc5a41ef7198ab11dbe0e368a5f82c574d37e4df6dbca5c28eae02fee2",
+      "sha256": "dd0d58e12563f6c13c6eb2ecaf39f5455702c6343ac1bf3e4245e1eb3ed93db4",
       "size": 24152
     },
     {
       "path": "smart/editor/smart.manifest.json.gz",
-      "sha256": "85bcf54a5a6db238fbe4f60d8a67bdb25b76526cc72d6075839c58022ea803a6",
+      "sha256": "57f73441e4d4840515be9a374286ca8cd13165aeccf79ca18c497e17f56f876f",
       "size": 6494
     },
     {
@@ -305,13 +305,13 @@
     },
     {
       "path": "smart/editor/template/default.js",
-      "sha256": "92e53ab225ede9c3d2cce2acb884f70ce43c66d9391049bc8757a01d09c2677c",
-      "size": 95017
+      "sha256": "5e72a14e1435ef8a38cc2547506c2b60b6a0f289c5b97a5ad7759ab4fb2af318",
+      "size": 95071
     },
     {
       "path": "smart/editor/template/default.js.gz",
-      "sha256": "bee13523ea17356c7d7bbf249522609793cf2f2b72ab61c52c892757831a6b08",
-      "size": 22375
+      "sha256": "58009d6e6e1dd63bd23b551e219f575b31bf9c2bf51f38a1fb15f43e9a5916b7",
+      "size": 22417
     },
     {
       "path": "smart/rule.js",
