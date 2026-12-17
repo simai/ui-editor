@@ -3,7 +3,17 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.16.0
+## 1.16.0 — 2026-12-17
+
+`sf-editor` 1.16.0 (head 3a8c43b, accepted by the acceptance desk in
+round 2), released over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group
+build 35; ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.15.0; the set needs core.runtime 1.88.0 or
+newer. simai.document-port editions 1.0.0-1.1.0 are accepted; the pair
+carries 1.0.x. Editing a part at its level needs a host that declares
+the origin-levels capability (1.1.0); without it a part of the section
+or the site stays shown and not edited here, as in 1.15.0.
+Evidence: ui-control `control/evidence/2026-12-17-editor-1.16-release`.
 
 Round 2 (desk return msg-9b52c2d7, B1): an edit of a part opened at its level is never lost or stuck when the level's save does not go through.
 
