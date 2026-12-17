@@ -30,7 +30,7 @@ import {FIELD_MARK, TABLE_MARK} from "./js/fields.mjs";
 import {breakpointQuery} from "../../core/js/breakpoints.js";
 import {closeLayer, openLayer} from "../../core/js/layer-stack.js";
 import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
-import {DocumentSession, isDocumentPort} from "./js/document-port.mjs";
+import {DocumentSession, findArea, isDocumentPort, putArea} from "./js/document-port.mjs";
 import {KEYMAP, pressed, pressedStep} from "./js/keymap.mjs";
 import manifest from "./component.json";
 import en from "./lang/en.json";
@@ -153,6 +153,10 @@ class SfEditor extends EditorElement {
         }
         this.model = new EditorModel();
         this.main = this.model;
+        // Port 1.1.0: a part from the section or the site is edited there when the reader may.
+        this.main.openable = (part) => this.partOpenable(part);
+        this.levelPart = null;
+        this.levelRefused = new Map();
         this.builder = null;
         this.adopted = undefined;
         this.sent = "";
@@ -394,6 +398,8 @@ class SfEditor extends EditorElement {
         this.watchPage();
         this.watchKeys();
         this.anchorQuick();
+        // After the render: the root class (sf-editor--template) already says the mode the event names.
+        this.noteMode();
         this.syncLayers();
     }
 
@@ -501,7 +507,32 @@ class SfEditor extends EditorElement {
         // With a document port the page's language is saved as a draft; the
         // template belongs to the site level, which this port does not write.
         // A Document that fails the check is never written as a draft.
+        // A part opened at its level (port 1.1.0) is saved there, into that level's own value;
+        // the page's value does not change.
+        const level = this.levelPart;
+        if (level && this.model === this.main && this.main.currentPart()?.id === level.id) {
+            if (!valid) return;
+            const value = level.session.valueOf(this.documentLanguage);
+            const region = findArea(JSON.parse(this.sent), level.name);
+            const next = value && region ? putArea(value, region) : null;
+            if (next) level.session.edit(this.documentLanguage, next);
+            return;
+        }
         if (valid && this.documentSession && this.model === this.main && event.scope !== "template") this.documentSession.edit(this.documentLanguage, JSON.parse(this.sent));
+    }
+
+    /**
+     * mode-change {mode, part} (1.16.0, ui-mail's order msg-94766deb): the
+     * host hears when the site template becomes the part edited, or the page
+     * again, without reading the editor's markup. Only on a change; the
+     * editor starts in page. Heard after the render that draws the mode,
+     * so the root class agrees when a listener reads it (desk note, round 2).
+     */
+    noteMode() {
+        const mode = this.main.templateEditing ? "template" : "page";
+        if (mode === (this.lastMode ?? "page")) return;
+        this.lastMode = mode;
+        this.sfEmit("mode-change", {mode, part: this.main.currentPart()?.name ?? ""});
     }
 
     /**
@@ -909,6 +940,8 @@ class SfEditor extends EditorElement {
     }
 
     connectDocumentPort(port) {
+        this.dropLevel();
+        this.levelRefused = new Map();
         this.documentSession?.close();
         const session = new DocumentSession(port);
         this.documentSession = session;
@@ -1175,7 +1208,8 @@ class SfEditor extends EditorElement {
 
     /** What the save line says, or null without a document port. */
     saveStatus() {
-        const session = this.documentSession;
+        // While a part is edited at its level, the line speaks of that level's saves.
+        const session = this.levelPart?.session ?? this.documentSession;
         if (!session) return null;
         const reason = session.reason;
         const key = {
@@ -1194,16 +1228,36 @@ class SfEditor extends EditorElement {
         };
     }
 
+    // The save line's buttons act on the session it speaks of: the part's
+    // level while a part is edited there (port 1.1.0), else the page.
     keepMine() {
-        return this.documentSession?.keepMine();
+        return (this.levelPart?.session ?? this.documentSession)?.keepMine();
     }
 
     takeTheirs() {
-        return this.documentSession?.takeTheirs();
+        const level = this.levelPart;
+        if (!level) return this.documentSession?.takeTheirs();
+        if (!level.session.takeTheirs()) return false;
+        // The part shows what its level holds now; the rest of the page stays.
+        const value = level.session.valueOf(this.documentLanguage);
+        const from = value ? findArea(value, level.name) : null;
+        const shown = structuredClone(this.main.doc);
+        const into = findArea(shown, level.name);
+        if (from && into) {
+            into.props = structuredClone(from.props ?? {});
+            into.slots = structuredClone(from.slots ?? {});
+            this.finishSession(false);
+            this.main.setDocument(shown);
+            this.main.setPart(level.id);
+            this.sent = JSON.stringify(this.main.doc);
+            this.redraw();
+        }
+        this.say(this.sfWord("save-taken"));
+        return true;
     }
 
     retrySave() {
-        return this.documentSession?.retry();
+        return (this.levelPart?.session ?? this.documentSession)?.retry();
     }
 
     /** The host's upload, beside the port: {upload(file) -> Promise<answer>, url(ref) -> address}, or null. */
@@ -4176,6 +4230,13 @@ class SfEditor extends EditorElement {
             });
             return;
         }
+        if (typeof action === "string" && action.startsWith("replace:")) {
+            queueMicrotask(() => {
+                this.replacePart(action.slice("replace:".length));
+                this.canvasElement?.focus({preventScroll: true});
+            });
+            return;
+        }
         if (typeof action === "string" && action.startsWith("part:")) {
             queueMicrotask(() => {
                 this.switchPart(action.slice("part:".length));
@@ -4272,14 +4333,200 @@ class SfEditor extends EditorElement {
      * stay drawn, dimmed and locked; the panel and the bar follow.
      */
     switchPart(id) {
+        const part = this.main.parts().find((entry) => entry.id === id);
+        // A part from another level the reader may save opens there first (port 1.1.0).
+        if (part?.kind === "inherited" && this.partOpenable(part) && this.levelPart?.id !== part.id) return {ok: true, pending: this.openPart(part)};
+        const level = this.levelPart;
+        // Leaving a part edited at its level waits for its save's answer: a
+        // conflict, a refusal or an unavailable storage keeps it open.
+        if (level && level.id !== id && !level.session.settled) {
+            this.finishSession(false);
+            return {ok: true, pending: this.leaveLevel(id)};
+        }
         this.finishSession(false);
         const result = this.main.setPart(id);
         if (result.ok) {
             this.lockNote = null;
+            if (level && level.id !== id) this.closeLevel();
             this.redraw();
             this.say(this.partSaid());
         }
         return result;
+    }
+
+    // ------------------------------------------------------------ parts at their level (port 1.1.0)
+
+    /** The parent level a part comes from, as the page's port lets it be drawn, or null. */
+    partLevel(part) {
+        const session = this.documentSession;
+        if (!session?.originLevels || part?.kind !== "inherited" || !part.originRef) return null;
+        return session.levelView(part.originRef);
+    }
+
+    /** Whether a part from another level is edited there: the host opens levels, the reader may save that one, and it did not refuse. */
+    partOpenable(part) {
+        if (part && this.levelPart?.id === part.id) return true;
+        return Boolean(this.partLevel(part)?.rights.save) && !this.levelRefused.has(part.name);
+    }
+
+    /** Why a part from another level is not edited here, in words: where it changes and who changes it. */
+    partLockText(part, lock) {
+        const level = this.partLevel(part);
+        if (!level) return this.lockText(lock);
+        const refused = this.levelRefused.get(part.name);
+        const where = this.sfWord(`part-level-${part.origin === "section" ? "section" : "site"}`, {vars: {part: this.partName(part)}});
+        const why = refused ? this.sfWord("part-open-refused", {vars: {part: this.partName(part), reason: this.reasonText(refused)}}) : "";
+        const who = level.changedBy.length ? this.sfWord("part-changed-by", {vars: {roles: level.changedBy.join(", ")}}) : "";
+        return [why || where, who].filter(Boolean).join(" ");
+    }
+
+    /** The same, short, under the part's name in the parts menu: where it changes, and who. */
+    partMenuCaption(part) {
+        const level = this.partLevel(part);
+        const refused = this.levelRefused.get(part.name);
+        const where = refused ? this.reasonText(refused) : this.sfWord(`part-level-${part.origin === "section" ? "section" : "site"}-short`);
+        return [where, ...(level?.changedBy ?? [])].filter(Boolean).join(" · ");
+    }
+
+    /** The host's own editor of the level a part comes from: only a link that stays on the host, only when it is not edited here. */
+    partLevelHref(part) {
+        if (this.partOpenable(part)) return null;
+        return this.partLevel(part)?.href ?? null;
+    }
+
+    /** Whether «replace for this page» is offered for a part: inherited, not locked, every language of the page writable. */
+    canReplacePart(part) {
+        if (!part || part.kind !== "inherited" || this.isReadOnly || this.model !== this.main) return false;
+        return Boolean(this.documentSession?.canReplace(part.name));
+    }
+
+    /**
+     * Opens a part at its level: the page saves what it holds, the host is
+     * asked for the level (document.open-level), its port is loaded, and the
+     * part becomes the one edited; the person hears how many pages the
+     * change reaches. Nothing is written by opening.
+     */
+    async openPart(part) {
+        const page = this.documentSession;
+        const word = this.partName(part);
+        this.finishSession(false);
+        if (page.pending && !page.flight) await page.save();
+        this.say(this.sfWord("part-opening", {vars: {part: word}}));
+        const opened = await page.openLevel(part.name);
+        const refuse = (reason) => {
+            this.levelRefused.set(part.name, reason);
+            this.redraw();
+            this.say(this.sfWord("part-open-refused", {vars: {part: word, reason: this.reasonText(reason)}}));
+            return {ok: false, reason};
+        };
+        if (this.documentSession !== page) return {ok: false, reason: "unknown"};
+        if (opened.answer !== "applied") return opened.answer === "refused" && opened.reason !== "session-expired" ? refuse(opened.reason ?? "") : this.sayRefused(word, opened.reason);
+        if (opened.same) return this.switchPart(part.id);
+        const level = opened.session;
+        const loaded = await level.load();
+        const value = level.valueOf(this.documentLanguage);
+        if (loaded.answer !== "applied" || !value || !findArea(value, part.name)) {
+            level.close();
+            return loaded.answer === "applied" ? refuse("not-found") : this.sayRefused(word, loaded.reason);
+        }
+        if (this.documentSession !== page) {
+            level.close();
+            return {ok: false, reason: "unknown"};
+        }
+        if (!(await this.closeLevel())) {
+            level.close();
+            return {ok: false, reason: "unsaved"};
+        }
+        this.levelPart = {id: part.id, name: part.name, word, session: level, revision: level.revision, pages: level.opened?.pages ?? null};
+        level.subscribe(() => {
+            if (this.levelPart?.session === level) this.requestComponentUpdate?.("state");
+        });
+        this.finishSession(false);
+        const result = this.main.setPart(part.id);
+        if (result.ok) {
+            this.lockNote = null;
+            this.redraw();
+            const pages = this.levelPart.pages;
+            this.say([this.partSaid(), pages > 1 ? this.sfWord("part-reach", {vars: {count: pages}}) : ""].filter(Boolean).join(" "));
+        }
+        return result;
+    }
+
+    sayRefused(word, reason) {
+        this.say(this.sfWord("part-open-refused", {vars: {part: word, reason: this.reasonText(reason ?? "")}}));
+        return {ok: false, reason: reason ?? ""};
+    }
+
+    /** Saves the part edited at its level now and goes to the part asked for only when nothing is left unsaved. */
+    async leaveLevel(id) {
+        const level = this.levelPart;
+        const saved = level ? await level.session.flush() : true;
+        if (this.levelPart !== level) return {ok: false, reason: "unknown"};
+        if (!saved) {
+            this.say(this.sfWord("part-unsaved", {vars: {part: level.word}}));
+            this.requestComponentUpdate?.("state");
+            return {ok: false, reason: "unsaved"};
+        }
+        return this.switchPart(id);
+    }
+
+    /**
+     * Leaves the part edited at its level: what it holds is saved, and the
+     * page is loaded again to show it. Whether it was left: a save that does
+     * not go through keeps the part open, its edit and the line's buttons.
+     */
+    async closeLevel() {
+        const open = this.levelPart;
+        if (!open) return true;
+        const level = open.session;
+        if (!(await level.flush())) {
+            if (this.levelPart === open) {
+                this.say(this.sfWord("part-unsaved", {vars: {part: open.word}}));
+                this.requestComponentUpdate?.("state");
+            }
+            return false;
+        }
+        if (this.levelPart !== open) return true;
+        this.levelPart = null;
+        const moved = level.revision !== open.revision;
+        level.close();
+        // The level's save does not move the page's revision: a load draws the page with it (port 1.1.0).
+        if (moved && !this.levelPart) await this.documentSession?.load();
+        return true;
+    }
+
+    /** Drops a level session without saving (another port is connected). */
+    dropLevel() {
+        this.levelPart?.session.close();
+        this.levelPart = null;
+    }
+
+    /**
+     * «Replace for this page», its own command: the inherited part is copied
+     * into this page's value in every language, saved naming it, and becomes
+     * this page's own part, the one edited.
+     */
+    async replacePart(id) {
+        let part = this.main.parts().find((entry) => entry.id === id);
+        if (!this.canReplacePart(part)) return {ok: false, reason: "unknown"};
+        this.finishSession(false);
+        // The part open at its level is left first: what it holds is saved there, and the page drawn again.
+        if (this.levelPart) {
+            if (!(await this.closeLevel())) return {ok: false, reason: "unsaved"};
+            part = this.main.parts().find((entry) => entry.name === part.name);
+            if (!this.canReplacePart(part)) return {ok: false, reason: "unknown"};
+        }
+        const shown = this.documentSession.replaceArea(part.name);
+        const value = shown?.[this.documentLanguage];
+        if (!value) return {ok: false, reason: "unknown"};
+        this.main.setDocument(value);
+        this.sent = JSON.stringify(this.main.doc);
+        const replaced = this.main.parts().find((entry) => entry.name === part.name);
+        if (replaced) this.main.setPart(replaced.id);
+        this.lockNote = null;
+        this.redraw();
+        this.say(this.sfWord("part-replaced", {vars: {part: this.partName(part)}}));
+        return {ok: true};
     }
 
     /** The parts in the editor's menu under the bar's part switch. */
@@ -4287,11 +4534,13 @@ class SfEditor extends EditorElement {
         const menu = this.querySelector(".sf-editor-menu");
         if (!menu) return;
         const current = this.main.currentPart();
-        menu.entries = this.main.parts().map((part) => {
+        menu.entries = this.main.parts().flatMap((part) => {
             const refusal = this.main.partRefusal(part);
             const origin = this.partOrigin(part);
-            return {id: `part:${part.id}`, text: this.partName(part), current: part.id === current?.id,
-                ...(refusal ? {disabled: true, caption: this.lockText(refusal === "rights" ? "part-rights" : refusal)} : origin ? {caption: origin} : {})};
+            const caption = refusal ? (this.partLevel(part) ? this.partMenuCaption(part) : this.lockText(refusal === "rights" ? "part-rights" : refusal)) : origin;
+            const entry = {id: `part:${part.id}`, text: this.partName(part), current: part.id === current?.id, ...(refusal ? {disabled: true} : {}), ...(caption ? {caption} : {})};
+            // «Replace for this page» is its own command, never what an edit does (port 1.1.0).
+            return this.canReplacePart(part) ? [entry, {id: `replace:${part.id}`, text: this.sfWord("part-replace"), caption: this.sfWord("part-replace-caption", {vars: {part: this.partName(part)}})}] : [entry];
         });
         menu.dataset.for = "parts";
         const button = anchor?.querySelector?.(":scope > button, button") ?? anchor;

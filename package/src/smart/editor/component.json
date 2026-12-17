@@ -185,6 +185,21 @@
       "own-verb": true,
       "x-summary": "A press in the page settings: publish the page, or open its history (page-settings publish and history). The host does it.",
       "summary": "Publish or history was pressed: {action: publish | history}. The host acts."
+    },
+    "mode-change": {
+      "carries": {
+        "mode": {
+          "type": "enum",
+          "values": [
+            "page",
+            "template"
+          ]
+        },
+        "part": "string"
+      },
+      "own-verb": true,
+      "x-summary": "The editing mode changed: template when a part of the site template became the one edited (edit-template, the part switch, a press on a template part), page when the page's own content or part did. Fired only on a change, never on first draw (the editor starts in page). A host that offers other blocks in each mode (ui-mail: every type in the template, content blocks in the letter) listens to this instead of the editor's markup.",
+      "summary": "The editing mode changed: {mode: page | template, part}. part names the part being edited (empty without regions)."
     }
   },
   "actions": {

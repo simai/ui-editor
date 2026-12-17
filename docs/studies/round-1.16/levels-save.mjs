@@ -1,0 +1,95 @@
+// sf-editor 1.16.0 round 2 (desk B1): an edit of a part opened at its level
+// when the level's save does not go through. On the stand's `levels` scenario
+// the site header is opened at the site and typed in; the level session's
+// next document.save answers once as the case says (conflict, refused,
+// unavailable), then the stand's host answers again. Each case checks that
+// the part is not left with its edit unsaved, that the save line's buttons act
+// on the part's level, and that the edit reaches the site.
+//   STAND=scenarios-1160 node docs/studies/round-1.16/levels-save.mjs > levels-save.jsonl
+import {chromium, firefox, webkit} from 'playwright';
+
+const BASE = `https://ui-editor.test/${process.env.STAND || 'scenarios-1160'}/frame.html?s=levels`;
+const TYPED = ' · пн–пт';
+const look = (p) => p.evaluate((typed) => {
+  const e = document.querySelector('sf-editor');
+  const store = JSON.parse(localStorage.getItem('sf-editor-stand:levels:') ?? 'null');
+  const siteHeader = store?.site.values.ru.root.slots.regions.find((r) => r.props.name === 'header')?.slots.default.map((n) => n.data.content.map((t) => t.value).join('')).join(' | ') ?? '';
+  return {part: e.main.currentPart()?.name, open: Boolean(e.levelPart), level: e.levelPart?.session.state ?? null, pending: Boolean(e.levelPart?.session.pending),
+    line: document.querySelector('sf-editor .sf-editor-save-text, sf-editor .sf-editor-save')?.textContent.trim().slice(0, 80) ?? '',
+    conflictBar: Boolean(document.querySelector('sf-editor .sf-editor-conflict')), page: e.documentSession.state,
+    site: store?.site.revision, siteHas: siteHeader.includes(typed), shownHas: (document.querySelector('sf-editor [data-sf-composition-id="phone"]')?.textContent ?? '').includes(typed),
+    shown: document.querySelector('sf-editor [data-sf-composition-id="phone"]')?.textContent.trim().slice(0, 60)};
+}, TYPED);
+// The level session's next save answers once as asked.
+const once = (p, answer) => p.evaluate((wanted) => {
+  const s = document.querySelector('sf-editor').levelPart.session;
+  const send = s.send.bind(s);
+  s.send = async (intent, payload) => {
+    if (intent !== 'document.save' || !wanted) return send(intent, payload);
+    const kind = wanted; wanted = null;
+    if (kind === 'conflict') {
+      const current = structuredClone(s.element);
+      const header = current.values.ru.root.slots.regions.find((r) => r.props.name === 'header');
+      header.slots.default.find((n) => n.id === 'phone').data.content = [{type: 'text', value: 'Их телефон'}];
+      return {answer: 'conflict', reason: 'stale-revision', current_revision: s.revision, current: {revision: s.revision, values: current.values}};
+    }
+    if (kind === 'refused') return {answer: 'refused', reason: 'invalid'};
+    return {answer: 'unavailable', reason: 'storage-unavailable', retry_after: 2};
+  };
+}, answer);
+const leave = (p) => p.evaluate(async () => { const e = document.querySelector('sf-editor'); const r = e.switchPart(e.main.parts().find((x) => x.name === 'main').id); return r.pending ? await r.pending : r; }).then((r) => r.ok ? 'left' : r.reason);
+const press = (p, text) => p.locator('sf-editor sf-button', {hasText: text}).locator('button').first().click({timeout: 3000}).catch(() => 'missing');
+
+const CASES = ['conflict-keep', 'conflict-take', 'refused', 'unavailable', 'fast-ok', 'fast-refused', 'fast-unavailable'];
+let bad = 0;
+for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (const kase of CASES) {
+  const browser = await engine.launch();
+  const page = await (await browser.newContext({viewport: {width: 1440, height: 900}, ignoreHTTPSErrors: true})).newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(BASE);
+  await page.waitForSelector('sf-editor .sf-editor-page');
+  await page.waitForTimeout(600);
+  await page.click('sf-editor [data-sf-composition-id="phone"]');
+  await page.waitForTimeout(800);
+  const r = {engine: name, case: kase};
+  // The site's revision before: the level's own, as the part opened (the stand stores it after a save).
+  const site0 = Number(await page.evaluate(() => document.querySelector('sf-editor').levelPart?.session.revision));
+  r.site0 = site0;
+  const fast = kase.startsWith('fast');
+  const answer = kase.startsWith('conflict') ? 'conflict' : kase.replace('fast-', '').replace('ok', '');
+  await once(page, answer);
+  await page.click('sf-editor [data-sf-composition-id="phone"]');
+  await page.waitForTimeout(300);
+  if (!await page.evaluate(() => document.querySelector('sf-editor').model.typing)) await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.type(TYPED);
+  if (!fast) { await page.keyboard.press('Escape'); await page.waitForTimeout(1500); }
+  r.after = await look(page);
+  r.leave1 = await leave(page);
+  await page.waitForTimeout(300);
+  r.held = await look(page);
+  if (kase === 'conflict-keep') { await press(page, 'Оставить мои'); await page.waitForTimeout(800); }
+  if (kase === 'conflict-take') { await press(page, 'Взять сохранённую'); await page.waitForTimeout(500); r.taken = await look(page); }
+  if (kase.endsWith('refused')) { await press(page, 'Сохранить ещё раз'); await page.waitForTimeout(800); }
+  if (kase.endsWith('unavailable')) await page.waitForTimeout(2600);
+  r.resolved = await look(page);
+  r.leave2 = r.leave1 === 'left' ? 'left' : await leave(page);
+  await page.waitForTimeout(900);
+  r.end = await look(page);
+  r.errors = errors;
+  const ok = {
+    'conflict-keep': () => r.leave1 === 'unsaved' && r.held.open && r.held.conflictBar && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1 && r.end.shownHas,
+    'conflict-take': () => r.leave1 === 'unsaved' && r.held.open && r.taken.shown === 'Их телефон' && r.taken.level === 'ready' && r.leave2 === 'left' && !r.end.siteHas && Number(r.end.site ?? site0) === site0,
+    refused: () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
+    unavailable: () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
+    'fast-ok': () => r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1 && r.end.shownHas,
+    'fast-refused': () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas,
+    'fast-unavailable': () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas,
+  }[kase]() && r.end.part === 'main' && !r.end.open && errors.length === 0;
+  r.ok = Boolean(ok);
+  if (!ok) bad++;
+  console.log(JSON.stringify(r));
+  await browser.close();
+}
+process.exit(bad ? 1 : 0);

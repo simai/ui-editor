@@ -14,10 +14,58 @@
 // it; session-expired waits for retry() after sign-in. With the capabilities
 // publish and history the session also publishes, rolls back, lists the
 // history and restores a draft (port editions 1.0.0-1.1.0 name them alike).
+//
+// 1.1.0, origin-levels (owner yes 2026-12-16, q-39185304b9): a part of the
+// page that comes from the section or the site is edited where it is stored.
+// openLevel(area) asks the host for that level and gives a second session
+// bound to it; the page's own value does not change. The parents' rights,
+// roles (changed_by) and a link that stays on the host are read for drawing
+// only. «Replace for this page» is an explicit command: replaceArea copies the
+// inherited part into this page's value in every language, and every save to
+// such a host names the areas it replaces (an empty list included).
 
 export const DOCUMENT_PORT = "simai.document-port";
 
 const ANSWERS = new Set(["applied", "conflict", "refused", "unavailable"]);
+/** A link to a level's own editor that stays on the host (port 1.1.0 SAFE_HREF): a path not starting // or /\, or https. */
+export const SAFE_HREF = /^(?:\/(?![\/\\])|https:\/\/)[^\s\\]*$/u;
+/** An area (Composition Region) name as document.open-level and replace take it. */
+const AREA_NAME = /^[a-z][a-z0-9-]{0,31}$/u;
+const MARK = "simai:area";
+/** At most five roles name who changes a level (changed_by), each at most 120 characters. */
+const MAX_CHANGED_BY = 5;
+
+/** The regions shell of a document: its root, or (a value from before 1.0.3) the layout.regions under a layout.page. */
+function shellOf(document) {
+    const root = document?.root;
+    if (root?.type === "layout.regions") return root;
+    return (root?.slots?.default ?? []).find((node) => node?.type === "layout.regions") ?? null;
+}
+
+/** The region (area) of a document named name, or null. */
+export function findArea(document, name) {
+    return (shellOf(document)?.slots?.regions ?? []).find((region) => region?.props?.name === name) ?? null;
+}
+
+/** A region without the port's area mark (the mark is the host's, never stored). */
+export function unmarkedArea(region) {
+    const copy = structuredClone(region);
+    if (copy?.extensions && typeof copy.extensions === "object") {
+        delete copy.extensions[MARK];
+        if (!Object.keys(copy.extensions).length) delete copy.extensions;
+    }
+    return copy;
+}
+
+/** A copy of a level's value with its area named as region's name put in its place (unmarked); null when it lacks that area. */
+export function putArea(document, region) {
+    const copy = structuredClone(document);
+    const regions = shellOf(copy)?.slots?.regions;
+    const index = Array.isArray(regions) ? regions.findIndex((one) => one?.props?.name === region?.props?.name) : -1;
+    if (index < 0) return null;
+    regions[index] = unmarkedArea(region);
+    return copy;
+}
 
 /** The port's id, read the way the Framework's connect-port reads it (id, else port). */
 export function portId(port) {
@@ -76,6 +124,8 @@ export class DocumentSession {
         this.conflict = null;
         this.timer = null;
         this.closed = false;
+        // Areas a save names in replace (origin-levels): those «replace for this page» copied in.
+        this.replacing = new Set();
     }
 
     subscribe(listener) {
@@ -192,10 +242,17 @@ export class DocumentSession {
         const values = this.pending;
         this.pendingKey = this.pendingKey ?? this.key();
         const payload = {values, expected_revision: this.revision, client_key: this.pendingKey};
+        // A host with origin-levels hears every save's replacements, an empty list included:
+        // an inherited area it carries without the name is refused, never copied in silently.
+        const replace = this.originLevels ? [...this.replacing].sort() : null;
+        if (replace) payload.replace = replace;
         this.set("saving");
         this.flight = payload;
-        const answer = await this.send("document.save", payload);
+        const sending = this.send("document.save", payload);
+        this.sending = sending;
+        const answer = await sending;
         this.flight = null;
+        this.sending = null;
         if (this.closed) return answer;
         const changedMeanwhile = this.pending !== values;
         if (answer.answer === "applied") {
@@ -211,6 +268,8 @@ export class DocumentSession {
             if (shown) for (const [language, value] of Object.entries(values)) if (value !== null) shown[language] = value;
             this.element = {...this.element, revision: data.revision ?? this.revision, values: next, ...(shown ? {resolved: shown} : {})};
             if (shown) this.resolvedAt = this.revision;
+            if (data.resolved && typeof data.resolved === "object" && !changedMeanwhile) this.element.resolved = data.resolved;
+            for (const name of replace ?? []) this.replacing.delete(name);
             if (changedMeanwhile) {
                 // Only what came after this save is still unsaved.
                 const rest = {};
@@ -248,6 +307,27 @@ export class DocumentSession {
         this.refusal = answer;
         this.set("refused", answer.reason ?? "");
         return answer;
+    }
+
+    /**
+     * Saves what is pending now, without the delay, and waits for the answer
+     * (a save already on its way included): whether nothing is left unsaved.
+     * A conflict, a refusal or an unavailable storage leaves it unsaved.
+     */
+    async flush() {
+        for (let round = 0; round < 4 && !this.closed; round += 1) {
+            if (this.sending) {
+                await this.sending;
+                continue;
+            }
+            if (!this.pending || this.state !== "pending") break;
+            if (this.timer) {
+                this.timers.clearTimeout(this.timer);
+                this.timer = null;
+            }
+            await this.save();
+        }
+        return this.settled;
     }
 
     /** Repeats the pending save now (after sign-in, or a refusal the person dealt with). */
@@ -352,6 +432,97 @@ export class DocumentSession {
             this.set("ready");
         } else this.emit("state");
         return answer;
+    }
+
+    // 1.1.0 origin levels: the part is edited at the level it comes from.
+
+    /** Whether the host opens the level an area comes from (capability origin-levels). */
+    get originLevels() {
+        return this.capabilities.has("origin-levels");
+    }
+
+    /** The parent level of target.parents with this ref, or null. */
+    level(ref) {
+        const parents = this.element?.target?.parents;
+        return Array.isArray(parents) ? parents.find((entry) => entry && entry.ref === ref) ?? null : null;
+    }
+
+    /**
+     * What may be drawn about a level, before anything is opened: its rights
+     * there (save, publish), the roles that change it (at most five labels;
+     * roles, never people, is the host's to keep) and a link to its own
+     * editor only when the link stays on the host. For drawing only: the host
+     * checks again on open-level and on every write.
+     */
+    levelView(ref) {
+        const level = this.level(ref);
+        if (!level) return null;
+        const rights = level.rights && typeof level.rights === "object" ? level.rights : {};
+        const changedBy = (Array.isArray(level.changed_by) ? level.changed_by : [])
+            .map((entry) => (typeof entry?.label === "string" ? entry.label.trim().slice(0, 120) : ""))
+            .filter(Boolean)
+            .slice(0, MAX_CHANGED_BY);
+        const href = typeof level.href === "string" && SAFE_HREF.test(level.href) ? level.href : null;
+        return {level: level.level ?? "", ref, title: typeof level.title === "string" ? level.title : "", rights: {save: rights.save === true, publish: rights.publish === true}, changedBy, href};
+    }
+
+    /**
+     * document.open-level {area}: the level the area comes from. Applied with
+     * {same: true} when this element stores it; else {session}, a session of
+     * the level's own port (not loaded yet), with {target, rights, pages}.
+     * Opening writes nothing; a refusal is the host's answer as it came.
+     */
+    async openLevel(area) {
+        if (this.closed || !this.originLevels) return {answer: "refused", reason: "capability-not-provided"};
+        if (!AREA_NAME.test(String(area ?? ""))) return {answer: "refused", reason: "invalid"};
+        const answer = await this.send("document.open-level", {area});
+        if (this.closed || answer.answer !== "applied") return answer;
+        const data = answer.data ?? {};
+        if (data.same === true) return {...answer, same: true};
+        if (!isDocumentPort(data.port)) return {answer: "unavailable", reason: "storage-unavailable", message: "The host opened the level without a port."};
+        const session = new DocumentSession(data.port, {delay: this.delay, key: this.key, timers: this.timers});
+        const pages = Number(data.reach?.pages);
+        session.opened = {area, target: data.target ?? null, rights: data.rights ?? {}, pages: Number.isInteger(pages) && pages > 0 ? pages : null};
+        return {...answer, session};
+    }
+
+    /** Whether «replace for this page» can be done for an area: inherited, not locked, every language writable. */
+    canReplace(name) {
+        if (!this.originLevels || !this.element || this.rights.save !== true) return false;
+        const shown = this.languages.map((language) => this.shownOf(language)).filter(Boolean);
+        if (!shown.length) return false;
+        return this.languages.every((language) => !this.shownOf(language) || this.canWrite(language))
+            && shown.every((document) => {
+                const mark = findArea(document, name)?.extensions?.[MARK];
+                return mark?.state === "inherited" && mark.locked !== true;
+            });
+    }
+
+    /**
+     * «Replace for this page»: the inherited area becomes this page's own in
+     * every language (the languages inherit, replace and clear the same
+     * areas), saved with replace naming it. Gives the shown documents.
+     */
+    replaceArea(name) {
+        if (this.closed || !this.canReplace(name)) return null;
+        const ref = this.element?.target?.ref ?? null;
+        const shown = {};
+        for (const language of this.languages) {
+            const document = this.pending?.[language] ?? this.shownOf(language);
+            if (!document) continue;
+            const copy = structuredClone(document);
+            const region = findArea(copy, name);
+            region.extensions = {...(region.extensions ?? {}), [MARK]: {origin: "page", ...(ref ? {origin_ref: ref} : {}), state: "replaced", locked: false}};
+            shown[language] = copy;
+        }
+        this.replacing.add(name);
+        this.pending = {...(this.pending ?? {}), ...shown};
+        this.pendingKey = null;
+        if (this.state !== "conflict") {
+            this.set("pending");
+            this.schedule(0);
+        }
+        return shown;
     }
 
     close() {
