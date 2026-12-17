@@ -3,7 +3,17 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.16.2
+## 1.16.2 — 2026-12-17
+
+`sf-editor` 1.16.2 (head a57da66: 1.16.2 97731c9 accepted by the
+acceptance desk, with 1.16.1 fbf91f7 accepted in round 2), released
+over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group build 35;
+ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.16.0; a patch that carries 1.16.1. The set
+needs core.runtime 1.88.0 or newer. The WebKit ResizeObserver page
+error left in sf-drawer's edge observer is the Framework's (sf-drawer
+1.22.7, a later pair).
+Evidence: ui-control `control/evidence/2026-12-17-editor-1.16.2-release`.
 
 The screen's end-to-end checks in Firefox and WebKit (first run there in 1.15.0, docs/studies/round-1.15/shell-e2e.md):
 
@@ -11,7 +21,7 @@ The screen's end-to-end checks in Firefox and WebKit (first run there in 1.15.0,
 - The floating bar is placed again in the next frame when its size changes, as the page's observer does, not inside its ResizeObserver callback: placing it there could change its size in the same frame, which WebKit reported as a ResizeObserver loop (a page error) when a block was chosen.
 - Not the editor, the screen's one-editor driver: a text field is committed when a headless Firefox on macOS cannot Tab out of it (S15), and «Результат» is waited for until it opens (S05).
 
-## Unreleased — 1.16.1
+## 1.16.1 — 2026-12-17, released in 1.16.2
 
 - The table bar can be reached by keyboard (desk note 1 on round 2 of 1.13.1-1.15.0, pre-existing): in a table cell Shift+F10 or the menu key puts the focus on the bar's first button, as for a part's bar. The bar's buttons are one toolbar stop (← → walk them, Home and End), the alignment sf-segmented is a stop of its own; Escape puts the caret back where it stood in its cell. A bar action leaves the caret in the cell it makes, as with a press. Leaving the bar for anything but the bar or a cell leaves the cell.
 
