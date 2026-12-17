@@ -2340,7 +2340,10 @@ class SfEditor extends EditorElement {
         if (!first || !this.fieldFocus) return false;
         const selection = globalThis.getSelection?.();
         const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-        this.tableReturn = {...this.fieldFocus, range: range && cell.contains(range.startContainer) ? range : null};
+        // The caret as an offset in the cell's text, not a node (desk return on
+        // 1.16.1): an alignment change redraws the cell and its nodes go.
+        const at = range && cell.contains(range.startContainer) ? textOffset(cell, range.startContainer, range.startOffset) : null;
+        this.tableReturn = {...this.fieldFocus, at};
         first.focus({preventScroll: true});
         return true;
     }
@@ -2355,11 +2358,7 @@ class SfEditor extends EditorElement {
         this.tableReturn = null;
         if (!cell) return;
         cell.focus({preventScroll: true});
-        const selection = globalThis.getSelection?.();
-        if (back.range && cell.contains(back.range.startContainer) && selection) {
-            selection.removeAllRanges();
-            selection.addRange(back.range);
-        }
+        if (back.at !== null && back.at !== undefined) setCaret(cell, back.at);
     }
 
     /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
