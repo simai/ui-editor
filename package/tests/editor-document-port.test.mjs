@@ -375,3 +375,35 @@ test("flush saves what is pending now, without the delay, and says whether nothi
         assert.notEqual(session.state, "ready");
     }
 });
+
+test("an unavailable storage is asked again now by flush and retry, not after its retry_after (1.16.3)", async () => {
+    const host = memoryHost();
+    const timers = clock();
+    const session = new DocumentSession(host, {timers, key});
+    await session.load();
+    host.mode = "unavailable";
+    session.edit("ru", doc("мой"));
+    await timers.run();
+    assert.equal(session.state, "unavailable");
+    const saves = () => host.sent.filter((one) => one.intent === "document.save").length;
+    const before = saves();
+    // still unavailable: one more ask now, the input kept, the scheduled retry kept
+    assert.equal(await session.flush(), false);
+    assert.equal(saves(), before + 1, "flush asks the storage once more now");
+    assert.equal(session.state, "unavailable");
+    assert.deepEqual(session.pending, {ru: doc("мой")});
+    assert.equal(timers.waiting.length, 1, "the host's retry stays scheduled");
+    // back: flush saves at once
+    host.mode = null;
+    assert.equal(await session.flush(), true);
+    assert.deepEqual(host.store.values.ru, doc("мой"));
+    // retry() from unavailable saves now too
+    host.mode = "unavailable";
+    session.edit("ru", doc("ещё"));
+    await timers.run();
+    assert.equal(session.state, "unavailable");
+    host.mode = null;
+    await session.retry();
+    assert.equal(session.state, "ready");
+    assert.deepEqual(host.store.values.ru, doc("ещё"));
+});

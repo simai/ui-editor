@@ -1,4 +1,5 @@
-// sf-editor 1.16.0 round 2 (desk B1): an edit of a part opened at its level
+// sf-editor 1.16.0 round 2 (desk B1), 1.16.3 (long-leave, long-button: an
+// unavailable storage that asks to retry after 120 s): an edit of a part opened at its level
 // when the level's save does not go through. On the stand's `levels` scenario
 // the site header is opened at the site and typed in; the level session's
 // next document.save answers once as the case says (conflict, refused,
@@ -16,7 +17,8 @@ const look = (p) => p.evaluate((typed) => {
   const siteHeader = store?.site.values.ru.root.slots.regions.find((r) => r.props.name === 'header')?.slots.default.map((n) => n.data.content.map((t) => t.value).join('')).join(' | ') ?? '';
   return {part: e.main.currentPart()?.name, open: Boolean(e.levelPart), level: e.levelPart?.session.state ?? null, pending: Boolean(e.levelPart?.session.pending),
     line: document.querySelector('sf-editor .sf-editor-save-text, sf-editor .sf-editor-save')?.textContent.trim().slice(0, 80) ?? '',
-    conflictBar: Boolean(document.querySelector('sf-editor .sf-editor-conflict')), page: e.documentSession.state,
+    conflictBar: Boolean(document.querySelector('sf-editor .sf-editor-conflict')),
+    retryButton: [...document.querySelectorAll('sf-editor sf-button')].some((b) => b.getAttribute('text') === 'Сохранить ещё раз'), page: e.documentSession.state,
     site: store?.site.revision, siteHas: siteHeader.includes(typed), shownHas: (document.querySelector('sf-editor [data-sf-composition-id="phone"]')?.textContent ?? '').includes(typed),
     shown: document.querySelector('sf-editor [data-sf-composition-id="phone"]')?.textContent.trim().slice(0, 60)};
 }, TYPED);
@@ -34,13 +36,13 @@ const once = (p, answer) => p.evaluate((wanted) => {
       return {answer: 'conflict', reason: 'stale-revision', current_revision: s.revision, current: {revision: s.revision, values: current.values}};
     }
     if (kind === 'refused') return {answer: 'refused', reason: 'invalid'};
-    return {answer: 'unavailable', reason: 'storage-unavailable', retry_after: 2};
+    return {answer: 'unavailable', reason: 'storage-unavailable', retry_after: kind === 'unavailable-long' ? 120 : 2};
   };
 }, answer);
 const leave = (p) => p.evaluate(async () => { const e = document.querySelector('sf-editor'); const r = e.switchPart(e.main.parts().find((x) => x.name === 'main').id); return r.pending ? await r.pending : r; }).then((r) => r.ok ? 'left' : r.reason);
 const press = (p, text) => p.locator('sf-editor sf-button', {hasText: text}).locator('button').first().click({timeout: 3000}).catch(() => 'missing');
 
-const CASES = ['conflict-keep', 'conflict-take', 'refused', 'unavailable', 'fast-ok', 'fast-refused', 'fast-unavailable'];
+const CASES = ['conflict-keep', 'conflict-take', 'refused', 'unavailable', 'fast-ok', 'fast-refused', 'fast-unavailable', 'long-leave', 'long-button'];
 let bad = 0;
 for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (const kase of CASES) {
   const browser = await engine.launch();
@@ -57,7 +59,7 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
   const site0 = Number(await page.evaluate(() => document.querySelector('sf-editor').levelPart?.session.revision));
   r.site0 = site0;
   const fast = kase.startsWith('fast');
-  const answer = kase.startsWith('conflict') ? 'conflict' : kase.replace('fast-', '').replace('ok', '');
+  const answer = kase.startsWith('conflict') ? 'conflict' : kase.startsWith('long') ? 'unavailable-long' : kase.replace('fast-', '').replace('ok', '');
   await once(page, answer);
   await page.click('sf-editor [data-sf-composition-id="phone"]');
   await page.waitForTimeout(300);
@@ -66,6 +68,7 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
   await page.keyboard.type(TYPED);
   if (!fast) { await page.keyboard.press('Escape'); await page.waitForTimeout(1500); }
   r.after = await look(page);
+  if (kase === 'long-button') { r.press = await press(page, 'Сохранить ещё раз'); await page.waitForTimeout(800); }
   r.leave1 = await leave(page);
   await page.waitForTimeout(300);
   r.held = await look(page);
@@ -82,7 +85,12 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
     'conflict-keep': () => r.leave1 === 'unsaved' && r.held.open && r.held.conflictBar && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1 && r.end.shownHas,
     'conflict-take': () => r.leave1 === 'unsaved' && r.held.open && r.taken.shown === 'Их телефон' && r.taken.level === 'ready' && r.leave2 === 'left' && !r.end.siteHas && Number(r.end.site ?? site0) === site0,
     refused: () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
-    unavailable: () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
+    // Left at once (1.16.3: leaving asks the storage again now) or kept open until it answers; never lost.
+    unavailable: () => (r.leave1 === 'left' || (r.held.open && r.held.pending && r.leave2 === 'left')) && r.end.siteHas && Number(r.end.site) === site0 + 1,
+    // retry_after 120 s (desk remark on 1.16.0 r2): leaving asks again now, no two-minute wait.
+    'long-leave': () => r.after.level === 'unavailable' && r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
+    // «Сохранить ещё раз» is offered while unavailable and saves now.
+    'long-button': () => r.after.retryButton && r.press !== 'missing' && r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
     'fast-ok': () => r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1 && r.end.shownHas,
     'fast-refused': () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas,
     'fast-unavailable': () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas,

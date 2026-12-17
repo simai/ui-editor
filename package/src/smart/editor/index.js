@@ -1224,7 +1224,9 @@ class SfEditor extends EditorElement {
             state: session.state,
             reason,
             text: block ? this.sfWord("save-refused-block", {vars: {reason: reasonWord, block: this.typeLabel(block.type)}}) : this.sfWord(key, {vars: {reason: reasonWord}}),
-            retry: session.state === "refused" && Boolean(session.pending),
+            // «Сохранить ещё раз» after a refusal, and when the storage is unavailable (1.16.3):
+            // the person need not wait out the host's retry_after.
+            retry: ["refused", "unavailable"].includes(session.state) && Boolean(session.pending),
             readOnly: this.isReadOnly,
             conflict: session.state === "conflict",
         };
