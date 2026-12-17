@@ -15,6 +15,8 @@ The screen's end-to-end checks in Firefox and WebKit (first run there in 1.15.0,
 
 - The table bar can be reached by keyboard (desk note 1 on round 2 of 1.13.1-1.15.0, pre-existing): in a table cell Shift+F10 or the menu key puts the focus on the bar's first button, as for a part's bar. The bar's buttons are one toolbar stop (← → walk them, Home and End), the alignment sf-segmented is a stop of its own; Escape puts the caret back where it stood in its cell. A bar action leaves the caret in the cell it makes, as with a press. Leaving the bar for anything but the bar or a cell leaves the cell.
 
+- Round 2 (desk return): Escape after changing the column's alignment by keys puts the caret back where it stood. The caret is kept as an offset in the cell's text, not a node, since the alignment change redraws the cell.
+
 ## Unreleased — 1.16.0
 
 Round 2 (desk return msg-9b52c2d7, B1): an edit of a part opened at its level is never lost or stuck when the level's save does not go through.
