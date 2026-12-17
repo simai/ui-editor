@@ -16,3 +16,22 @@ Chromium, Firefox, WebKit x LTR/RTL. It fails on any console warning or error.
   undo takes it back; no console line.
 - `table-keys-1.16.0-mutant.jsonl`, the same script on the 1.16.0 stand: 6/6
   red, Shift+F10 leaves the focus in the cell.
+
+## Round 2 (desk return msg-2e0bc041, B1): the caret after an alignment change by keys
+
+`table-keys.mjs` now also changes the column's alignment by keys (Shift+F10,
+Tab to the alignment, an arrow), presses Escape, types a letter and checks
+the caret is back where it stood and the letter lands there.
+
+| build | result |
+| --- | --- |
+| 1.16.1 round 1 (b1161 of d148fae, `table-keys-1.16.1-r1-red.jsonl`) | red 6/6: the caret at the cell's start, the letter typed first |
+| round 2 (b1161r2 of af4478e, `table-keys.jsonl`) | green 6/6, three engines, LTR and RTL, no console lines |
+
+Cause: the saved caret was a DOM range; the alignment change redraws the
+cell, so its nodes were gone. Now the caret is kept as an offset in the
+cell's text (`textOffset`) and put back with `setCaret`, the pair the press
+already uses.
+
+On b1161r2 with GB35: units 236/0, first paint check and gate 0/0, probes
+5/5, `round-1.15/table-align.mjs` 6/6, shell e2e (Chrome) 34/34, one-editor (Chrome) 125 steps.

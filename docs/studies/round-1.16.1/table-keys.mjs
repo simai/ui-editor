@@ -1,5 +1,6 @@
 // 1.16.1: the table bar reached by keyboard (desk note 1 on 1.15.0 round 2).
 // Shift+F10 or the menu key from a cell, a toolbar stop, Escape back to the caret.
+// Round 2: Escape after an alignment change by keys keeps the caret (desk B1).
 // Fails on any console warning or error.
 import {chromium, firefox, webkit} from 'playwright';
 const URL = `${process.env.STAND_URL}/frame.html?s=long`;
@@ -30,6 +31,20 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
   await p.keyboard.press('Shift+Tab'); r.shiftTab = await at();
   await p.keyboard.press('Escape'); await p.waitForTimeout(150); r.escape = await at(); r.caretAfter = await caret();
   r.barShown = await p.evaluate(() => !document.querySelector('.sf-editor-tablebar')?.hidden);
+  // Round 2 (desk return B1): change the column's alignment by keys, then
+  // Escape: the caret is where it stood and the next letter lands there.
+  const [cr, cc] = r.caretBefore.split('@')[0].split('.').slice(1);
+  const text = () => p.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', cell(cr, cc));
+  const align = () => p.evaluate(() => JSON.stringify(document.querySelector('sf-editor').model.node('m24').props?.align ?? null));
+  const textBefore = await text(); const alignBefore = await align();
+  await p.keyboard.press('Shift+F10'); await p.keyboard.press('Tab'); await p.keyboard.press(next); await p.waitForTimeout(300);
+  r.alignChanged = (await align()) !== alignBefore;
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  r.alignEscape = await at(); r.alignCaret = await caret();
+  await p.keyboard.type('Ж'); await p.waitForTimeout(150);
+  const k = Number(r.caretBefore.split('@')[1]);
+  r.typed = await text(); r.typedWhere = r.typed === textBefore.slice(0, k) + 'Ж' + textBefore.slice(k);
+  await p.keyboard.press('Backspace'); await p.waitForTimeout(150);
   await p.keyboard.press('Shift+F10'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   r.rowsAdded = (await rows()) - rowsBefore; r.afterAction = await at();
   await p.evaluate(() => document.querySelector('sf-editor').history('undo')); await p.waitForTimeout(300);
@@ -38,7 +53,7 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
   const first = /Строка выше|Row above/;
   r.ok = first.test(r.shiftF10) && /Строка ниже|Row below/.test(r.next) && r.end.startsWith('bar:') && r.end !== r.next && first.test(r.home)
     && r.tab === 'align' && r.shiftTab.startsWith('bar:') && r.escape === `cell:${r.caretBefore.split('@')[0]}` && r.caretAfter === r.caretBefore && r.barShown
-    && r.rowsAdded === 1 && r.afterAction.startsWith('cell:') && r.rowsAfterUndo === 0 && console_.length === 0;
+    && r.rowsAdded === 1 && r.alignChanged && r.alignEscape === r.escape && r.alignCaret === r.caretBefore && r.typedWhere && r.afterAction.startsWith('cell:') && r.rowsAfterUndo === 0 && console_.length === 0;
   if (!r.ok) bad++;
   console.log(JSON.stringify(r)); await b.close();
 }
