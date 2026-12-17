@@ -5276,15 +5276,19 @@ function caretAt(doc, element, x, y) {
     return range && element.contains(range.node) ? textOffset(element, range.node, range.offset) : "end";
 }
 
-/** The text node and offset at a text offset of element (the walk setCaret makes); the end when past it. */
-function textPoint(element, at) {
+/**
+ * The text node and offset at a text offset of element (the walk setCaret makes); the end when past it.
+ * At a boundary between two text nodes the point stays at the end of the earlier one, unless forward
+ * asks for the start of the next (the start of a range, so a range that begins a bold run begins in it).
+ */
+function textPoint(element, at, forward = false) {
     let left = Number(at) || 0;
     const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let last = null;
     while (walker.nextNode()) {
         last = walker.currentNode;
         const length = last.textContent.length;
-        if (left <= length) return {node: last, offset: left};
+        if (left < length || (left === length && !forward)) return {node: last, offset: left};
         left -= length;
     }
     return last ? {node: last, offset: last.textContent.length} : {node: element, offset: element.childNodes.length};
@@ -5294,8 +5298,9 @@ function textPoint(element, at) {
 function setTextSelection(element, anchor, focus) {
     const selection = element.ownerDocument.getSelection();
     if (!selection) return;
-    const from = textPoint(element, anchor);
-    const to = textPoint(element, focus);
+    const range = Number(anchor) !== Number(focus);
+    const from = textPoint(element, anchor, range && Number(anchor) < Number(focus));
+    const to = textPoint(element, focus, range && Number(focus) < Number(anchor));
     selection.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
 }
 

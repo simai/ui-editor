@@ -3,6 +3,12 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.5
+
+Desk note N5 on 1.16.4: a range that begins exactly where a bold run begins comes back beginning in the run.
+
+- A text offset at the boundary of two runs puts the start of a range in the later run and its end in the earlier one, so a letter typed over the range takes the run's format; a caret keeps the earlier run as before.
+
 ## Unreleased — 1.16.4
 
 Desk note on 1.16.1 round 2: Escape from the table bar puts back a range selected in the cell, not only its start.
