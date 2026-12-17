@@ -1973,6 +1973,7 @@ class SfEditor extends EditorElement {
             const started = this.model.startTyping(rawId);
             if (started.ok) {
                 this.activate(rawId, at);
+                this.holdCaret(at);
                 this.announce(rawId);
                 return;
             }
@@ -2804,6 +2805,27 @@ class SfEditor extends EditorElement {
         this.gutterId = this.model.place(id)?.node.id ?? "";
         this.refresh();
         this.placeOverlays();
+    }
+
+    /**
+     * The caret a press put stays in the text it started: WebKit's own
+     * selection for the press runs after pointerdown and can land in another
+     * element (a dimmed part's mark), leaving the session with no caret, so
+     * what is typed went nowhere. When the press ends, a caret outside the
+     * text is put back where the press landed; a selection made inside it is
+     * kept.
+     */
+    holdCaret(at) {
+        const element = this.sessionElement;
+        if (!element) return;
+        const doc = this.ownerDocument;
+        const put = () => {
+            if (this.sessionElement !== element || !element.isConnected) return;
+            const selection = doc.getSelection();
+            if (selection?.rangeCount && element.contains(selection.anchorNode)) return;
+            setCaret(element, at);
+        };
+        doc.addEventListener("pointerup", () => setTimeout(put), {once: true, capture: true});
     }
 
     /** Ends the typing session; the text is already in the Document. */
