@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.13.0",
+  "version": "1.15.0",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -135,11 +135,6 @@
         "type": "array",
         "default": null,
         "description": "The types the host's site prints: type names (content.table) and families (content.*). The catalogue, the slash menu, Markdown shortcuts, copies and columns offer and make only these; the page's frame (page, regions, section, area, paragraph) and the site's own blocks always stand. A block already on the page whose type is not listed is kept, saved as it is and marked as not shown on the site. Not set (null): every type, as before."
-      },
-      "inherited-blocks": {
-        "type": "object",
-        "default": null,
-        "description": "The blocks the page takes from its section or the whole site (1.13.0): they and all inside them are locked like the template, marked «Из раздела» / «Из сайта», and a press and the panel say where they are changed. Not set: nothing is locked this way."
       },
       "words": {
         "type": "object",
@@ -321,7 +316,7 @@
       }
     },
     "editTemplate": {
-      "summary": "Start (or end, on false) editing the site template: the header and footer of every page.",
+      "summary": "Start (or end, on false) editing the site template: its first part (header) becomes the one edited; on false the page's content is again.",
       "arguments": [
         {
           "name": "args",
@@ -340,6 +335,31 @@
       "returns": {
         "type": "object",
         "description": "{outcome: applied} or {outcome: refused, reason: rights}"
+      }
+    },
+    "editPart": {
+      "summary": "Make a part of the page (a Composition Region, by its id or name) the one edited; the others stay drawn, dimmed and locked (1.15.0).",
+      "arguments": [
+        {
+          "name": "args",
+          "type": "object",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "part": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "part"
+            ]
+          }
+        }
+      ],
+      "returns": {
+        "type": "object",
+        "description": "{outcome: applied} or {outcome: refused, reason: unknown | rights | section | site | locked | read-only}"
       }
     },
     "buildBlock": {
@@ -397,14 +417,15 @@
   },
   "events": {
     "change": {
-      "summary": "The page changed: {document, reason, scope, valid}. The host saves the document; scope template means the header or footer of every page. valid is false while the Document fails the SIMAI Framework check (a page that came in broken): the host keeps nothing then.",
+      "summary": "The page changed: {document, reason, scope, part, valid}. The host saves the document; scope template means a part of the site template (the header or footer of every page); part names the part (Composition Region) being edited, empty on a page without regions. valid is false while the Document fails the SIMAI Framework check (a page that came in broken): the host keeps nothing then.",
       "payload": {
         "type": "object",
         "required": [
           "document",
           "reason",
           "scope",
-          "valid"
+          "valid",
+          "part"
         ],
         "properties": {
           "document": {
@@ -421,6 +442,9 @@
           },
           "valid": {
             "type": "boolean"
+          },
+          "part": {
+            "type": "string"
           }
         },
         "additionalProperties": true
@@ -620,11 +644,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "5df31153cd0aebd3a991518cc47703fa25dc46a03c04484d43221124cbb976e7"
+        "sha256": "67ce42890588d509d4ec9a2c736ca1d23fcb8c2dcb33f5f970bb4daf91bced95"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
-        "sha256": "9c6778659d166ea7342457e643491f21a7c39db05297bfa49c91e15b3c1032b2"
+        "sha256": "d60db29a9c57c43b8b0d3b6f34e696ab92de15b2ba34ee56ef55f3d93f4277fc"
       },
       {
         "path": "src/smart/editor/js/catalogue.mjs",
@@ -632,7 +656,7 @@
       },
       {
         "path": "src/smart/editor/js/fields.mjs",
-        "sha256": "0b1f2410f64dae4d7217eac714357f838f149c46f61998c8ebf78b565dcf1b16"
+        "sha256": "965f29e8347df84e506c6779f1e95d1050991e969836bf787a22cbec38e93a53"
       },
       {
         "path": "src/smart/editor/js/composition.mjs",
@@ -648,11 +672,11 @@
       },
       {
         "path": "src/smart/editor/js/templates/default.js",
-        "sha256": "2547c98a11dcbe6885da8bac67f36f57b8c245f098f5e5167846d259ef8367a4"
+        "sha256": "6544936519928d599785b4e6af422bcad362a8bbaadd03e9bbe3283f0384a3db"
       },
       {
         "path": "src/smart/editor/js/templates/default.css",
-        "sha256": "7361ec5dea9b356def6c63f6825fb5c94b2442fecbc55a96f11dd91a99df90df"
+        "sha256": "4b66c2c2bbc2ab4b81d09100ff65737ad8eedb17845fbaab0b27d5324c26aede"
       },
       {
         "path": "src/smart/editor/rule.js",
@@ -660,19 +684,19 @@
       },
       {
         "path": "src/smart/editor/docs.md",
-        "sha256": "a36931e652ed80f7ccef6964705263a39e2f28babd26d3c9961663b2e21f92f1"
+        "sha256": "dbbb95e6759d63c4f7c92ae961d1e21b7b90dce71388510b68d180f1b73cfd04"
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "e5ab7d63493a9650c3b55d240e5e3ebec3ff50d6eacdb0b6fee36b3ba0b53377"
+        "sha256": "d7dadcf4153fa4b0a65ad3ced803130f32195b4d7910a5167e3467fc641e4a23"
       },
       {
         "path": "src/smart/editor/lang/en.json",
-        "sha256": "1a8b264b63246d56d930ccf8389872f4fd90b1b6e57f09dbd622a5212653fd55"
+        "sha256": "9f21c6f1c96f1098ea864bb1d5eeb324a073ac89b8eaf05191216b3353754068"
       },
       {
         "path": "src/smart/editor/lang/ru.json",
-        "sha256": "c44419ba5fd4a43419d18bd9c61c749bcb9b613092ef6d9d8072e727ed4b8209"
+        "sha256": "fdd6c5e3179134d8fccc4157429efb1db506138e7c5596772f15930ca11df98d"
       }
     ],
     "generated_runtime": []

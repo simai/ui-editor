@@ -153,7 +153,6 @@ function slotted(component, name) {
 
 function bar(component, view, w) {
     const model = view.model;
-    const template = view.hasTemplate && component.main.rights.template && !component.builder;
     const theme = component.main.theme;
     const themeName = theme?.label ?? theme?.name ?? "";
     return html`
@@ -171,10 +170,7 @@ function bar(component, view, w) {
                                 ?disabled=${!model.canUndo} @click=${() => component.history("undo")}></sf-button-icon>
                 <sf-button-icon class="sf-editor-redo" size="1/2" appearance="ghost" scheme="on-surface-variant" icon="redo" aria-label=${w("redo-label")} title=${`${w("redo-label")} (${keysText(KEYMAP.redo)})`}
                                 ?disabled=${!model.canRedo} @click=${() => component.history("redo")}></sf-button-icon>`}
-                ${template && !view.readOnly && (view.layout === "wide" || model.templateEditing) ? html`<sf-button class="sf-editor-template-toggle" size="1/3" appearance=${model.templateEditing ? "tonal" : "ghost"} scheme=${model.templateEditing ? "primary" : "on-surface-variant"}
-                        icon-start=${model.templateEditing ? "check" : ""} text=${w(model.templateEditing ? "template-done" : "template-edit")}
-                        @click=${() => component.toggleTemplate(!model.templateEditing)}></sf-button>` : nothing}
-                ${model.templateEditing ? html`<span class="sf-editor-badge">${w("template-badge")}</span>` : nothing}
+                ${partSwitch(component, view, w)}
             </div>
             <sf-segmented class="sf-editor-screens" size="1/2" appearance="track" plate="raised" aria-label=${w("screen-label")}
                              .items=${view.screens} .value=${component.screenName}
@@ -539,7 +535,7 @@ function toolbar(component, view, w) {
     const title = none ? w("gear-none", {block: component.typeLabel(component.model.node(node.id)?.type)}) : w("gear-label");
     return html`
         <div class="sf-editor-toolbar" role="region" aria-label=${w("toolbar-label")} ?hidden=${!show}>
-            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings" ?disabled=${none}
+            ${show ? html`<sf-button-icon class="sf-editor-gear" size="1/3" appearance="ghost" scheme="on-surface-variant" icon="settings" ?disabled=${none} focusable-disabled
                                           aria-label=${title} title=${title} aria-expanded=${component.quickFor === node.id ? "true" : "false"}
                                           @click=${() => component.onGear(node.id)}></sf-button-icon>` : nothing}
             ${show && component.quickFor === node.id ? quickFields(component, view, w) : nothing}
@@ -598,7 +594,33 @@ function tableBar(component, w) {
             <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
             ${button("row-remove", "delete_sweep")}
             ${button("column-remove", "remove_selection")}
+            ${alignGroup(component, focus.id, column, w, keep)}
         </div>`;
+}
+
+/**
+ * The caret's column alignment in the table bar (a value per column,
+ * core.runtime 1.88.0): start, centre, end as one choice among three, so an
+ * icon-only sf-segmented like the screen switch (owner decision C211: a choice
+ * of one among several is sf-segmented, pressed only for a toggle). Each
+ * segment is named by the side it stands for as the reader sees it (start is
+ * the right edge right to left). A press keeps the caret in its cell.
+ */
+function alignGroup(component, id, column, w, keep) {
+    const entry = component.columnForm(id).find((item) => item.choice && item.field.target === "align");
+    if (!entry || column >= entry.count) return nothing;
+    const side = (value) => (value === "center" ? "center" : (value === "start") !== component.isRtl ? "left" : "right");
+    const items = entry.field.choices.map((value) => ({value, label: w(`table-align-${side(value)}`), icon: `format_align_${side(value)}`, "icon-only": true}));
+    return html`
+        <span class="sf-editor-tablebar-sep" aria-hidden="true"></span>
+        <sf-segmented class="sf-editor-tablebar-align" size="1/3" appearance="track" aria-label=${w("table-align-label")}
+                      .items=${items} .value=${entry.shown[column]}
+                      @pointerdown=${keep} @mousedown=${keep}
+                      @change=${(event) => {
+                          event.stopPropagation();
+                          const value = event.detail?.value ?? event.currentTarget.value;
+                          if (value) component.tableAlign(id, entry.key, column, value);
+                      }}></sf-segmented>`;
 }
 
 /**
@@ -621,7 +643,7 @@ function itemBar(component, w, {docked = false} = {}) {
     const button = (op) => {
         const off = !item.can[op];
         const label = `${word(op)}${component.itemKeyHint(op, item)}`;
-        return html`<sf-button-icon size=${docked ? "1" : "1/3"} appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off}
+        return html`<sf-button-icon size=${docked ? "1" : "1/3"} appearance="ghost" scheme=${op === "remove" ? "error" : "on-surface-variant"} icon=${icons[op]} ?disabled=${off} focusable-disabled
             data-item-op=${op} aria-label=${off ? `${word(op)}: ${why(op)}` : label} title=${off ? `${word(op)}: ${why(op)}` : label}
             @pointerdown=${keep} @mousedown=${keep} @click=${(event) => (op === "kind" ? component.openKindMenu(item.id, event.currentTarget) : component.onItem(op))}></sf-button-icon>`;
     };
@@ -654,7 +676,7 @@ function itemAppend(component, w) {
     const label = off ? `${w("item-append", {item: noun})}: ${w("item-why-max", {item: noun})}` : w("item-append", {item: noun});
     return html`
         <div class="sf-editor-item-append" data-for=${item.ids.at(-1)} data-axis=${item.axis}>
-            <sf-button-icon size="1/3" appearance="outline" scheme="on-surface-variant" icon="add" ?disabled=${off} aria-label=${label} title=${label}
+            <sf-button-icon size="1/3" appearance="outline" scheme="on-surface-variant" icon="add" ?disabled=${off} focusable-disabled aria-label=${label} title=${label}
                             @pointerdown=${(event) => event.preventDefault()} @mousedown=${(event) => event.preventDefault()}
                             @click=${() => component.onItem("after", undefined, item.ids.at(-1))}></sf-button-icon>
         </div>`;
@@ -721,6 +743,31 @@ function refusedBar(view, w) {
 // ------------------------------------------------------------ the right panel
 
 /** The panel's head: the block's (or the page's) icon, its name and the section it belongs to. */
+/**
+ * The part switch (owner decision 2026-12-15): the page is edited one part
+ * (Composition Region) at a time. The bar names the part being edited; its
+ * menu lists the parts in reading order, those that cannot be edited here
+ * off with the reason. Only a page with two parts or more has it; a phone
+ * shows it while a part other than the page's content is edited.
+ */
+function partSwitch(component, view, w) {
+    const main = component.main;
+    if (component.builder || view.readOnly || component.model !== main) return nothing;
+    const parts = main.parts();
+    if (parts.length < 2) return nothing;
+    const current = main.currentPart();
+    const away = current && current.kind !== "page";
+    // Nothing to switch to (an author without the template right): no switch.
+    if (!away && !parts.some((part) => part.id !== current?.id && !main.partRefusal(part))) return nothing;
+    if (view.layout === "phone" && !away) return nothing;
+    const name = component.partName(current);
+    const badge = away ? (component.partOrigin(current) || (current.kind === "template" ? w("part-badge-template") : "")) : "";
+    return html`<sf-button class="sf-editor-part-switch" size="1/3" appearance=${away ? "tonal" : "ghost"} scheme=${away ? "primary" : "on-surface-variant"}
+                    icon-end="expand_more" text=${w("part-switch", {part: name})} aria-haspopup="menu" title=${w("part-switch-help")}
+                    @click=${(event) => component.openPartsMenu(event.currentTarget)}></sf-button>
+        ${badge ? html`<span class="sf-editor-badge">${badge}</span>` : nothing}`;
+}
+
 function panelHead(icon, title, sub) {
     return html`
         <div class="sf-editor-panel-head">
@@ -766,12 +813,11 @@ function right(component, view, w) {
     const tab = tabs.some((entry) => entry.id === component.rightTab) ? component.rightTab : "parameters";
     // A block the site does not print: said above its fields (printedTypes).
     const unprinted = component.model.unprinted(view.selected.id) ? html`<p class="sf-editor-note">${w("unprinted-note")}</p>` : nothing;
-    // The kind first (C170 2v, owner decision 2026-12-14): a content block shows
-    // records from a host source (it has bindings), a site block is built in the
-    // block builder, any other is a block; a block from the section or the site says so.
-    const bound = (component.model.node(view.selected.id)?.bindings ?? []).length > 0;
-    const kind = bound ? w("kind-content") : view.typeManifest?.composed ? w("site-block") : w("kind-block");
-    const locked = view.lock === "section" || view.lock === "site" ? w(`lock-mark-${view.lock}`) : view.lock ? w("locked") : "";
+    // Every block is just «Блок» (owner decision 2026-12-15: no kinds named here);
+    // a block from the section or the site still says so until the part switch.
+    const kind = w("kind-block");
+    const lockedPart = ["part", "section", "site", "locked"].includes(view.lock) ? component.model.partAt(view.selected.id) : null;
+    const locked = lockedPart ? [component.partName(lockedPart), component.partOrigin(lockedPart)].filter(Boolean).join(" · ") : view.lock ? w("locked") : "";
     const sub = [kind, view.sectionLabel, locked].filter(Boolean).join(" · ");
     return html`
         <aside class="sf-editor-right" aria-label=${w("right-label")}>
@@ -788,7 +834,9 @@ function right(component, view, w) {
             ${tab === "json" ? codeView(component, view, "json", w) : tab === "html" ? codeView(component, view, "html", w) : view.lock ? html`
                 <p class="sf-editor-locked-note" role="note"><sf-icon icon="lock" size="1/3"></sf-icon>${component.lockText(view.lock)}</p>
                 ${view.lock === "template" && component.main.rights.template ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("template-edit")}
-                        @click=${() => component.toggleTemplate(true)}></sf-button>` : nothing}` : tab === "data" ? dataPanel(component, view, w) : parameters(component, view, w)}
+                        @click=${() => component.toggleTemplate(true)}></sf-button>` : nothing}
+                ${view.lock === "part" && lockedPart && !component.main.partRefusal(lockedPart) ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${component.partEditText(lockedPart)}
+                        @click=${() => component.switchPart(lockedPart.id)}></sf-button>` : nothing}` : tab === "data" ? dataPanel(component, view, w) : parameters(component, view, w)}
         </aside>
     `;
 }
@@ -931,21 +979,59 @@ function parameters(component, view, w) {
                 </div>` : html`
                 <p class="sf-editor-hint">${variants.current ? w("variant-fixed", {name: component.word(variants.current.label_key)}) : w("variant-none")}</p>`}
         </section>` : nothing;
-    if (!view.form.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
+    // A table's weight per column is set here; its alignment in the table bar (core.runtime 1.88.0).
+    const weights = (view.columns ?? []).filter((entry) => !entry.choice);
+    if (!view.form.length && !weights.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
     const sets = [...new Set(view.form.map((field) => /^sf\.composition\.set_([a-z_]+)\./u.exec(String(field.label_key ?? ""))?.[1]).filter(Boolean))];
     return html`
         ${component.developerMode ? html`<p class="sf-editor-card sf-editor-sets"><sf-icon icon="link" size="1/2" aria-hidden="true"></sf-icon><span>${sets.length
             ? w("sets-note", {sets: sets.map((set) => w(`set-${set.replace(/_/gu, "-")}`)).join(" · ")})
             : w("sets-none")}</span></p>` : nothing}
         ${variantRow}
-        ${SECTIONS.map((id) => (bySection[id].length || (id === "extra" && modifiers)) ? html`
+        ${SECTIONS.map((id) => (bySection[id].length || (id === "content" && weights.length) || (id === "extra" && modifiers)) ? html`
             <section class="sf-editor-group sf-editor-fields" data-sf-density="compact" aria-labelledby=${`sf-editor-h-${id}`}>
                 <h3 class="sf-editor-heading" id=${`sf-editor-h-${id}`}>${w(`section-${id}`)}</h3>
                 ${bySection[id].map((field) => fieldRow(component, field, w))}
+                ${id === "content" ? weights.map((entry) => columnsRow(component, entry, w)) : nothing}
                 ${id === "extra" && modifiers ? modifiersRow(component, view, w) : nothing}
             </section>` : nothing)}
         ${view.form.some((field) => field.responsive) ? html`<p class="sf-editor-card"><sf-icon icon="devices" size="1/2" aria-hidden="true"></sf-icon><span>${w("screens-note", {screen: w(`screen-${component.screenName}`)})}</span></p>` : nothing}
         <p class="sf-editor-card sf-editor-origins" aria-label=${w("origins-label")}>${w("origins-note")}</p>
+    `;
+}
+
+/**
+ * A table's weight per column (its widths): one number per column, in the
+ * order the columns stand. Empty while nothing is set, each showing the
+ * equal share it stands for; a number set fills the others with what they
+ * stood for, so there is one per column. Reset takes them all out.
+ */
+function columnsRow(component, entry, w) {
+    const set = entry.set;
+    return html`
+        <div class="sf-editor-field sf-editor-columns-field" id=${`sf-editor-field-${entry.key}`} data-key=${entry.key} data-origin=${set ? "block" : "type"} role="group" aria-label=${entry.label}>
+            <div class="sf-editor-field-head">
+                <span class="sf-editor-field-label">${entry.label}</span>
+                <span class="sf-editor-origin" data-origin=${set ? "block" : "type"} data-own=${set ? "true" : "false"} title=${w(`origin-${set ? "block" : "type"}-help`)}><span class="sf-editor-origin-dot" aria-hidden="true"></span>${w(`origin-${set ? "block" : "type"}`)}</span>
+                ${set ? html`<sf-button class="sf-editor-reset" size="1/2" appearance="ghost" scheme="on-surface-variant" text=${w("reset")}
+                        aria-label=${w("reset-field", {name: entry.label})} @click=${() => component.onColumnReset(entry.blockId, entry.key)}></sf-button>` : nothing}
+            </div>
+            <div class="sf-editor-columns-values">
+                ${entry.values.map((value, column) => html`
+                    <span class="sf-editor-columns-name" aria-hidden="true">${w("column-number", {column: String(column + 1)})}</span>
+                    <sf-input class="sf-editor-control" size="1/2" inputmode="numeric"
+                              aria-label=${w("column-value", {name: entry.label, column: String(column + 1)})}
+                              placeholder=${String(entry.shown[column])} .value=${value === null ? "" : String(value)}
+                              @change=${(event) => {
+                                  event.stopPropagation();
+                                  const element = event.currentTarget;
+                                  const typed = String(event.detail?.value ?? element.value ?? "").trim();
+                                  if (typed) component.onColumnValue(entry.blockId, entry.key, column, typed, element);
+                              }}></sf-input>`)}
+            </div>
+            ${entry.help ? html`<span class="sf-editor-hint">${entry.help}</span>`
+                : entry.min !== undefined || entry.max !== undefined ? html`<span class="sf-editor-hint">${w("range-hint", {min: String(entry.min ?? ""), max: String(entry.max ?? "")})}</span>` : nothing}
+        </div>
     `;
 }
 

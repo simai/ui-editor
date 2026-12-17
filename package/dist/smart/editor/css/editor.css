@@ -1093,6 +1093,10 @@
   .sf-editor--template .sf-editor-page .sf-editor-locked {
     opacity: 0.35;
   }
+  /* Another part of the page (1.15.0): a press makes it the one edited. */
+  .sf-editor-page [data-sf-editor-lock=part] {
+    cursor: pointer;
+  }
   /* A block hidden on the screen being edited: faded, with a word. */
   .sf-editor-page .sf-editor-hidden-here {
     position: relative;
@@ -1311,6 +1315,17 @@
   }
   .sf-editor-item-append[hidden] {
     display: none;
+  }
+  /* A table's weight per column: one small number per column, in a wrapping row. */
+  .sf-editor-columns-values {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    grid-gap: var(--sf-space-1\/3) var(--sf-space-1\/2);
+    gap: var(--sf-space-1\/3) var(--sf-space-1\/2);
+  }
+  .sf-editor-columns-name {
+    color: var(--sf-on-surface-variant);
   }
   .sf-editor-tablebar-sep {
     align-self: stretch;
