@@ -4,10 +4,10 @@
 // by where it was made; the error lists those that fired within 50 ms of it.
 // DRAWER_RAF=1 defers sf-drawer's edge observer to the next frame, as the
 // editor's own observers already are.
-//   STAND=scenarios-1162 node docs/studies/round-1.16.2/ro-webkit.mjs
-//   DRAWER_RAF=1 STAND=scenarios-1162 node docs/studies/round-1.16.2/ro-webkit.mjs
+//   STAND_URL=<the stand's origin>/scenarios-1162 node docs/studies/round-1.16.2/ro-webkit.mjs
+//   DRAWER_RAF=1 STAND_URL=<the stand's origin>/scenarios-1162 node docs/studies/round-1.16.2/ro-webkit.mjs
 import {webkit} from 'playwright';
-const BASE = `https://ui-editor.test/${process.env.STAND || 'scenarios-1162'}/frame.html?s=levels`;
+const BASE = `${process.env.STAND_URL}/frame.html?s=levels`;
 const tally = {};
 for (let run = 0; run < 20; run++) {
   const browser = await webkit.launch();
