@@ -99,7 +99,21 @@ node scripts/run-first-paint.mjs check|gate <free> <set build>
 ```
 
 `<free>` is the `distr` of the released pair, `<set build>` the build output
-holding `smart/` (`wave-1/output/package/editor`). `scripts/gates.sh
+holding `smart/` (`wave-1/output/package/editor`).
+
+A change to the set also runs the screen's end-to-end checks against the new
+build, so a change of the set's interface cannot break the screen unseen (the
+train stopped 1.15.0 on a driver that still pressed a removed button). Build
+the screen (`node scripts/build-ui.mjs` at the root), put the set build's
+`smart/` at `dist/pkg/editor/smart` and the pair's `distr` at `dist/fw`, then:
+
+```bash
+node scripts/e2e-shell.mjs [--engine chrome|firefox|webkit]
+node scripts/e2e-one-editor.mjs [--engine chrome|firefox|webkit]
+```
+
+`--engine firefox` and `webkit` take Playwright's own builds
+(`PLAYWRIGHT_BROWSERS_PATH`); the default is the installed Chrome. `scripts/gates.sh
 <new workspace>` runs the whole chain over the commit at HEAD: two
 byte-identical builds, the receipt, the suite, the registry, the manifest
 and browser probes and the first paint. It reads the sibling checkouts

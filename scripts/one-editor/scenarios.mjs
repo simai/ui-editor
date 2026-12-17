@@ -322,19 +322,23 @@ export const scenarios = [
   },
   {
     id: 'S09',
-    name: 'The site template: dimmed with the page, changed only through «Изменить шаблон»',
+    name: 'The site template: dimmed with the page, changed only in its own edit',
     from: ['B: treat the site template (header and footer) as a separate, explicit edit', 'try: «Шапка и подвал бледнее — это шаблон»'],
+    // The template's own edit is «Изменить шаблон» in the prototype and the part
+    // switch (a press on the part) in sf-editor 1.15.0, one part at a time; what
+    // both keep is checked: the part opened is typed in, the page is not, and
+    // «Готово» locks it again.
     async run(d, check) {
       const header = await find(d, (n) => n.type === 'parts.header');
       const footer = await find(d, (n) => n.type === 'parts.footer');
       check('the template is stored as the site\'s', header.extensions?.template && footer.extensions?.template);
       check('the header and footer are drawn paler', (await d.dimmed(header.id)) && (await d.dimmed(footer.id)));
-      check('the template cannot be typed in on the page', !(await d.editable(footer.id)));
-      await d.editTemplate(header.id);
-      check('«Изменить шаблон» says the change reaches every page', await d.shows('на всех'));
+      check('the template cannot be typed in on the page', !(await d.editable(footer.id)) && !(await d.editable(header.id)));
+      await d.editTemplate(footer.id);
+      check('the template\'s edit says the change reaches every page', await d.shows('на всех'));
       check('in the template edit the footer is typed in and the page is not', (await d.editable(footer.id)) && !(await d.editable((await area(d)).paragraph.id)));
       await d.templateDone();
-      check('«Готово» locks the template again', !(await d.editable(footer.id)));
+      check('«Готово» locks the template again', !(await d.editable(footer.id)) && (await d.editable((await area(d)).paragraph.id)));
     },
   },
   {

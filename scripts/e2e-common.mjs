@@ -4,7 +4,7 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from 'playwright-core';
+import {chromium, firefox, webkit} from 'playwright-core';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,7 +23,10 @@ export async function startRun() {
   });
   const server = spawn(process.execPath, [join(ROOT, 'scripts/serve.mjs'), '--port', String(port)], {stdio: ['ignore', 'pipe', 'inherit']});
   await new Promise((resolve) => server.stdout.once('data', resolve));
-  const browser = await chromium.launch({executablePath: chrome, headless: true});
+  // --engine firefox|webkit runs the same checks in Playwright's own builds
+  // (PLAYWRIGHT_BROWSERS_PATH); the default is the installed Chrome.
+  const engine = argument('--engine', process.env.E2E_ENGINE || 'chrome');
+  const browser = engine === 'firefox' ? await firefox.launch({headless: true}) : engine === 'webkit' ? await webkit.launch({headless: true}) : engine === 'chromium' ? await chromium.launch({headless: true}) : await chromium.launch({executablePath: chrome, headless: true});
   const steps = [];
   return {
     origin: `http://127.0.0.1:${port}`,
