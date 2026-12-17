@@ -525,8 +525,13 @@ function driver(page, origin) {
           await page.locator('[role="option"]:visible', {hasText: exact(String(wanted))}).first().click();
         }
       } else {
-        await control.locator('input, textarea').first().fill(String(wanted));
-        await control.locator('input, textarea').first().press('Tab');
+        const field = control.locator('input, textarea').first();
+        await field.fill(String(wanted));
+        await field.press('Tab');
+        // Firefox on macOS tabs between text fields only: from the last one the
+        // focus goes to the browser's own bar, which a headless run has not, so
+        // it stays and the field never commits. A person's Tab leaves it.
+        if (await field.evaluate((element) => element.ownerDocument.activeElement === element)) await field.evaluate((element) => element.blur());
       }
       await settle(300);
     },
@@ -561,7 +566,8 @@ function driver(page, origin) {
     output: async (tab) => {
       const opened = () => page.evaluate(() => (document.querySelector('.sf-editor-output-body')?.getBoundingClientRect().width ?? 0) > 0);
       await page.locator(`${ed} .sf-editor-output-open button`).click();
-      await settle(400);
+      // The dialog opens in a few frames; a loaded run (Firefox) needs longer than 400 ms.
+      for (let waited = 0; waited < 3000 && !(await opened()); waited += 200) await settle(200);
       if (!(await opened())) throw new Error('«Результат» did not open the dialog');
       // sf-modal shows its content outside the editor's element.
       await page.locator(`.sf-editor-output-body sf-tabs sf-button[text="${tab}"] button`).first().click();

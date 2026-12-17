@@ -1801,12 +1801,18 @@ class SfEditor extends EditorElement {
         if (!bar || bar === this.watchedToolbar || typeof ResizeObserver !== "function") return;
         this.toolbarObserver?.disconnect();
         this.watchedToolbar = bar;
+        // Placed in the next frame, as the page's observer does: placing the bar
+        // inside the callback can change its size in the same frame, which
+        // WebKit reports as a ResizeObserver loop (a page error).
         this.toolbarObserver = new ResizeObserver(() => {
-            const canvas = this.canvasElement;
-            const box = canvas?.getBoundingClientRect();
-            this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
-            const gutter = this.querySelector(".sf-editor-gutter");
-            if (canvas && box) this.placeHint(gutter, this.blockElement(this.gutterId), canvas, box);
+            cancelAnimationFrame(this.toolbarFrame);
+            this.toolbarFrame = requestAnimationFrame(() => {
+                const canvas = this.canvasElement;
+                const box = canvas?.getBoundingClientRect();
+                this.placeToolbar(this.blockElement(this.chromeBlock()), canvas, box);
+                const gutter = this.querySelector(".sf-editor-gutter");
+                if (canvas && box) this.placeHint(gutter, this.blockElement(this.gutterId), canvas, box);
+            });
         });
         this.toolbarObserver.observe(bar);
     }
