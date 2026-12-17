@@ -10,6 +10,7 @@ Round 2 (desk return msg-9b52c2d7, B1): an edit of a part opened at its level is
 - The save line's buttons act on the session it speaks of: «Оставить мои», «Взять сохранённую» and «Сохранить ещё раз» go to the part's level while a part is edited there, not to the page. Taking the stored version draws the part as its level holds it.
 - Leaving a part edited at its level saves it at once (no waiting out the delay) and waits for the answer; the part is left only when nothing is unsaved. A conflict, a refusal or an unavailable storage keeps it open, says «изменения ещё не сохранены», and the line keeps its buttons; an unavailable storage tries again on its own. The same holds when another part opens at its level and for «Заменить только для этой страницы».
 - DocumentSession.flush(): saves what is pending now and waits for the answer, a save already on its way included.
+- `mode-change` is heard after the render that draws the mode: a listener reading the root class (`sf-editor--template`) finds it already agreeing (desk note).
 
 A part of the page is edited where it is stored (simai.document-port 1.1.0, origin-levels; owner yes 2026-12-16, q-39185304b9, as in the study ui-source docs/studies/document-port-origin-level). The port edition is accepted by the desk (round 2, ui-source 94ce2e7ad) and goes out with the next Framework pair; this round runs against it as the candidate.
 

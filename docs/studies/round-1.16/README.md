@@ -54,3 +54,11 @@ unavailable.
 On 1.16.0 the conflict and retry buttons acted on the page, the part stayed
 stuck in conflict or refusal; an unavailable or fast leave closed the part,
 dropped the edit and the line said «Сохранено».
+
+## Round 2: mode-change and the root class (desk note)
+
+`mode.mjs` now records `rootAtEvent`, whether the root carries
+`sf-editor--template` when a listener hears the event. On 1.16.0
+(`mode-1.16.0-red.jsonl`) it disagrees in all 15 events (5 per engine); on
+round 2 (`mode-r2.jsonl`) it agrees in all 15, the events themselves
+unchanged (none on first draw, none within a mode).
