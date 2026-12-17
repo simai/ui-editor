@@ -5,10 +5,10 @@
 // revision, leaving draws the page again, «Заменить только для этой
 // страницы» copies the footer into the page, and the two other choices
 // (no rights on the site; a theme preset) say why and show the safe link.
-//   STAND=scenarios-1160 node docs/studies/round-1.16/levels.mjs > levels.jsonl
+//   STAND_URL=<the stand's origin>/scenarios-1160 node docs/studies/round-1.16/levels.mjs > levels.jsonl
 import {chromium, firefox, webkit} from 'playwright';
 
-const BASE = `https://ui-editor.test/${process.env.STAND || 'scenarios-1160'}/frame.html?s=levels`;
+const BASE = `${process.env.STAND_URL}/frame.html?s=levels`;
 const editor = 'sf-editor';
 const menu = (p) => p.evaluate(() => (document.querySelector('sf-editor .sf-editor-menu')?.entries ?? []).map((e) => `${e.text}${e.disabled ? ' (off: ' + e.caption + ')' : e.caption ? ' (' + e.caption + ')' : ''}${e.current ? ' *' : ''}`));
 const live = (p) => p.evaluate(() => document.querySelector('sf-editor .sf-editor-live')?.textContent.trim() ?? '');

@@ -6,10 +6,10 @@
 // unavailable), then the stand's host answers again. Each case checks that
 // the part is not left with its edit unsaved, that the save line's buttons act
 // on the part's level, and that the edit reaches the site.
-//   STAND=scenarios-1160 node docs/studies/round-1.16/levels-save.mjs > levels-save.jsonl
+//   STAND_URL=<the stand's origin>/scenarios-1160 node docs/studies/round-1.16/levels-save.mjs > levels-save.jsonl
 import {chromium, firefox, webkit} from 'playwright';
 
-const BASE = `https://ui-editor.test/${process.env.STAND || 'scenarios-1160'}/frame.html?s=levels`;
+const BASE = `${process.env.STAND_URL}/frame.html?s=levels`;
 const TYPED = ' · пн–пт';
 const look = (p) => p.evaluate((typed) => {
   const e = document.querySelector('sf-editor');
