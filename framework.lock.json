@@ -3,7 +3,7 @@
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
   "pair": "ui-ed1ebcc48f9f",
-  "pinned_on": "2026-12-17",
+  "pinned_on": "2026-12-18",
   "ui": {
     "repository": "simai/ui",
     "commit": "ed1ebcc48f9f820d16bc6a48b3b450d37f88b659",
@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-9d688bef1504",
-    "version": "1.16.2",
+    "release": "editor-d63ff17ee9cf",
+    "version": "1.16.4",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "9d688bef15048465282d61184852f8dd013b06ef"
+      "commit": "d63ff17ee9cfd1fb394a831a7e706a4da9c7436e"
     },
-    "release_lock": "contracts/releases/editor-9d688bef1504.lock.json",
+    "release_lock": "contracts/releases/editor-d63ff17ee9cf.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "0161abc6a3ea3bf9f43462d653558c979ff446388f17b5cea29c5f5d427c8615",
+    "receipt_sha256": "8b22028213dbe24a8261eab5931987bcaa131d58bfdb0dd44f74384fe0dab3c8",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-9d688bef1504",
+      "pinned_on": "2026-12-17",
+      "replaced_on": "2026-12-18",
+      "why": "editor 1.16.4 (editor-d63ff17ee9cf) over the same pair ui-ed1ebcc48f9f: carries 1.16.3 (an unavailable storage offers Save-again, a leave asks it again at once, a leave during a save waits for it); Escape from the table bar puts back a selected range with its direction"
+    },
     {
       "pair": "ui-ed1ebcc48f9f",
       "npm": "5.20261215.246",
