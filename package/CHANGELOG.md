@@ -3,6 +3,21 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.4
+
+Desk note on 1.16.1 round 2: Escape from the table bar puts back a range selected in the cell, not only its start.
+
+- The selection is kept as the text offsets of its anchor and focus in the cell, its direction included, and put back after an alignment change that redraws the cell.
+
+## Unreleased — 1.16.3
+
+Desk remark on 1.16.0 round 2: an unavailable storage no longer keeps the person in a part edited at its level for the host's retry delay.
+
+- «Сохранить ещё раз» is offered while the storage is unavailable, as after a refusal, and saves now.
+- Leaving the part asks the storage once more at once instead of waiting out its `retry_after`; still unavailable, the part stays open with the edit and the scheduled retry.
+
+- Round 2 (desk return): a leave while a save is on its way waits for it and is decided by its answer; unavailable stops there. Two quick leaves no longer send four requests in a row.
+
 ## 1.16.2 — 2026-12-17
 
 `sf-editor` 1.16.2 (head a57da66: 1.16.2 97731c9 accepted by the

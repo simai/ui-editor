@@ -375,3 +375,69 @@ test("flush saves what is pending now, without the delay, and says whether nothi
         assert.notEqual(session.state, "ready");
     }
 });
+
+test("an unavailable storage is asked again now by flush and retry, not after its retry_after (1.16.3)", async () => {
+    const host = memoryHost();
+    const timers = clock();
+    const session = new DocumentSession(host, {timers, key});
+    await session.load();
+    host.mode = "unavailable";
+    session.edit("ru", doc("мой"));
+    await timers.run();
+    assert.equal(session.state, "unavailable");
+    const saves = () => host.sent.filter((one) => one.intent === "document.save").length;
+    const before = saves();
+    // still unavailable: one more ask now, the input kept, the scheduled retry kept
+    assert.equal(await session.flush(), false);
+    assert.equal(saves(), before + 1, "flush asks the storage once more now");
+    assert.equal(session.state, "unavailable");
+    assert.deepEqual(session.pending, {ru: doc("мой")});
+    assert.equal(timers.waiting.length, 1, "the host's retry stays scheduled");
+    // back: flush saves at once
+    host.mode = null;
+    assert.equal(await session.flush(), true);
+    assert.deepEqual(host.store.values.ru, doc("мой"));
+    // retry() from unavailable saves now too
+    host.mode = "unavailable";
+    session.edit("ru", doc("ещё"));
+    await timers.run();
+    assert.equal(session.state, "unavailable");
+    host.mode = null;
+    await session.retry();
+    assert.equal(session.state, "ready");
+    assert.deepEqual(host.store.values.ru, doc("ещё"));
+});
+
+test("two flush() calls during one unavailable request ask no more: each decides by the answer it waited on (1.16.3 round 2)", async () => {
+    const host = memoryHost();
+    const timers = clock();
+    const session = new DocumentSession(host, {timers, key});
+    await session.load();
+    // The storage answers unavailable, each answer held until released.
+    const held = [];
+    const send = host.send.bind(host);
+    host.send = (intent, payload) => intent !== "document.save" ? send(intent, payload)
+        : new Promise((resolve) => held.push(() => { host.sent.push({intent, payload}); resolve({answer: "unavailable", reason: "storage-unavailable", retry_after: 120}); }));
+    session.edit("ru", doc("мой"));
+    const first = session.save();
+    assert.equal(held.length, 1, "one request on its way");
+    const one = session.flush();
+    const two = session.flush();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(held.length, 1, "the flushes wait for it, they send nothing yet");
+    held[0]();
+    await first;
+    // Settled within a few turns, or a flush has sent a request of its own and waits on it.
+    const settled = await Promise.race([Promise.all([one, two]), new Promise((resolve) => setTimeout(() => resolve("waiting"), 50))]);
+    assert.equal(held.length, 1, "no request after the unavailable answer they waited on");
+    assert.deepEqual(settled, [false, false]);
+    assert.equal(session.state, "unavailable");
+    assert.deepEqual(session.pending, {ru: doc("мой")});
+    // With nothing on its way, one flush asks once.
+    const three = session.flush();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(held.length, 2);
+    held[1]();
+    assert.equal(await three, false);
+    assert.equal(held.length, 2);
+});

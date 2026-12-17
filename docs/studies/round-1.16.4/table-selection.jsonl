@@ -1,0 +1,12 @@
+{"engine":"chromium","dir":"ltr","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"chromium","dir":"ltr","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"chromium","dir":"rtl","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"chromium","dir":"rtl","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"firefox","dir":"ltr","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"firefox","dir":"ltr","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"firefox","dir":"rtl","change":false,"before":"rows.0.1:0>2:Це","alignChanged":false,"after":"rows.0.1:0>2:Це","typed":"Жна","replaced":true,"console":[],"ok":true}
+{"engine":"firefox","dir":"rtl","change":true,"before":"rows.0.1:0>2:Це","alignChanged":true,"after":"rows.0.1:0>2:Це","typed":"Жна","replaced":true,"console":[],"ok":true}
+{"engine":"webkit","dir":"ltr","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"webkit","dir":"ltr","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}
+{"engine":"webkit","dir":"rtl","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":["pageerror: ResizeObserver loop completed with undelivered notifications."],"ok":false}
+{"engine":"webkit","dir":"rtl","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:4>2:на","typed":"ЦеЖ","replaced":true,"console":[],"ok":true}

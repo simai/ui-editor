@@ -313,19 +313,27 @@ export class DocumentSession {
      * Saves what is pending now, without the delay, and waits for the answer
      * (a save already on its way included): whether nothing is left unsaved.
      * A conflict, a refusal or an unavailable storage leaves it unsaved.
+     * An unavailable storage is asked once more now, not after its
+     * retry_after (1.16.3): leaving does not wait out the host's delay.
      */
     async flush() {
         for (let round = 0; round < 4 && !this.closed; round += 1) {
+            // A request already on its way is waited for, and its answer
+            // decides: unavailable stops here, with no request of this call's
+            // own (desk return on 1.16.3: two leaves at once asked four times).
             if (this.sending) {
-                await this.sending;
+                const answer = await this.sending;
+                if (answer?.answer === "unavailable") break;
                 continue;
             }
-            if (!this.pending || this.state !== "pending") break;
+            if (!this.pending || !["pending", "unavailable"].includes(this.state)) break;
             if (this.timer) {
                 this.timers.clearTimeout(this.timer);
                 this.timer = null;
             }
-            await this.save();
+            const answer = await this.save();
+            // Unavailable again: the scheduled retry stays; the caller hears it is unsaved.
+            if (answer?.answer === "unavailable") break;
         }
         return this.settled;
     }
