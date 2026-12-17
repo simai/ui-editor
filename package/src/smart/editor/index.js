@@ -1226,16 +1226,36 @@ class SfEditor extends EditorElement {
         };
     }
 
+    // The save line's buttons act on the session it speaks of: the part's
+    // level while a part is edited there (port 1.1.0), else the page.
     keepMine() {
-        return this.documentSession?.keepMine();
+        return (this.levelPart?.session ?? this.documentSession)?.keepMine();
     }
 
     takeTheirs() {
-        return this.documentSession?.takeTheirs();
+        const level = this.levelPart;
+        if (!level) return this.documentSession?.takeTheirs();
+        if (!level.session.takeTheirs()) return false;
+        // The part shows what its level holds now; the rest of the page stays.
+        const value = level.session.valueOf(this.documentLanguage);
+        const from = value ? findArea(value, level.name) : null;
+        const shown = structuredClone(this.main.doc);
+        const into = findArea(shown, level.name);
+        if (from && into) {
+            into.props = structuredClone(from.props ?? {});
+            into.slots = structuredClone(from.slots ?? {});
+            this.finishSession(false);
+            this.main.setDocument(shown);
+            this.main.setPart(level.id);
+            this.sent = JSON.stringify(this.main.doc);
+            this.redraw();
+        }
+        this.say(this.sfWord("save-taken"));
+        return true;
     }
 
     retrySave() {
-        return this.documentSession?.retry();
+        return (this.levelPart?.session ?? this.documentSession)?.retry();
     }
 
     /** The host's upload, beside the port: {upload(file) -> Promise<answer>, url(ref) -> address}, or null. */
@@ -4315,9 +4335,11 @@ class SfEditor extends EditorElement {
         // A part from another level the reader may save opens there first (port 1.1.0).
         if (part?.kind === "inherited" && this.partOpenable(part) && this.levelPart?.id !== part.id) return {ok: true, pending: this.openPart(part)};
         const level = this.levelPart;
-        if (level && level.id !== id && level.session.pending && ["conflict", "refused", "failed"].includes(level.session.state)) {
-            this.say(this.sfWord("part-unsaved", {vars: {part: level.word}}));
-            return {ok: false, reason: "unsaved"};
+        // Leaving a part edited at its level waits for its save's answer: a
+        // conflict, a refusal or an unavailable storage keeps it open.
+        if (level && level.id !== id && !level.session.settled) {
+            this.finishSession(false);
+            return {ok: true, pending: this.leaveLevel(id)};
         }
         this.finishSession(false);
         const result = this.main.setPart(id);
@@ -4409,7 +4431,10 @@ class SfEditor extends EditorElement {
             level.close();
             return {ok: false, reason: "unknown"};
         }
-        await this.closeLevel();
+        if (!(await this.closeLevel())) {
+            level.close();
+            return {ok: false, reason: "unsaved"};
+        }
         this.levelPart = {id: part.id, name: part.name, word, session: level, revision: level.revision, pages: level.opened?.pages ?? null};
         level.subscribe(() => {
             if (this.levelPart?.session === level) this.requestComponentUpdate?.("state");
@@ -4430,17 +4455,42 @@ class SfEditor extends EditorElement {
         return {ok: false, reason: reason ?? ""};
     }
 
-    /** Leaves the part edited at its level: what it holds is saved, and the page is loaded again to show it. */
+    /** Saves the part edited at its level now and goes to the part asked for only when nothing is left unsaved. */
+    async leaveLevel(id) {
+        const level = this.levelPart;
+        const saved = level ? await level.session.flush() : true;
+        if (this.levelPart !== level) return {ok: false, reason: "unknown"};
+        if (!saved) {
+            this.say(this.sfWord("part-unsaved", {vars: {part: level.word}}));
+            this.requestComponentUpdate?.("state");
+            return {ok: false, reason: "unsaved"};
+        }
+        return this.switchPart(id);
+    }
+
+    /**
+     * Leaves the part edited at its level: what it holds is saved, and the
+     * page is loaded again to show it. Whether it was left: a save that does
+     * not go through keeps the part open, its edit and the line's buttons.
+     */
     async closeLevel() {
         const open = this.levelPart;
-        if (!open) return;
-        this.levelPart = null;
+        if (!open) return true;
         const level = open.session;
-        if (level.pending && !level.flight) await level.save();
+        if (!(await level.flush())) {
+            if (this.levelPart === open) {
+                this.say(this.sfWord("part-unsaved", {vars: {part: open.word}}));
+                this.requestComponentUpdate?.("state");
+            }
+            return false;
+        }
+        if (this.levelPart !== open) return true;
+        this.levelPart = null;
         const moved = level.revision !== open.revision;
         level.close();
         // The level's save does not move the page's revision: a load draws the page with it (port 1.1.0).
         if (moved && !this.levelPart) await this.documentSession?.load();
+        return true;
     }
 
     /** Drops a level session without saving (another port is connected). */
@@ -4460,7 +4510,7 @@ class SfEditor extends EditorElement {
         this.finishSession(false);
         // The part open at its level is left first: what it holds is saved there, and the page drawn again.
         if (this.levelPart) {
-            await this.closeLevel();
+            if (!(await this.closeLevel())) return {ok: false, reason: "unsaved"};
             part = this.main.parts().find((entry) => entry.name === part.name);
             if (!this.canReplacePart(part)) return {ok: false, reason: "unknown"};
         }
