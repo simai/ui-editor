@@ -57,7 +57,7 @@ On the prototype:
 | S06 | Parameters: each value names its origin (тип, тема, вариант, этот блок, экран); «сбросить» returns the inherited one; a phone value leaves the desktop's; the HTML prints `grid-col-1 md:grid-col-2` | B, «Попробуйте» 4 |
 | S07 | Data: the host's source, another source fills the same cards, the host's field mapping, the binding in the Document, «Пусто» and «Ошибка» inside the block, the pagination bound to the list | B, «Попробуйте» 3 |
 | S08 | Block builder: a site block from a section, the author's one exposed parameter, the instance stored as type, version and what differs, a change reaching the instance with the author's text kept | B, «Попробуйте» 6 |
-| S09 | The site template: dimmed, locked on the page, typed in only after «Изменить шаблон», locked again by «Готово» | B, «Попробуйте» 2 |
+| S09 | The site template: dimmed, locked on the page, typed in only in its own edit («Изменить шаблон» in the prototype; a press on the part, one part at a time, in sf-editor 1.15.0), locked again by «Готово» (the part switch back on the content) | B, «Попробуйте» 2 |
 | S10 | Rights from the host: no role switch; an author types in text areas, the rest is locked, the + only inside areas, a click on a locked part says who changes it | B, «Попробуйте» 1 |
 | S11 | Named places: the split hero's picture is a block of its own, removed, and its empty place offers «Картинка или видео» | Part A 5, «Попробуйте» 5 |
 | S12 | The theme is the site's: the page names it and links to the site's settings; the theme's default reaches a section, and a value set in a block stays | B, «Попробуйте» 7 |
