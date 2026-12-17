@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-2da0aa94e10c",
-    "version": "1.15.0",
+    "release": "editor-d96f5c8960eb",
+    "version": "1.16.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "2da0aa94e10c74339af32f384989afe064046ddb"
+      "commit": "d96f5c8960eb4b8716099415cc9dba87c9d194ec"
     },
-    "release_lock": "contracts/releases/editor-2da0aa94e10c.lock.json",
+    "release_lock": "contracts/releases/editor-d96f5c8960eb.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "64a51a324d17bf729e881b29eba5b5c423a3a736378f613bf165d654bab01f50",
+    "receipt_sha256": "8e9dd3d1969e2d7a3646190b87f94b2e6c5e47c5ad977f7a0fb5e406c4c0bea7",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-2da0aa94e10c",
+      "pinned_on": "2026-12-17",
+      "replaced_on": "2026-12-17",
+      "why": "editor 1.16.0 (editor-d96f5c8960eb) over the same pair ui-ed1ebcc48f9f: a part of the page edited where it is stored (simai.document-port 1.1.0 origin-levels, with a host that declares it), saves at the level kept until they go through, sf-editor-mode-change"
+    },
     {
       "pair": "ui-ed1ebcc48f9f",
       "npm": "5.20261215.246",
