@@ -16,6 +16,8 @@ Desk remark on 1.16.0 round 2: an unavailable storage no longer keeps the person
 - «Сохранить ещё раз» is offered while the storage is unavailable, as after a refusal, and saves now.
 - Leaving the part asks the storage once more at once instead of waiting out its `retry_after`; still unavailable, the part stays open with the edit and the scheduled retry.
 
+- Round 2 (desk return): a leave while a save is on its way waits for it and is decided by its answer; unavailable stops there. Two quick leaves no longer send four requests in a row.
+
 ## Unreleased — 1.16.2
 
 The screen's end-to-end checks in Firefox and WebKit (first run there in 1.15.0, docs/studies/round-1.15/shell-e2e.md):
