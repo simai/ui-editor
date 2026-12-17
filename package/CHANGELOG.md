@@ -3,13 +3,21 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.16.4
+## 1.16.4 — 2026-12-18
+
+`sf-editor` 1.16.4 (head 234d720: 1.16.4 4bdd01f accepted by the
+acceptance desk, with 1.16.3 round 2 28e1343 accepted), released over
+the SIMAI Framework pair `ui-ed1ebcc48f9f` (group build 35;
+ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.16.2; a patch that carries 1.16.3. The set
+needs core.runtime 1.88.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-18-editor-1.16.4-release`.
 
 Desk note on 1.16.1 round 2: Escape from the table bar puts back a range selected in the cell, not only its start.
 
 - The selection is kept as the text offsets of its anchor and focus in the cell, its direction included, and put back after an alignment change that redraws the cell.
 
-## Unreleased — 1.16.3
+## 1.16.3 — 2026-12-18, released in 1.16.4
 
 Desk remark on 1.16.0 round 2: an unavailable storage no longer keeps the person in a part edited at its level for the host's retry delay.
 
