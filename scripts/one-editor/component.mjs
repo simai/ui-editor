@@ -591,14 +591,34 @@ function driver(page, origin) {
       await page.evaluate((wanted) => globalThis.uiEditor.host.setTheme(wanted === 'компактная' ? 'compact' : 'default'), theme);
       await settle(300);
     },
-    /** The template's explicit edit: «Изменить шаблон» in the bar, then «Готово». */
+    /**
+     * The template's own edit. Up to sf-editor 1.14 «Изменить шаблон» in the
+     * bar on a chosen template part, then «Готово»; from 1.15.0 (a page from
+     * parts, one part edited at a time) a press on the dimmed template part
+     * makes it the part edited, and «Готово» is the part switch back on the
+     * page's content. The driver takes whichever the build draws.
+     */
     editTemplate: async (id) => {
-      await d.choose(id);
-      await page.locator(`${ed} .sf-editor-bar-start sf-button`, {hasText: 'Изменить шаблон'}).locator('button').click();
+      const switcher = page.locator(`${ed} .sf-editor-part-switch`);
+      if (!(await switcher.count())) {
+        await d.choose(id);
+        await page.locator(`${ed} .sf-editor-bar-start sf-button`, {hasText: 'Изменить шаблон'}).locator('button').click();
+        await settle();
+        return;
+      }
+      await reveal(block(id));
+      await block(id).click();
       await settle();
     },
     templateDone: async () => {
-      await page.locator(`${ed} .sf-editor-bar-start sf-button`).filter({hasText: 'Готово'}).locator('button').click();
+      const switcher = page.locator(`${ed} .sf-editor-part-switch`);
+      if (!(await switcher.count())) {
+        await page.locator(`${ed} .sf-editor-bar-start sf-button`).filter({hasText: 'Готово'}).locator('button').click();
+        await settle();
+        return;
+      }
+      await switcher.locator('button').click();
+      await page.locator(`${ed} .sf-editor-menu [role="menuitem"]`, {hasText: 'Содержимое'}).first().click();
       await settle();
     },
     builder: () => model((editor) => (editor.builder ? {name: editor.builder.name ?? '', root: editor.builder.from ?? editor.builder.root ?? editor.model.selected ?? null} : null)),
@@ -637,7 +657,8 @@ function driver(page, origin) {
     classes: (id) => block(id).evaluate((element) => [...element.classList]),
     roleSwitch: () => page.locator('[aria-label*="Роль"], [data-role-switch]').count().then(Boolean),
     faded: (id) => block(id).evaluate((element) => Boolean(element.closest('.sf-editor-hidden-here'))),
-    dimmed: (id) => model((editor, wanted) => editor.model.lockOf(wanted) === 'template', id),
+    /** Drawn paler: a template part while the page is edited (1.15.0: any part not being edited, lock «part»). */
+    dimmed: (id) => model((editor, wanted) => ['template', 'part'].includes(editor.model.lockOf(wanted)), id),
     /** The variants shown in the library or the catalogue: entries of a type's variant. */
     variants: () => page.evaluate(() => [
       ...[...document.querySelectorAll('#page-editor .sf-editor-left .sf-editor-variant')].map((item) => item.querySelector('.sf-editor-item-name')?.getAttribute('text')),
