@@ -124,8 +124,11 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
     'long-leave': () => r.after.level === 'unavailable' && r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
     // «Сохранить ещё раз» is offered while unavailable and saves now.
     'long-button': () => r.after.retryButton && r.press !== 'missing' && r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
-    // Two leaves while a request is on its way ask nothing more and settle with it.
-    'double-leave': () => r.inFlight && r.extraSaves === 0 && r.leaves.every((x) => x === 'unsaved') && r.leavesTook < 2000 && !/Сохраняем/.test(r.lineAfter) && r.press !== 'missing' && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
+    // Two leaves 0.6 s apart while a request is on its way: the first waits
+    // for it and stops on its answer; the second, if that answer has come,
+    // asks once (one request per press). Never a chain: at most one request,
+    // settled within the storage's one second.
+    'double-leave': () => r.inFlight && r.extraSaves <= 1 && r.leaves.every((x) => x === 'unsaved') && r.leavesTook < 2000 && !/Сохраняем/.test(r.lineAfter) && r.press !== 'missing' && r.leave2 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1,
     'fast-ok': () => r.leave1 === 'left' && r.end.siteHas && Number(r.end.site) === site0 + 1 && r.end.shownHas,
     'fast-refused': () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas,
     'fast-unavailable': () => r.leave1 === 'unsaved' && r.held.open && r.held.pending && r.leave2 === 'left' && r.end.siteHas,
