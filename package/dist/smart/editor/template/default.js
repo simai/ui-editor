@@ -758,10 +758,13 @@ function partSwitch(component, view, w) {
     const current = main.currentPart();
     const away = current && current.kind !== "page";
     // Nothing to switch to (an author without the template right): no switch.
-    if (!away && !parts.some((part) => part.id !== current?.id && !main.partRefusal(part))) return nothing;
+    // With origin levels (port 1.1.0) the switch stays: its menu says where each part changes and who, and offers «replace for this page».
+    if (!away && !parts.some((part) => part.id !== current?.id && (!main.partRefusal(part) || component.partLevel(part) || component.canReplacePart(part)))) return nothing;
     if (view.layout === "phone" && !away) return nothing;
     const name = component.partName(current);
-    const badge = away ? (component.partOrigin(current) || (current.kind === "template" ? w("part-badge-template") : "")) : "";
+    // A part edited at its level says how many pages the change reaches (port 1.1.0 reach).
+    const pages = away && component.levelPart?.id === current.id ? component.levelPart.pages : null;
+    const badge = away ? (pages > 1 ? w("part-reach-badge", {count: pages}) : component.partOrigin(current) || (current.kind === "template" ? w("part-badge-template") : "")) : "";
     return html`<sf-button class="sf-editor-part-switch" size="1/3" appearance=${away ? "tonal" : "ghost"} scheme=${away ? "primary" : "on-surface-variant"}
                     icon-end="expand_more" text=${w("part-switch", {part: name})} aria-haspopup="menu" title=${w("part-switch-help")}
                     @click=${(event) => component.openPartsMenu(event.currentTarget)}></sf-button>
@@ -832,11 +835,14 @@ function right(component, view, w) {
                          component.setRightTab(String(event.detail?.selected ?? "parameters"));
                      }}></sf-tabs>
             ${tab === "json" ? codeView(component, view, "json", w) : tab === "html" ? codeView(component, view, "html", w) : view.lock ? html`
-                <p class="sf-editor-locked-note" role="note"><sf-icon icon="lock" size="1/3"></sf-icon>${component.lockText(view.lock)}</p>
+                <p class="sf-editor-locked-note" role="note"><sf-icon icon="lock" size="1/3"></sf-icon>${lockedPart ? component.partLockText(lockedPart, view.lock) : component.lockText(view.lock)}</p>
                 ${view.lock === "template" && component.main.rights.template ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${w("template-edit")}
                         @click=${() => component.toggleTemplate(true)}></sf-button>` : nothing}
                 ${view.lock === "part" && lockedPart && !component.main.partRefusal(lockedPart) ? html`<sf-button size="1/2" appearance="outline" scheme="on-surface" text=${component.partEditText(lockedPart)}
-                        @click=${() => component.switchPart(lockedPart.id)}></sf-button>` : nothing}` : tab === "data" ? dataPanel(component, view, w) : parameters(component, view, w)}
+                        @click=${() => component.switchPart(lockedPart.id)}></sf-button>` : nothing}
+                ${lockedPart && component.canReplacePart(lockedPart) ? html`<sf-button size="1/2" appearance="ghost" scheme="on-surface" text=${w("part-replace")}
+                        title=${w("part-replace-help")} @click=${() => component.replacePart(lockedPart.id)}></sf-button>` : nothing}
+                ${lockedPart && component.partLevelHref(lockedPart) ? html`<a class="sf-editor-link" href=${component.partLevelHref(lockedPart)} target="_top">${w("part-level-link")}</a>` : nothing}` : tab === "data" ? dataPanel(component, view, w) : parameters(component, view, w)}
         </aside>
     `;
 }
