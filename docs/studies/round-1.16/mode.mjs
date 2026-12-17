@@ -5,10 +5,10 @@
 // when the content does again; nothing when the part changes within a mode.
 // Round 2 (desk note): rootAtEvent, the root class as a listener reads it
 // when the event arrives, agrees with the mode the event names.
-//   STAND=scenarios-1160 node docs/studies/round-1.16/mode.mjs > mode.jsonl
+//   STAND_URL=<the stand's origin>/scenarios-1160 node docs/studies/round-1.16/mode.mjs > mode.jsonl
 import {chromium, firefox, webkit} from 'playwright';
 
-const URL = `https://ui-editor.test/${process.env.STAND || 'scenarios-1160'}/frame.html?s=parts&opt=template`;
+const URL = `${process.env.STAND_URL}/frame.html?s=parts&opt=template`;
 for (const [name, engine] of Object.entries({chromium, firefox, webkit})) {
   const browser = await engine.launch();
   const page = await (await browser.newContext({viewport: {width: 1440, height: 900}, ignoreHTTPSErrors: true})).newPage();
