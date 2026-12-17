@@ -248,8 +248,11 @@ export class DocumentSession {
         if (replace) payload.replace = replace;
         this.set("saving");
         this.flight = payload;
-        const answer = await this.send("document.save", payload);
+        const sending = this.send("document.save", payload);
+        this.sending = sending;
+        const answer = await sending;
         this.flight = null;
+        this.sending = null;
         if (this.closed) return answer;
         const changedMeanwhile = this.pending !== values;
         if (answer.answer === "applied") {
@@ -304,6 +307,27 @@ export class DocumentSession {
         this.refusal = answer;
         this.set("refused", answer.reason ?? "");
         return answer;
+    }
+
+    /**
+     * Saves what is pending now, without the delay, and waits for the answer
+     * (a save already on its way included): whether nothing is left unsaved.
+     * A conflict, a refusal or an unavailable storage leaves it unsaved.
+     */
+    async flush() {
+        for (let round = 0; round < 4 && !this.closed; round += 1) {
+            if (this.sending) {
+                await this.sending;
+                continue;
+            }
+            if (!this.pending || this.state !== "pending") break;
+            if (this.timer) {
+                this.timers.clearTimeout(this.timer);
+                this.timer = null;
+            }
+            await this.save();
+        }
+        return this.settled;
     }
 
     /** Repeats the pending save now (after sign-in, or a refusal the person dealt with). */
