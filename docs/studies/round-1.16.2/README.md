@@ -34,5 +34,7 @@ next frame) and sf-drawer's edge observer, whose callback runs
 `onPanelScroll()` and `placeCloseOnAxis()` in the same frame. With the
 drawer as shipped 3 of 20 WebKit runs raise the error; with that callback
 deferred to the next frame (`DRAWER_RAF=1`) 0 of 20. The fix belongs to
-sf-drawer in the Framework and was ordered through the coordinator; the set
-will pin the release that carries it.
+sf-drawer in the Framework: the coordinator answered that sf-drawer 1.22.7
+(desk-accepted, with the train for the next pair) defers exactly this
+observer; the WebKit red on the levels flow should go once the set pins the
+pair that carries it.
