@@ -3,6 +3,20 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.2
+
+The screen's end-to-end checks in Firefox and WebKit (first run there in 1.15.0, docs/studies/round-1.15/shell-e2e.md):
+
+- A press keeps its caret in the text it started. WebKit's own selection for the press runs after the editor's pointerdown and could land in another element (a dimmed part's mark), so a session had no caret and what was typed went nowhere: text typed in the footer while editing the template was lost. When the press ends, a caret outside the text is put back where the press landed; a selection made inside it is kept.
+- The floating bar is placed again in the next frame when its size changes, as the page's observer does, not inside its ResizeObserver callback: placing it there could change its size in the same frame, which WebKit reported as a ResizeObserver loop (a page error) when a block was chosen.
+- Not the editor, the screen's one-editor driver: a text field is committed when a headless Firefox on macOS cannot Tab out of it (S15), and «Результат» is waited for until it opens (S05).
+
+## Unreleased — 1.16.1
+
+- The table bar can be reached by keyboard (desk note 1 on round 2 of 1.13.1-1.15.0, pre-existing): in a table cell Shift+F10 or the menu key puts the focus on the bar's first button, as for a part's bar. The bar's buttons are one toolbar stop (← → walk them, Home and End), the alignment sf-segmented is a stop of its own; Escape puts the caret back where it stood in its cell. A bar action leaves the caret in the cell it makes, as with a press. Leaving the bar for anything but the bar or a cell leaves the cell.
+
+- Round 2 (desk return): Escape after changing the column's alignment by keys puts the caret back where it stood. The caret is kept as an offset in the cell's text, not a node, since the alignment change redraws the cell.
+
 ## 1.16.0 — 2026-12-17
 
 `sf-editor` 1.16.0 (head 3a8c43b, accepted by the acceptance desk in
