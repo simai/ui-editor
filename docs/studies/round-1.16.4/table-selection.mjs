@@ -18,7 +18,9 @@ for (const [name, engine] of Object.entries({chromium, firefox, webkit})) for (c
   await p.locator(cell(0, 1)).scrollIntoViewIfNeeded(); await p.click(cell(0, 1)); await p.waitForTimeout(300);
   if (!(await p.evaluate(() => document.querySelector('sf-editor').fieldFocus))) { await p.click(cell(0, 1)); await p.waitForTimeout(300); }
   await p.waitForSelector('.sf-editor-tablebar:not([hidden])');
-  await p.keyboard.press('End'); await p.keyboard.press('Shift+ArrowLeft'); await p.keyboard.press('Shift+ArrowLeft');
+  // Two letters back from the end; right to left, back is the right arrow.
+  const back = dir === 'rtl' ? 'Shift+ArrowRight' : 'Shift+ArrowLeft';
+  await p.keyboard.press('End'); await p.keyboard.press(back); await p.keyboard.press(back);
   // The selection as the cell's field and text offsets of anchor and focus.
   const sel = () => p.evaluate(() => {
     const s = getSelection(); const f = document.activeElement?.closest?.('[data-sf-editor-field]');

@@ -1,0 +1,12 @@
+{"engine":"chromium","dir":"ltr","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"chromium","dir":"ltr","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"chromium","dir":"rtl","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"chromium","dir":"rtl","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"firefox","dir":"ltr","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"firefox","dir":"ltr","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"firefox","dir":"rtl","change":false,"before":"rows.0.1:0>2:Це","alignChanged":false,"after":"rows.0.1:0>0:","typed":"ЖЦена","replaced":false,"console":[],"ok":false}
+{"engine":"firefox","dir":"rtl","change":true,"before":"rows.0.1:0>2:Це","alignChanged":true,"after":"rows.0.1:0>0:","typed":"ЖЦена","replaced":false,"console":[],"ok":false}
+{"engine":"webkit","dir":"ltr","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"webkit","dir":"ltr","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"webkit","dir":"rtl","change":false,"before":"rows.0.1:4>2:на","alignChanged":false,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
+{"engine":"webkit","dir":"rtl","change":true,"before":"rows.0.1:4>2:на","alignChanged":true,"after":"rows.0.1:2>2:","typed":"ЦеЖна","replaced":false,"console":[],"ok":false}
