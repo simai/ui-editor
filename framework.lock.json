@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-d96f5c8960eb",
-    "version": "1.16.0",
+    "release": "editor-9d688bef1504",
+    "version": "1.16.2",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "d96f5c8960eb4b8716099415cc9dba87c9d194ec"
+      "commit": "9d688bef15048465282d61184852f8dd013b06ef"
     },
-    "release_lock": "contracts/releases/editor-d96f5c8960eb.lock.json",
+    "release_lock": "contracts/releases/editor-9d688bef1504.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "8e9dd3d1969e2d7a3646190b87f94b2e6c5e47c5ad977f7a0fb5e406c4c0bea7",
+    "receipt_sha256": "0161abc6a3ea3bf9f43462d653558c979ff446388f17b5cea29c5f5d427c8615",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-d96f5c8960eb",
+      "pinned_on": "2026-12-17",
+      "replaced_on": "2026-12-17",
+      "why": "editor 1.16.2 (editor-9d688bef1504) over the same pair ui-ed1ebcc48f9f: carries 1.16.1 (the table bar reached by keyboard); a press keeps its caret in the text it started and the floating bar is placed in the next frame (Firefox and WebKit)"
+    },
     {
       "pair": "ui-ed1ebcc48f9f",
       "npm": "5.20261215.246",

@@ -6,7 +6,7 @@ who owns it and what the editor does meanwhile. A Framework defect has a
 closes when a pinned release brings the part and the workaround goes.
 
 Pinned: Framework `ui-ed1ebcc48f9f` (`@simai-studio/ui@5.20261215.246`),
-the set `editor` 1.16.0 `editor-d96f5c8960eb` (`sf-editor` 1.16.0, [`framework.lock.json`](../framework.lock.json)).
+the set `editor` 1.16.2 `editor-9d688bef1504` (`sf-editor` 1.16.2, [`framework.lock.json`](../framework.lock.json)).
 The gaps below were written against `sf-editor` 1.2.0 (`pro-4032e9f6f316`
 over `ui-c759b3cb3e31`); the one-editor scenarios and the accessibility suite
 were re-run on `sf-editor` 1.6.x on 2026-12-01 (below, «The scenarios on
