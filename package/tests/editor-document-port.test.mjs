@@ -343,3 +343,35 @@ test("a language without a value starts from a valid empty page: editable, saved
         assert.deepEqual(Composition.validate(made).diagnostics, [], String(ref));
     }
 });
+
+test("flush saves what is pending now, without the delay, and says whether nothing is left unsaved (1.16.0 round 2)", async () => {
+    // applied: saved at once, settled
+    let host = memoryHost();
+    let timers = clock();
+    let session = new DocumentSession(host, {timers, key});
+    await session.load();
+    session.edit("ru", doc("два"));
+    assert.equal(await session.flush(), true);
+    assert.equal(host.store.revision, "2");
+    assert.equal(session.pending, null);
+    assert.deepEqual(timers.waiting, [], "the delayed save is not left behind");
+    // a save already on its way is waited for
+    session.edit("ru", doc("три"));
+    const first = session.save();
+    assert.equal(await session.flush(), true);
+    await first;
+    assert.deepEqual(host.store.values.ru, doc("три"));
+    // conflict, refusal, unavailable: unsaved, the input kept
+    for (const answer of ["conflict", "expired", "unavailable"]) {
+        host = memoryHost();
+        timers = clock();
+        session = new DocumentSession(host, {timers, key});
+        await session.load();
+        if (answer === "conflict") host.store.revision = "9";
+        else host.mode = answer;
+        session.edit("ru", doc("мой"));
+        assert.equal(await session.flush(), false, answer);
+        assert.deepEqual(session.pending, {ru: doc("мой")}, `${answer}: the input is kept`);
+        assert.notEqual(session.state, "ready");
+    }
+});
