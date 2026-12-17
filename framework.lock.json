@@ -3,7 +3,7 @@
   "version": 1,
   "note": "The SIMAI Framework release the editor is built and checked against, never latest, and the release of the set editor (this repository's package/) the shell serves. scripts/framework-fetch.mjs downloads the npm tarball, checks it against the hashes here, checks every Framework file against the package's own package-manifest.json, and checks the committed set build (package/dist) against its release lock and receipt. The set needs no SIMAI Pro package (set.json requires_sets: []). A repin changes this file, then the end-to-end runs pass again.",
   "pair": "ui-ed1ebcc48f9f",
-  "pinned_on": "2026-12-15",
+  "pinned_on": "2026-12-17",
   "ui": {
     "repository": "simai/ui",
     "commit": "ed1ebcc48f9f820d16bc6a48b3b450d37f88b659",
@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-ed34235918d1",
-    "version": "1.13.0",
+    "release": "editor-2da0aa94e10c",
+    "version": "1.15.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "ed34235918d1c294b61a660cc437a8bff7c81b09"
+      "commit": "2da0aa94e10c74339af32f384989afe064046ddb"
     },
-    "release_lock": "contracts/releases/editor-ed34235918d1.lock.json",
+    "release_lock": "contracts/releases/editor-2da0aa94e10c.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "9b1fe23a52dd5b7cfb1136366545edcfbbe4d578051047a48a67aa199d979671",
+    "receipt_sha256": "64a51a324d17bf729e881b29eba5b5c423a3a736378f613bf165d654bab01f50",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-ed34235918d1",
+      "pinned_on": "2026-12-15",
+      "replaced_on": "2026-12-17",
+      "why": "editor 1.15.0 (editor-2da0aa94e10c) over the same pair ui-ed1ebcc48f9f: a page from parts edited one region at a time, the table bar's alignment as sf-segmented, with 1.14.0 (table align and widths per column, off actions in the keyboard walk) and 1.13.1 (RTL move words)"
+    },
     {
       "pair": "ui-a3ed606b08dc",
       "npm": "5.20261212.755",

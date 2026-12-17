@@ -5,8 +5,8 @@ The reference page editor for SIMAI Framework and SIMAI Pro, in the line of
 pages before products take them: the email editor (`simai/ui-mail`), Larena's
 layout editor and documentation editing in Docara.
 
-**Status: one block editor, C2**, since 2026-12-15 on Framework
-`ui-ed1ebcc48f9f` and the set `editor` 1.13.0 (`editor-ed34235918d1`, this
+**Status: one block editor, C2**, since 2026-12-17 on Framework
+`ui-ed1ebcc48f9f` and the set `editor` 1.15.0 (`editor-2da0aa94e10c`, this
 repository's `package/`; no Pro package): a page is one Composition Document,
 layout and text in one tree, edited by `sf-editor` (the owner's decision of
 2026-11-03). The shell gives it the page, the demo site's own blocks, the
