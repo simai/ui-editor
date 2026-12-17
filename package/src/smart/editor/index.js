@@ -398,6 +398,8 @@ class SfEditor extends EditorElement {
         this.watchPage();
         this.watchKeys();
         this.anchorQuick();
+        // After the render: the root class (sf-editor--template) already says the mode the event names.
+        this.noteMode();
         this.syncLayers();
     }
 
@@ -495,7 +497,6 @@ class SfEditor extends EditorElement {
 
     /** The host learns of every change: the whole Document, the reason, and whether it was the page or the template. */
     onModelChange(event) {
-        this.noteMode();
         if (event.silent) return;
         // What is saved leaves out the empty page's untouched starter line once
         // the page holds anything else (1.7.3); the canvas keeps it to type in.
@@ -524,7 +525,8 @@ class SfEditor extends EditorElement {
      * mode-change {mode, part} (1.16.0, ui-mail's order msg-94766deb): the
      * host hears when the site template becomes the part edited, or the page
      * again, without reading the editor's markup. Only on a change; the
-     * editor starts in page.
+     * editor starts in page. Heard after the render that draws the mode,
+     * so the root class agrees when a listener reads it (desk note, round 2).
      */
     noteMode() {
         const mode = this.main.templateEditing ? "template" : "page";
