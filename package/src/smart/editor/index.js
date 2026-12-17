@@ -2348,11 +2348,13 @@ class SfEditor extends EditorElement {
         const first = bar?.querySelector(":scope > sf-button-icon > button");
         if (!first || !this.fieldFocus) return false;
         const selection = globalThis.getSelection?.();
-        const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-        // The caret as an offset in the cell's text, not a node (desk return on
-        // 1.16.1): an alignment change redraws the cell and its nodes go.
-        const at = range && cell.contains(range.startContainer) ? textOffset(cell, range.startContainer, range.startOffset) : null;
-        this.tableReturn = {...this.fieldFocus, at};
+        // The caret, or a selected range with its direction, as offsets in the
+        // cell's text, not nodes (desk returns on 1.16.1): an alignment change
+        // redraws the cell and its nodes go.
+        const inCell = selection?.rangeCount && cell.contains(selection.anchorNode) && cell.contains(selection.focusNode);
+        const at = inCell ? textOffset(cell, selection.anchorNode, selection.anchorOffset) : null;
+        const to = inCell ? textOffset(cell, selection.focusNode, selection.focusOffset) : null;
+        this.tableReturn = {...this.fieldFocus, at, to};
         first.focus({preventScroll: true});
         return true;
     }
@@ -2367,7 +2369,9 @@ class SfEditor extends EditorElement {
         this.tableReturn = null;
         if (!cell) return;
         cell.focus({preventScroll: true});
-        if (back.at !== null && back.at !== undefined) setCaret(cell, back.at);
+        if (back.at === null || back.at === undefined) return;
+        if (back.to === null || back.to === undefined || back.to === back.at) setCaret(cell, back.at);
+        else setTextSelection(cell, back.at, back.to);
     }
 
     /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
@@ -5270,6 +5274,29 @@ function caretAt(doc, element, x, y) {
         return legacy ? {node: legacy.startContainer, offset: legacy.startOffset} : null;
     })();
     return range && element.contains(range.node) ? textOffset(element, range.node, range.offset) : "end";
+}
+
+/** The text node and offset at a text offset of element (the walk setCaret makes); the end when past it. */
+function textPoint(element, at) {
+    let left = Number(at) || 0;
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let last = null;
+    while (walker.nextNode()) {
+        last = walker.currentNode;
+        const length = last.textContent.length;
+        if (left <= length) return {node: last, offset: left};
+        left -= length;
+    }
+    return last ? {node: last, offset: last.textContent.length} : {node: element, offset: element.childNodes.length};
+}
+
+/** A selection from the text offset anchor to focus in element, its direction kept. */
+function setTextSelection(element, anchor, focus) {
+    const selection = element.ownerDocument.getSelection();
+    if (!selection) return;
+    const from = textPoint(element, anchor);
+    const to = textPoint(element, focus);
+    selection.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
 }
 
 function setCaret(element, at) {

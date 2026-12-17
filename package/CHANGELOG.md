@@ -3,6 +3,12 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.4
+
+Desk note on 1.16.1 round 2: Escape from the table bar puts back a range selected in the cell, not only its start.
+
+- The selection is kept as the text offsets of its anchor and focus in the cell, its direction included, and put back after an alignment change that redraws the cell.
+
 ## Unreleased — 1.16.3
 
 Desk remark on 1.16.0 round 2: an unavailable storage no longer keeps the person in a part edited at its level for the host's retry delay.
