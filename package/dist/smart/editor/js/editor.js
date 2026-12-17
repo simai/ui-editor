@@ -1972,7 +1972,9 @@ class SfEditor extends EditorElement {
           reason: reasonWord
         }
       }),
-      retry: session.state === "refused" && Boolean(session.pending),
+      // «Сохранить ещё раз» after a refusal, and when the storage is unavailable (1.16.3):
+      // the person need not wait out the host's retry_after.
+      retry: ["refused", "unavailable"].includes(session.state) && Boolean(session.pending),
       readOnly: this.isReadOnly,
       conflict: session.state === "conflict"
     };
@@ -3354,13 +3356,16 @@ class SfEditor extends EditorElement {
     const bar = this.querySelector(".sf-editor-tablebar:not([hidden])");
     const first = bar?.querySelector(":scope > sf-button-icon > button");
     if (!first || !this.fieldFocus) return false;
-    const selection = globalThis.getSelection?.();
-    const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null; // The caret as an offset in the cell's text, not a node (desk return on
-    // 1.16.1): an alignment change redraws the cell and its nodes go.
+    const selection = globalThis.getSelection?.(); // The caret, or a selected range with its direction, as offsets in the
+    // cell's text, not nodes (desk returns on 1.16.1): an alignment change
+    // redraws the cell and its nodes go.
 
-    const at = range && cell.contains(range.startContainer) ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, range.startContainer, range.startOffset) : null;
+    const inCell = selection?.rangeCount && cell.contains(selection.anchorNode) && cell.contains(selection.focusNode);
+    const at = inCell ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, selection.anchorNode, selection.anchorOffset) : null;
+    const to = inCell ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, selection.focusNode, selection.focusOffset) : null;
     this.tableReturn = { ...this.fieldFocus,
-      at
+      at,
+      to
     };
     first.focus({
       preventScroll: true
@@ -3381,7 +3386,8 @@ class SfEditor extends EditorElement {
     cell.focus({
       preventScroll: true
     });
-    if (back.at !== null && back.at !== undefined) setCaret(cell, back.at);
+    if (back.at === null || back.at === undefined) return;
+    if (back.to === null || back.to === undefined || back.to === back.at) setCaret(cell, back.at);else setTextSelection(cell, back.at, back.to);
   }
   /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
 
@@ -7343,6 +7349,42 @@ function caretAt(doc, element, x, y) {
   })();
   return range && element.contains(range.node) ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(element, range.node, range.offset) : "end";
 }
+/** The text node and offset at a text offset of element (the walk setCaret makes); the end when past it. */
+
+
+function textPoint(element, at) {
+  let left = Number(at) || 0;
+  const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let last = null;
+
+  while (walker.nextNode()) {
+    last = walker.currentNode;
+    const length = last.textContent.length;
+    if (left <= length) return {
+      node: last,
+      offset: left
+    };
+    left -= length;
+  }
+
+  return last ? {
+    node: last,
+    offset: last.textContent.length
+  } : {
+    node: element,
+    offset: element.childNodes.length
+  };
+}
+/** A selection from the text offset anchor to focus in element, its direction kept. */
+
+
+function setTextSelection(element, anchor, focus) {
+  const selection = element.ownerDocument.getSelection();
+  if (!selection) return;
+  const from = textPoint(element, anchor);
+  const to = textPoint(element, focus);
+  selection.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
+}
 
 function setCaret(element, at) {
   const doc = element.ownerDocument;
@@ -10104,19 +10146,27 @@ class DocumentSession {
      * Saves what is pending now, without the delay, and waits for the answer
      * (a save already on its way included): whether nothing is left unsaved.
      * A conflict, a refusal or an unavailable storage leaves it unsaved.
+     * An unavailable storage is asked once more now, not after its
+     * retry_after (1.16.3): leaving does not wait out the host's delay.
      */
     async flush() {
         for (let round = 0; round < 4 && !this.closed; round += 1) {
+            // A request already on its way is waited for, and its answer
+            // decides: unavailable stops here, with no request of this call's
+            // own (desk return on 1.16.3: two leaves at once asked four times).
             if (this.sending) {
-                await this.sending;
+                const answer = await this.sending;
+                if (answer?.answer === "unavailable") break;
                 continue;
             }
-            if (!this.pending || this.state !== "pending") break;
+            if (!this.pending || !["pending", "unavailable"].includes(this.state)) break;
             if (this.timer) {
                 this.timers.clearTimeout(this.timer);
                 this.timer = null;
             }
-            await this.save();
+            const answer = await this.save();
+            // Unavailable again: the scheduled retry stays; the caller hears it is unsaved.
+            if (answer?.answer === "unavailable") break;
         }
         return this.settled;
     }
@@ -13849,7 +13899,7 @@ function within(root, ancestorId, id) {
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.16.2","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.16.4","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 
