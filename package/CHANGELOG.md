@@ -3,7 +3,15 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.16.5
+## 1.16.5 — 2026-12-18
+
+`sf-editor` 1.16.5 (head f56eb80: 1.16.5 570814e with the round 2 fix
+4bbc646, accepted by the acceptance desk in round 2), released over
+the SIMAI Framework pair `ui-ed1ebcc48f9f` (group build 35;
+ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.16.4; a patch. The set needs core.runtime
+1.88.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-18-editor-1.16.5-release`.
 
 Desk note N5 on 1.16.4: a range that begins exactly where a bold run begins comes back beginning in the run.
 
