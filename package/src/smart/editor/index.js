@@ -2354,7 +2354,11 @@ class SfEditor extends EditorElement {
         const inCell = selection?.rangeCount && cell.contains(selection.anchorNode) && cell.contains(selection.focusNode);
         const at = inCell ? textOffset(cell, selection.anchorNode, selection.anchorOffset) : null;
         const to = inCell ? textOffset(cell, selection.focusNode, selection.focusOffset) : null;
-        this.tableReturn = {...this.fieldFocus, at, to};
+        // At a boundary of two runs (plain, bold) one offset is two places: the
+        // side each end sat on is kept too, so a letter typed after Escape takes
+        // the format it would have taken without the bar (desk return on 1.16.5).
+        const sides = inCell ? [leansForward(selection.anchorNode, selection.anchorOffset), leansForward(selection.focusNode, selection.focusOffset)] : null;
+        this.tableReturn = {...this.fieldFocus, at, to, sides};
         first.focus({preventScroll: true});
         return true;
     }
@@ -2370,7 +2374,8 @@ class SfEditor extends EditorElement {
         if (!cell) return;
         cell.focus({preventScroll: true});
         if (back.at === null || back.at === undefined) return;
-        if (back.to === null || back.to === undefined || back.to === back.at) setCaret(cell, back.at);
+        if (back.sides) setTextSelection(cell, back.at, back.to ?? back.at, back.sides);
+        else if (back.to === null || back.to === undefined || back.to === back.at) setCaret(cell, back.at);
         else setTextSelection(cell, back.at, back.to);
     }
 
@@ -5276,26 +5281,47 @@ function caretAt(doc, element, x, y) {
     return range && element.contains(range.node) ? textOffset(element, range.node, range.offset) : "end";
 }
 
-/** The text node and offset at a text offset of element (the walk setCaret makes); the end when past it. */
-function textPoint(element, at) {
+/**
+ * The text node and offset at a text offset of element (the walk setCaret makes); the end when past it.
+ * At a boundary between two text nodes the point stays at the end of the earlier one, unless forward
+ * asks for the start of the later one.
+ */
+function textPoint(element, at, forward = false) {
     let left = Number(at) || 0;
     const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let last = null;
     while (walker.nextNode()) {
         last = walker.currentNode;
         const length = last.textContent.length;
-        if (left <= length) return {node: last, offset: left};
+        if (left < length || (left === length && !forward)) return {node: last, offset: left};
         left -= length;
     }
     return last ? {node: last, offset: last.textContent.length} : {node: element, offset: element.childNodes.length};
 }
 
-/** A selection from the text offset anchor to focus in element, its direction kept. */
-function setTextSelection(element, anchor, focus) {
+/**
+ * Whether a DOM point at a run boundary sits at the start of the later run (true) or at the end of the
+ * earlier one (false): the start of a text node, or a place before a child of an element, leans forward.
+ */
+function leansForward(node, offset) {
+    if (!node) return false;
+    if (node.nodeType === Node.TEXT_NODE) return offset === 0;
+    return offset < node.childNodes.length;
+}
+
+/**
+ * A selection from the text offset anchor to focus in element, its direction kept. sides, when given,
+ * says for anchor and focus on which side of a run boundary each sat (leansForward); without it the
+ * lower end of a range takes the later run and the upper end the earlier one.
+ */
+function setTextSelection(element, anchor, focus, sides = null) {
     const selection = element.ownerDocument.getSelection();
     if (!selection) return;
-    const from = textPoint(element, anchor);
-    const to = textPoint(element, focus);
+    const range = Number(anchor) !== Number(focus);
+    const [anchorForward, focusForward] = sides
+        ?? [range && Number(anchor) < Number(focus), range && Number(focus) < Number(anchor)];
+    const from = textPoint(element, anchor, anchorForward);
+    const to = textPoint(element, focus, focusForward);
     selection.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
 }
 

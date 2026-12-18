@@ -3,6 +3,12 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.16.5
+
+Desk note N5 on 1.16.4: a range that begins exactly where a bold run begins comes back beginning in the run.
+
+- When the table bar opens, each end of the selection keeps the side of a run boundary it sat on (the end of the earlier run or the start of the later one), and Escape puts it back there, so a letter typed after the bar takes the format it would have taken without it. Round 2 (desk return): a fixed side rule differed from the browser in some layouts; a caret is kept the same way.
+
 ## 1.16.4 — 2026-12-18
 
 `sf-editor` 1.16.4 (head 234d720: 1.16.4 4bdd01f accepted by the
