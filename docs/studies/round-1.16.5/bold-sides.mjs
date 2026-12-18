@@ -6,7 +6,8 @@
 // «Рас» + **шир** + «енный», boundaries at 3 and 6. Selections by keys
 // (ranges with an end on either boundary, carets on both) and by a real
 // mouse drag; 1440 and 390 wide, LTR and RTL page. Fails on any console
-// warning or error.
+// warning or error except the known WebKit 'ResizeObserver loop' line of
+// sf-drawer's edge observer (fixed in sf-drawer 1.22.7), counted apart.
 //   STAND_URL=<origin>/scenarios-1165 [ENGINES=chromium,firefox,webkit] node docs/studies/round-1.16.5/bold-sides.mjs > bold-sides.jsonl
 import {chromium, firefox, webkit} from 'playwright';
 const URL = `${process.env.STAND_URL}/frame.html?s=long`;
@@ -45,10 +46,17 @@ for (const name of ENGINES) {
       if (dir === 'rtl') { await p.evaluate(() => { document.documentElement.dir = 'rtl'; }); await p.waitForTimeout(150); }
       await p.locator(cellSel).scrollIntoViewIfNeeded(); await p.click(cellSel); await p.waitForTimeout(250);
       if (!(await p.evaluate(() => document.querySelector('sf-editor').fieldFocus))) { await p.click(cellSel); await p.waitForTimeout(250); }
+      const r0 = {};
       if (c.how === 'keys') {
-        // From the end of «Расширенный» (11 letters) back to a, then to f; right to left the back arrow is the right one.
-        const back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft'; const fwd = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-        await p.keyboard.press('End'); for (let i = 0; i < 11 - c.a; i++) await p.keyboard.press(back);
+        // Arrows differ by engine and direction: measured per load which one steps +1 from inside «Рас».
+        const put = (at) => p.evaluate(([c, at]) => { const e = document.querySelector(c); const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          let left = at; while (w.nextNode()) { const n = w.currentNode; if (left < n.length) { getSelection().collapse(n, left); return; } left -= n.length; } }, [cellSel, at]);
+        await put(1); await p.keyboard.press('ArrowRight'); const fwd = (await sel())?.at === '2>2' ? 'ArrowRight' : 'ArrowLeft';
+        const back = fwd === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
+        // From a point inside a run (offset 1 in «Рас» or 9 in «енный»), never on a boundary, by arrows to a.
+        if (c.a <= 4) { await put(1); for (let i = 1; i < c.a; i++) await p.keyboard.press(fwd); if (c.a === 0) await p.keyboard.press(back); }
+        else { await put(9); for (let i = 9; i > c.a; i--) await p.keyboard.press(back); for (let i = 9; i < c.a; i++) await p.keyboard.press(fwd); }
+        r0.placed = (await sel())?.at;
         for (let i = 0; i < Math.abs(c.f - c.a); i++) await p.keyboard.press(`Shift+${c.f > c.a ? fwd : back}`);
       } else {
         // A real drag between the letter edges at a and f.
@@ -60,7 +68,7 @@ for (const name of ENGINES) {
         }, [cellSel, c.a, c.f]);
         await p.mouse.move(x0, y); await p.mouse.down(); await p.mouse.move(x1, y, {steps: 8}); await p.mouse.up(); await p.waitForTimeout(150);
       }
-      const r = {before: await sel()};
+      r0.before = await sel(); const r = r0;
       if (bar) {
         await p.keyboard.press('Shift+F10'); await p.waitForSelector('.sf-editor-tablebar:not([hidden])');
         if (bar === 'change') { await p.keyboard.press('Tab'); await p.keyboard.press(dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'); await p.waitForTimeout(300); }
@@ -76,9 +84,11 @@ for (const name of ENGINES) {
       const base = await run(c, null);
       for (const bar of ['same', 'change']) {
         const got = await run(c, bar);
-        const r = {engine: name, width, dir, how: c.how, asked: `${c.a}>${c.f}`, bar, base: base.before, baseHtml: base.html, before: got.before, after: got.after, html: got.html, console: [...base.console, ...got.console]};
+        const known = (line) => line.includes('ResizeObserver loop completed');
+        const r = {engine: name, width, dir, how: c.how, asked: `${c.a}>${c.f}`, bar, placed: got.placed, base: base.before, baseHtml: base.html, before: got.before, after: got.after, html: got.html, console: [...base.console, ...got.console]};
         r.sameSelection = JSON.stringify(got.before) === JSON.stringify(base.before);
-        r.ok = Boolean(got.before) && r.sameSelection && got.after?.at === got.before.at && got.html === base.html && r.console.length === 0;
+        r.knownConsole = r.console.filter(known).length;
+        r.ok = Boolean(got.before) && r.sameSelection && got.after?.at === got.before.at && got.html === base.html && r.console.every(known);
         if (!r.ok) bad++;
         console.log(JSON.stringify(r));
       }

@@ -7,7 +7,7 @@ versions in brackets.
 
 Desk note N5 on 1.16.4: a range that begins exactly where a bold run begins comes back beginning in the run.
 
-- A text offset at the boundary of two runs puts the start of a range in the later run and its end in the earlier one, so a letter typed over the range takes the run's format; a caret keeps the earlier run as before.
+- When the table bar opens, each end of the selection keeps the side of a run boundary it sat on (the end of the earlier run or the start of the later one), and Escape puts it back there, so a letter typed after the bar takes the format it would have taken without it. Round 2 (desk return): a fixed side rule differed from the browser in some layouts; a caret is kept the same way.
 
 ## Unreleased — 1.16.4
 
