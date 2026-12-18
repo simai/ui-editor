@@ -3362,10 +3362,15 @@ class SfEditor extends EditorElement {
 
     const inCell = selection?.rangeCount && cell.contains(selection.anchorNode) && cell.contains(selection.focusNode);
     const at = inCell ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, selection.anchorNode, selection.anchorOffset) : null;
-    const to = inCell ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, selection.focusNode, selection.focusOffset) : null;
+    const to = inCell ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(cell, selection.focusNode, selection.focusOffset) : null; // At a boundary of two runs (plain, bold) one offset is two places: the
+    // side each end sat on is kept too, so a letter typed after Escape takes
+    // the format it would have taken without the bar (desk return on 1.16.5).
+
+    const sides = inCell ? [leansForward(selection.anchorNode, selection.anchorOffset), leansForward(selection.focusNode, selection.focusOffset)] : null;
     this.tableReturn = { ...this.fieldFocus,
       at,
-      to
+      to,
+      sides
     };
     first.focus({
       preventScroll: true
@@ -3387,7 +3392,7 @@ class SfEditor extends EditorElement {
       preventScroll: true
     });
     if (back.at === null || back.at === undefined) return;
-    if (back.to === null || back.to === undefined || back.to === back.at) setCaret(cell, back.at);else setTextSelection(cell, back.at, back.to);
+    if (back.sides) setTextSelection(cell, back.at, back.to ?? back.at, back.sides);else if (back.to === null || back.to === undefined || back.to === back.at) setCaret(cell, back.at);else setTextSelection(cell, back.at, back.to);
   }
   /** Escape in the part's bar: the part stays chosen and the focus goes back on the canvas. */
 
@@ -7349,10 +7354,14 @@ function caretAt(doc, element, x, y) {
   })();
   return range && element.contains(range.node) ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.textOffset)(element, range.node, range.offset) : "end";
 }
-/** The text node and offset at a text offset of element (the walk setCaret makes); the end when past it. */
+/**
+ * The text node and offset at a text offset of element (the walk setCaret makes); the end when past it.
+ * At a boundary between two text nodes the point stays at the end of the earlier one, unless forward
+ * asks for the start of the later one.
+ */
 
 
-function textPoint(element, at) {
+function textPoint(element, at, forward = false) {
   let left = Number(at) || 0;
   const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let last = null;
@@ -7360,7 +7369,7 @@ function textPoint(element, at) {
   while (walker.nextNode()) {
     last = walker.currentNode;
     const length = last.textContent.length;
-    if (left <= length) return {
+    if (left < length || left === length && !forward) return {
       node: last,
       offset: left
     };
@@ -7375,14 +7384,31 @@ function textPoint(element, at) {
     offset: element.childNodes.length
   };
 }
-/** A selection from the text offset anchor to focus in element, its direction kept. */
+/**
+ * Whether a DOM point at a run boundary sits at the start of the later run (true) or at the end of the
+ * earlier one (false): the start of a text node, or a place before a child of an element, leans forward.
+ */
 
 
-function setTextSelection(element, anchor, focus) {
+function leansForward(node, offset) {
+  if (!node) return false;
+  if (node.nodeType === Node.TEXT_NODE) return offset === 0;
+  return offset < node.childNodes.length;
+}
+/**
+ * A selection from the text offset anchor to focus in element, its direction kept. sides, when given,
+ * says for anchor and focus on which side of a run boundary each sat (leansForward); without it the
+ * lower end of a range takes the later run and the upper end the earlier one.
+ */
+
+
+function setTextSelection(element, anchor, focus, sides = null) {
   const selection = element.ownerDocument.getSelection();
   if (!selection) return;
-  const from = textPoint(element, anchor);
-  const to = textPoint(element, focus);
+  const range = Number(anchor) !== Number(focus);
+  const [anchorForward, focusForward] = sides ?? [range && Number(anchor) < Number(focus), range && Number(focus) < Number(anchor)];
+  const from = textPoint(element, anchor, anchorForward);
+  const to = textPoint(element, focus, focusForward);
   selection.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
 }
 
@@ -13899,7 +13925,7 @@ function within(root, ancestorId, id) {
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.16.4","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.16.5","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 
