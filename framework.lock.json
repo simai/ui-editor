@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-d63ff17ee9cf",
-    "version": "1.16.4",
+    "release": "editor-d64fa8e43f90",
+    "version": "1.16.5",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "d63ff17ee9cfd1fb394a831a7e706a4da9c7436e"
+      "commit": "d64fa8e43f903d2eba22448bc947415e1cf9fb3e"
     },
-    "release_lock": "contracts/releases/editor-d63ff17ee9cf.lock.json",
+    "release_lock": "contracts/releases/editor-d64fa8e43f90.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "8b22028213dbe24a8261eab5931987bcaa131d58bfdb0dd44f74384fe0dab3c8",
+    "receipt_sha256": "1954b2b03f97860ba2404f91a42b8ded8bbbfde3236a3f423373819373fc3851",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-d63ff17ee9cf",
+      "pinned_on": "2026-12-18",
+      "replaced_on": "2026-12-18",
+      "why": "editor 1.16.5 (editor-d64fa8e43f90) over the same pair ui-ed1ebcc48f9f: a range that begins where a bold run begins comes back beginning in the run; each end of the selection keeps the side of a run boundary through the table bar"
+    },
     {
       "pair": "ui-ed1ebcc48f9f",
       "npm": "5.20261215.246",
