@@ -29,13 +29,15 @@ import {isPlainObject, locate, walk} from "./js/tree.mjs";
 import {FIELD_MARK, TABLE_MARK} from "./js/fields.mjs";
 import {breakpointQuery} from "../../core/js/breakpoints.js";
 import {closeLayer, openLayer} from "../../core/js/layer-stack.js";
-import {PHONE_TYPES, renderEditorTemplate} from "./js/templates/default.js";
+import {PHONE_TYPES, keysText, renderEditorTemplate} from "./js/templates/default.js";
 import {DocumentSession, findArea, isDocumentPort, putArea} from "./js/document-port.mjs";
-import {KEYMAP, pressed, pressedStep} from "./js/keymap.mjs";
+import {ACTIONS, KEYMAP, pressed, pressedStep} from "./js/keymap.mjs";
 import manifest from "./component.json";
 import en from "./lang/en.json";
 import ru from "./lang/ru.json";
 
+// The editor's own panels and bars: the page's keys are not heard there.
+const KEY_PANELS = ".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append, .sf-editor-tablebar";
 const applied = (value) => (value === undefined ? {outcome: "applied"} : {outcome: "applied", value});
 const refused = (reason) => ({outcome: "refused", reason});
 const ID = "data-sf-composition-id";
@@ -367,6 +369,7 @@ class SfEditor extends EditorElement {
         this.finishSession(false);
         this.listening?.abort();
         this.listening = null;
+        this.unregisterShortcuts();
         this.toolbarObserver?.disconnect();
         this.toolbarObserver = null;
         this.fieldCaretWatch?.disconnect();
@@ -393,6 +396,7 @@ class SfEditor extends EditorElement {
         // The first render made the page's element: the Document is drawn into it.
         if (this.pageElement && !this.drawToken) this.redraw();
         else this.placeOverlays();
+        this.registerShortcuts();
         this.wireSearch();
         this.watchToolbar();
         this.watchPage();
@@ -2294,13 +2298,10 @@ class SfEditor extends EditorElement {
     /** The key of an action, after its name in the button's title: a row's parts move with Alt+← →. */
     itemKeyHint(op, item = null) {
         const inline = item?.axis === "inline";
-        const back = inline ? (this.isRtl ? "alt+right" : "alt+left") : KEYMAP.up;
-        const forward = inline ? (this.isRtl ? "alt+left" : "alt+right") : KEYMAP.down;
+        const back = inline ? (this.isRtl ? KEYMAP.right : KEYMAP.left) : KEYMAP.up;
+        const forward = inline ? (this.isRtl ? KEYMAP.left : KEYMAP.right) : KEYMAP.down;
         const key = {before: KEYMAP.itemBefore, after: KEYMAP.itemAfter, back, forward, rename: KEYMAP.rename, duplicate: KEYMAP.duplicate, remove: KEYMAP.remove}[op];
-        if (!key) return "";
-        const mac = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "");
-        const names = {mod: mac ? "⌘" : "Ctrl", shift: mac ? "⇧" : "Shift", alt: mac ? "⌥" : "Alt", enter: "↵", up: "↑", down: "↓", left: "←", right: "→", backspace: "⌫", f2: "F2", d: "D"};
-        return ` (${key.split("+").map((part) => names[part] ?? part.toUpperCase()).join(mac ? "" : "+")})`;
+        return key ? ` (${keysText(key)})` : "";
     }
 
     /**
@@ -2960,9 +2961,7 @@ class SfEditor extends EditorElement {
 
     onKeydown(event) {
         if (event.defaultPrevented || event.isComposing) return;
-        const mod = event.metaKey || event.ctrlKey;
         const key = event.key;
-        const inPanel = event.target.closest?.(".sf-editor-left, .sf-editor-right, .sf-editor-bar, .sf-editor-pop, sf-modal, .sf-editor-menu, .sf-editor-toolbar, .sf-editor-help-pop, .sf-editor-itembar, .sf-editor-item-append, .sf-editor-tablebar");
         if (this.pop && this.onCatalogueKey(event)) return;
         if (this.helpOpen && key === "Escape") {
             event.preventDefault();
@@ -2977,28 +2976,8 @@ class SfEditor extends EditorElement {
             this.closeQuick(true);
             return;
         }
-        // The chosen block's own bar (the gear, +, the grip) is no field: undo works there.
-        const inField = inPanel && !(event.target.closest?.(".sf-editor-toolbar, .sf-editor-tablebar") && !event.target.closest?.("input, textarea, select, [contenteditable]"));
-        if (pressed(event, KEYMAP.undo) && !inField) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.history(pressed(event, KEYMAP.redo) ? "redo" : "undo");
-            return;
-        }
-        // ⌘\ or Ctrl+\: both side panels closed or opened (a wide screen; elsewhere they are drawers).
-        if (pressed(event, KEYMAP.panels) && this.layout === "wide") {
-            event.preventDefault();
-            event.stopPropagation();
-            this.togglePanels();
-            return;
-        }
-        if (pressed(event, KEYMAP.redoOther) && !inField) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.history("redo");
-            return;
-        }
-        if (inPanel) return;
+        if (this.hearShortcut(event)) return;
+        if (event.target.closest?.(KEY_PANELS)) return;
         // A table cell: Shift+F10 or the menu key goes into the table's bar.
         const cell = event.target.closest?.("[data-sf-editor-field]");
         if (cell && (key === "ContextMenu" || (event.shiftKey && key === "F10")) && this.focusTableBar(cell)) {
@@ -3007,19 +2986,11 @@ class SfEditor extends EditorElement {
             return;
         }
         // A chosen or typed-in part (a tab, a step, a column): Shift+F10 or the
-        // menu key goes into its bar; Alt+arrows along its collection move it
-        // (with Shift while its text has the caret, as for any block).
+        // menu key goes into its bar.
         const part = this.itemFocus();
         if (part && (key === "ContextMenu" || (event.shiftKey && key === "F10")) && this.focusItemBar()) {
             event.preventDefault();
             event.stopPropagation();
-            return;
-        }
-        const along = part ? this.itemStep(event, part) : 0;
-        if (along) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.onItem(along < 0 ? "back" : "forward");
             return;
         }
         if (event.target.closest?.("[data-sf-editor-field]")) return this.onFieldKey(event);
@@ -3043,19 +3014,6 @@ class SfEditor extends EditorElement {
             }
             return;
         }
-        // A chosen part of a block (a tab, a step, a list item): a new one
-        // after or before it, and F2 puts the caret in its name.
-        const item = this.model.itemOf(id);
-        if (item && (pressed(event, KEYMAP.itemBefore) || pressed(event, KEYMAP.itemAfter))) {
-            event.preventDefault();
-            this.onItem(event.shiftKey ? "before" : "after");
-            return;
-        }
-        if (item?.can.rename && pressed(event, KEYMAP.rename)) {
-            event.preventDefault();
-            this.onItem("rename");
-            return;
-        }
         if (key === "Enter") {
             event.preventDefault();
             const result = this.model.down();
@@ -3077,32 +3035,91 @@ class SfEditor extends EditorElement {
             this.choose(this.model.selected);
             return;
         }
-        const step = pressedStep(event, KEYMAP.stepUp, KEYMAP.stepDown);
-        if (step) {
-            event.preventDefault();
-            this.stepMove(id, step);
-            return;
-        }
-        const move = pressedStep(event, KEYMAP.up, KEYMAP.down);
-        if (move) {
-            event.preventDefault();
-            this.moveBy(id, move);
-            return;
-        }
         if (key === "ArrowUp" || key === "ArrowDown") {
             event.preventDefault();
             this.chooseNeighbour(id, key === "ArrowUp" ? -1 : 1);
             return;
         }
-        if (pressed(event, KEYMAP.remove) || pressed(event, KEYMAP.removeOther)) {
-            event.preventDefault();
-            this.run(this.model.remove(id), "removed-text");
-            return;
+    }
+
+    /** The editor's actions in the page's one registry (SF.shortcuts), named in the editor's language. */
+    registerShortcuts() {
+        const registry = globalThis.SF?.shortcuts;
+        const named = `${this.sfWord("keys-group")} ${this.sfWord("undo-label")}`;
+        if (!registry || !this.listening || this.shortcutsNamed === named) return;
+        this.shortcutsNamed = named;
+        // The same id on the same element registered again moves the entry.
+        this.shortcutStops = ACTIONS.map(({name, keys, word, overrides}) => registry.register(`editor.${name}`, keys, (event) => this.runShortcut(name, event), {
+            scope: "component",
+            element: this,
+            label: this.sfWord(word),
+            group: this.sfWord("keys-group"),
+            when: (event) => this.takesShortcut(name, event),
+            overrides,
+            repeat: true,
+        }));
+    }
+
+    unregisterShortcuts() {
+        for (const stop of this.shortcutStops ?? []) stop();
+        this.shortcutStops = null;
+        this.shortcutsNamed = "";
+    }
+
+    /**
+     * The registry listens on the document, after everything inside the page:
+     * text being typed would take undo first. So a key of the editor's is
+     * handed to the registry on its way in; it still decides who runs, and
+     * the document's listener then finds the key taken.
+     */
+    hearShortcut(event) {
+        const registry = globalThis.SF?.shortcuts;
+        const own = ACTIONS.some(({name, keys}) => pressed(event, keys) && this.takesShortcut(name, event));
+        if (!own || !registry?.handle(event)) return false;
+        event.stopPropagation();
+        return true;
+    }
+
+    /** Whether an action's key is the editor's where the focus is; false leaves the key to the page. */
+    takesShortcut(name, event) {
+        // Called without a key (SF.shortcuts.run): by what is chosen alone.
+        const target = event?.target;
+        const panel = target?.closest?.(KEY_PANELS);
+        if (name === "undo" || name === "redo") {
+            // The chosen block's own bar (the gear, +, the grip) is no field: undo works there.
+            return !panel || Boolean(target.closest(".sf-editor-toolbar, .sf-editor-tablebar") && !target.closest("input, textarea, select, [contenteditable]"));
         }
-        if (pressed(event, KEYMAP.duplicate)) {
-            event.preventDefault();
-            this.run(this.model.duplicate(id), "duplicated-text");
-        }
+        // Both side panels closed or opened: a wide screen; elsewhere they are drawers.
+        if (name === "panels") return this.layout === "wide";
+        if (panel) return false;
+        const id = this.model.selected;
+        const part = this.itemFocus();
+        // Alt+arrows move a part along its collection, with Shift while its text has the caret.
+        if (part && event && this.itemStep(event, part)) return true;
+        if (name === "left" || name === "right") return false;
+        if (target?.closest?.("[data-sf-editor-field]")) return false;
+        if (this.session) return (name === "up" || name === "down") && Boolean(event?.shiftKey);
+        if (!id) return false;
+        if (name === "item-before" || name === "item-after") return Boolean(this.model.itemOf(id));
+        if (name === "rename") return Boolean(this.model.itemOf(id)?.can.rename);
+        return true;
+    }
+
+    runShortcut(name, event) {
+        const id = this.session ? this.sessionId : this.model.selected;
+        const part = event ? this.itemFocus() : null;
+        const along = part ? this.itemStep(event, part) : 0;
+        if (along) this.onItem(along < 0 ? "back" : "forward");
+        else if (name === "undo" || name === "redo") this.history(name);
+        else if (name === "panels") this.togglePanels();
+        else if (name === "up" || name === "down") this.moveBy(id, name === "up" ? -1 : 1);
+        else if (name === "step-up" || name === "step-down") this.stepMove(id, name === "step-up" ? -1 : 1);
+        else if (name === "duplicate") this.run(this.model.duplicate(id), "duplicated-text");
+        else if (name === "remove") this.run(this.model.remove(id), "removed-text");
+        else if (name === "item-before" || name === "item-after") this.onItem(name.slice("item-".length));
+        else if (name === "rename") this.onItem("rename");
+        else return false;
+        return true;
     }
 
     /** ↑ ↓: the block before or after (the first one when nothing is chosen), brought into view. */
@@ -3123,12 +3140,6 @@ class SfEditor extends EditorElement {
             this.model.up();
             this.choose(this.model.selected);
             this.canvasElement?.focus({preventScroll: true});
-            return;
-        }
-        if (pressedStep(event, KEYMAP.upTyping, KEYMAP.downTyping)) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.moveBy(id, key === "ArrowUp" ? -1 : 1);
             return;
         }
         if (id.includes(":")) {

@@ -3,6 +3,15 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.17.0
+
+The editor's keys move to the Framework's registry `SF.shortcuts` (owner decision 2026-12-10).
+
+- Fourteen actions (undo, redo, the side panels, move, duplicate, remove, a part's add, rename and move) are entries of `SF.shortcuts` named `editor.<action>`, in the editor's language and in its own scope: a page's help sheet lists them, a conflict with the page's own keys is caught, and two editors on a page keep to themselves. They go when the editor leaves the page.
+- A letter key works on any layout: Ctrl+Z and Ctrl+D are heard on a Russian one, and on QWERTZ the key that prints z undoes.
+- A combination is exact, as everywhere in the Framework: a key held with a modifier the action does not name is not the action (Shift+Backspace no longer removes a block), and `mod` is ⌘ on a Mac, no longer Control too.
+- A part's button titles write their keys as every other title does (Ctrl+Shift+↵, not Shift+Ctrl+↵). The editor's own reading and drawing of keys is gone.
+
 ## 1.16.5 — 2026-12-18
 
 `sf-editor` 1.16.5 (head f56eb80: 1.16.5 570814e with the round 2 fix
