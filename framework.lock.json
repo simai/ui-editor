@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-d64fa8e43f90",
-    "version": "1.16.5",
+    "release": "editor-d86747752405",
+    "version": "1.17.0",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "d64fa8e43f903d2eba22448bc947415e1cf9fb3e"
+      "commit": "d86747752405ff7ad6ed3f1adbcb2da637091127"
     },
-    "release_lock": "contracts/releases/editor-d64fa8e43f90.lock.json",
+    "release_lock": "contracts/releases/editor-d86747752405.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "1954b2b03f97860ba2404f91a42b8ded8bbbfde3236a3f423373819373fc3851",
+    "receipt_sha256": "f1617a20c3610c1921a24258215bb08a63b36ddff29c6312ce0951f09b8c9089",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-d64fa8e43f90",
+      "pinned_on": "2026-12-18",
+      "replaced_on": "2026-12-25",
+      "why": "editor 1.17.0 (editor-d86747752405) over the same pair ui-ed1ebcc48f9f: the editor's keys are entries of SF.shortcuts; letter keys work on any layout, a combination is exact, Alt+arrow on the grip moves a block one place"
+    },
     {
       "pair": "ui-ed1ebcc48f9f",
       "npm": "5.20261215.246",
