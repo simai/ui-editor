@@ -58,8 +58,11 @@ jobs:
       - name: The repository's development dependencies (Playwright among them)
         run: npm ci
         working-directory: ui-editor
-      - name: The browser Playwright needs, with its system libraries
-        run: npx playwright install --with-deps chromium-headless-shell
+      # Three engines: the browser probe editor-1-2 presses its double press in
+      # each of them and fails when one does not start. gates.sh itself fetches
+      # only Chromium.
+      - name: The browsers Playwright needs, with their system libraries
+        run: npx playwright install --with-deps chromium-headless-shell firefox webkit
         working-directory: ui-editor
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/ui-editor/.playwright-browsers
