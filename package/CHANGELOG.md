@@ -3,7 +3,14 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.17.0
+## 1.17.0 — 2026-12-25
+
+`sf-editor` 1.17.0 (head 86df59d, accepted by the acceptance desk in
+round 1), released over the SIMAI Framework pair `ui-ed1ebcc48f9f`
+(group build 35; ui-source `ed3ba142e`; npm
+`@simai-studio/ui@5.20261215.246`; core.runtime 1.98.0), as 1.16.5; a
+minor. The set needs core.runtime 1.88.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-25-editor-1.17.0-release`.
 
 The editor's keys move to the Framework's registry `SF.shortcuts` (owner decision 2026-12-10).
 
@@ -12,6 +19,18 @@ The editor's keys move to the Framework's registry `SF.shortcuts` (owner decisio
 - A combination is exact, as everywhere in the Framework: a key held with a modifier the action does not name is not the action (Shift+Backspace no longer removes a block), and `mod` is ⌘ on a Mac, no longer Control too.
 - Alt+↑↓ on a block's grip moves it one place: 1.16.5 heard the key twice, on the page and on the grip, and moved it two places.
 - A part's button titles write their keys as every other title does (Ctrl+Shift+↵, not Shift+Ctrl+↵). The editor's own reading and drawing of keys is gone.
+
+The page after the keys was compared with 1.16.5, case by case, in Chromium, Firefox and WebKit, as a Mac and as Windows. It differs in six cases, the same in each engine:
+
+| Case | 1.16.5 | 1.17.0 |
+|---|---|---|
+| Undo on a Russian layout (two cases) | not heard | undoes |
+| Duplicate on a Russian layout | not heard | duplicates the block |
+| Alt+↑ on a block's grip | moves it two places | one place |
+| Alt+↓ on a block's grip | moves it two places | one place |
+| Shift+Backspace on a chosen block | removes it | does nothing |
+
+Not checked: a real Windows machine (the platform is emulated), and the editor in a browser over a pair newer than `ui-ed1ebcc48f9f`.
 
 ## 1.16.5 — 2026-12-18
 
