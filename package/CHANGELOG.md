@@ -3,6 +3,17 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
+## Unreleased — 1.17.1
+
+Repairs found on the owner's stand of 1.17.0.
+
+- A double or triple press on an empty page's start line keeps the caret in the new line, so what is typed next is kept. The line is lower than the start line it takes the place of: the second press landed beside it and chose the page.
+- In a text as wide as the canvas (a site header's name) the gear stands on the line of + and the grip, at the text's end where that end is free; it stood above the block.
+- The parts of a collection move the way they are drawn: cards in a row are named and moved «Left» and «Right» (mirrored right to left) with Alt+←→, the same cards one under another «Up» and «Down». Alt+↑↓ still moves a card in a row. In English a tab and a column are moved «Left» and «Right» too, not «Back» and «Forward», which changed places right to left. While a card's title has the caret, Alt+Shift+←→ moves the card, as it does a tab.
+- The trailing + of a row that reaches the canvas edge stands under or over the last part, no longer on its corner.
+- A dimmed part's chip never lies over the part's text: where its corner is taken (a phone) it stands under the text.
+- A block type or a storage code of the host's own no longer warns in the console as a lost word; a file the host refuses with such a code is said in words, not by its key.
+
 ## 1.17.0 — 2026-12-25
 
 `sf-editor` 1.17.0 (head 86df59d, accepted by the acceptance desk in

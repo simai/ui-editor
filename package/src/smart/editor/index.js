@@ -25,6 +25,7 @@ import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
 import {EditorModel, MAX_COLUMNS, ORIGINS, SCREENS, UNFILLED_MEDIA, emptyPortDocument, isolateInvalid, isValueProblem, refusedClasses, withoutStarter, withoutValueProblems} from "./js/model.mjs";
 import {catalogueAt, groupIcon, groupWordKey, itemKey, pick, pushRecent, searchItems, sectionForPlace, sectionsOf, skeletonOf, toggleFavourite, typeWordKey} from "./js/catalogue.mjs";
+import {drawnAxis, holdsPoint} from "./js/geometry.mjs";
 import {isPlainObject, locate, walk} from "./js/tree.mjs";
 import {FIELD_MARK, TABLE_MARK} from "./js/fields.mjs";
 import {breakpointQuery} from "../../core/js/breakpoints.js";
@@ -352,8 +353,12 @@ class SfEditor extends EditorElement {
 
     typeLabel(type) {
         const manifest = this.model.manifestOf(type);
-        const key = manifest?.catalogue?.label_key;
-        return key ? this.word(key) : this.word(typeWordKey(type));
+        const key = manifest?.catalogue?.label_key ?? typeWordKey(type);
+        // A type this host did not register, or another editor's block, may
+        // have no word anywhere: its own name stands in, and that is no word
+        // of the editor's lost, so nothing warns (1.17.1).
+        if ((!manifest || type === "content.foreign") && !this.wordsOf(key).length) return humanize(key);
+        return this.word(key);
     }
 
     // ------------------------------------------------------------ lifecycle
@@ -713,6 +718,7 @@ class SfEditor extends EditorElement {
             this.refresh();
         }
         this.decorate(hidden);
+        this.placeMarks();
         this.wireFields();
         // A field drawn inside an element that draws itself a moment later
         // (a button's words in sf-button's text slot, core.runtime 1.89.0)
@@ -731,6 +737,29 @@ class SfEditor extends EditorElement {
         else if (this.model.typing) this.activate(this.model.typing.id, "end");
         const waiting = this.pendingAfterDraw.splice(0);
         for (const callback of waiting) callback();
+    }
+
+    /**
+     * A dimmed part's chip never lies over the part's text (1.17.1): where
+     * its corner is taken (a phone, a one-line menu) the chip stands under
+     * the text, at the same end, and the part is that much taller while the
+     * page is edited. Measured again when the canvas changes its width.
+     */
+    placeMarks() {
+        for (const mark of this.pageElement?.querySelectorAll(".sf-editor-locked > .sf-editor-lock-mark") ?? []) {
+            const part = mark.parentElement;
+            if (!PART_LOCKS.has(part.dataset.sfEditorLock)) continue;
+            if (mark.dataset.sfEditorUnder !== undefined) {
+                part.style.paddingBlockEnd = mark.dataset.sfEditorUnder;
+                delete mark.dataset.sfEditorUnder;
+            }
+            const rect = mark.getBoundingClientRect();
+            if (!rect.width || !this.textRects(rect).length) continue;
+            const own = part.style.paddingBlockEnd;
+            const padding = getComputedStyle(part).paddingBlockEnd;
+            mark.dataset.sfEditorUnder = own;
+            part.style.paddingBlockEnd = `calc(${padding} + ${mark.offsetHeight}px + var(--sf-space-1\\/3))`;
+        }
     }
 
     /** What only editing needs on the drawn page: locks, faded hidden blocks, empty places, placeholders. */
@@ -1087,8 +1116,8 @@ class SfEditor extends EditorElement {
     /** A storage reason in plain words; a code of the host's own is one general word. */
     reasonText(reason) {
         const key = `reason-${reason}`;
-        const word = this.sfWord(key);
-        return word && word !== key ? word : this.sfWord("reason-other");
+        // Asked by the dictionary first: a host's own code is no lost word (1.17.1).
+        return this.sfWord([en, ru].some((dictionary) => dictionary.runtime?.[key]) ? key : "reason-other");
     }
 
     /**
@@ -1410,7 +1439,7 @@ class SfEditor extends EditorElement {
             const result = this.model.setParam(id, field.key, ref, this.breakpoint);
             this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "upload-done"));
         } else {
-            const reason = answer?.reason ? this.sfWord(`reason-${answer.reason}`) : "";
+            const reason = answer?.reason ? this.reasonText(answer.reason) : "";
             this.say(this.sfWord("upload-failed", {vars: {reason}}));
         }
         this.redraw();
@@ -1543,8 +1572,13 @@ class SfEditor extends EditorElement {
         const top = rail.shown;
         const gutter = this.querySelector(".sf-editor-gutter");
         const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
+        // A text as wide as the canvas (a site header's name) has no room
+        // beside it: the gear stands at its end on the same line, where that
+        // end is free of text, still level with + and the grip (1.17.1).
+        const ownLine = TEXT_TAGS.has(this.model.node(chosen.getAttribute(ID))?.type) && this.firstLineMiddle(chosen) !== null;
         const candidates = [
             {left: beside, top, side: "beside", rail},
+            ...(ownLine ? [{left: end, top, side: "line", rail}] : []),
             {left: end, top: rect.top - height - gap, side: "above"},
             {left: end, top: rect.bottom + gap, side: "below"},
         ];
@@ -1814,6 +1848,7 @@ class SfEditor extends EditorElement {
             cancelAnimationFrame(this.pageFrame);
             this.pageFrame = requestAnimationFrame(() => {
                 if (this.drag || !this.canvasElement) return;
+                this.placeMarks();
                 this.placeOverlays();
                 const box = this.canvasElement.getBoundingClientRect();
                 this.placeToolbar(this.blockElement(this.chromeBlock()), this.canvasElement, box);
@@ -1914,11 +1949,14 @@ class SfEditor extends EditorElement {
         if (empty) {
             event.preventDefault();
             const place = this.model.placeInside(empty.dataset.sfEditorEmpty, empty.dataset.sfEditorSlot || undefined);
+            const pressed = empty.dataset.sfEditorStart === undefined ? null : this.canvasRect(empty);
             // An empty section or column: a press gives a paragraph at once
             // (S3 start line); a named place (a picture) offers its catalogue.
             if (empty.dataset.sfEditorStart === "page") this.run(this.model.startPage(), "inserted-text");
             else if (empty.dataset.sfEditorStart !== undefined) this.insertChoice({type: "content.paragraph"}, place);
             else this.openCatalogue(empty, place, "plus");
+            const line = pressed && this.model.typing?.id;
+            this.startLine = line ? {id: line, rect: pressed} : null;
             return;
         }
         // S4 (owner 2026-12-11, as in Figma): the first press chooses the
@@ -2022,6 +2060,47 @@ class SfEditor extends EditorElement {
         this.canvasElement?.focus({preventScroll: true});
     }
 
+    /** An element's rect in the canvas's content, which a scroll does not move. */
+    canvasRect(element) {
+        const canvas = this.canvasElement;
+        const box = canvas.getBoundingClientRect();
+        const rect = element.getBoundingClientRect();
+        const x = canvas.scrollLeft - box.left;
+        const y = canvas.scrollTop - box.top;
+        return {left: rect.left + x, right: rect.right + x, top: rect.top + y, bottom: rect.bottom + y};
+    }
+
+    /**
+     * A press where the start line was, while the paragraph it gave is still
+     * empty, is a press on that paragraph (1.17.1). The line is lower than
+     * the start line it took the place of, so the second press of a double
+     * one landed beside it, chose the page and took the caret away: what was
+     * typed next was lost. True when the press is answered here.
+     */
+    pressStartLine(event) {
+        const start = this.startLine;
+        if (!start || event.button !== 0) return false;
+        const canvas = this.canvasElement;
+        const node = this.model.textNode(start.id);
+        if (!canvas?.contains(event.target) || !node || this.model.readOnly || this.model.textOf(start.id, "content").length) {
+            this.startLine = null;
+            return false;
+        }
+        const box = canvas.getBoundingClientRect();
+        if (!holdsPoint(start.rect, event.clientX - box.left + canvas.scrollLeft, event.clientY - box.top + canvas.scrollTop)) return false;
+        // A press on the editor's own buttons, on the line itself or on another block is theirs.
+        const over = event.target.closest?.(`[${ID}]`);
+        const line = this.blockElement(start.id);
+        if (event.target.closest?.("button, .sf-editor-gutter, .sf-editor-toolbar, .sf-editor-itembar, .sf-editor-tablebar, .sf-editor-empty")) return false;
+        if (line && over && !over.contains(line)) return false;
+        if (line?.contains(event.target)) return false;
+        event.preventDefault();
+        // Not drawn yet: the draw puts the caret in it (run).
+        if (!line || (this.model.typing?.id === start.id && this.sessionId === start.id && this.session)) return true;
+        if (this.model.startTyping(start.id).ok) this.activate(start.id, "end");
+        return true;
+    }
+
     /**
      * How many presses in a row this one is, as the browser counts them. A
      * pointerdown's detail is 0 in Blink and Gecko (only WebKit counts
@@ -2039,6 +2118,7 @@ class SfEditor extends EditorElement {
      * not a timer of the editor's, makes a double press.
      */
     onPageDoublePress(event) {
+        if (this.pressStartLine(event)) return;
         if (event.button !== 0 || !this.pageElement?.contains(event.target) || this.model.readOnly) return;
         const active = this.ownerDocument.activeElement;
         const field = event.target.closest?.("[data-sf-editor-field]");
@@ -2286,7 +2366,18 @@ class SfEditor extends EditorElement {
         const focus = this.fieldFocus;
         if (focus && this.model.fieldAt(focus.id, focus.path)?.kind === "cell") return null;
         const id = focus?.id ?? this.model.typing?.id ?? this.model.selected;
-        return id ? this.model.itemOf(id) : null;
+        const item = id ? this.model.itemOf(id) : null;
+        return item && {...item, axis: this.itemAxis(item)};
+    }
+
+    /** What stands for a part on the page: its control drawn outside it (a tab's button), else its block. */
+    itemElement(id) {
+        return (id && this.pageElement?.querySelector(`[${HANDLE}="${cssEscape(id)}"]`)) || (id ? this.blockElement(id) : null);
+    }
+
+    /** The way a collection runs as it is drawn now (1.17.1): cards in a row move left and right, the same cards on a phone up and down. */
+    itemAxis(item) {
+        return drawnAxis(item.ids.map((id) => this.itemElement(id)?.getBoundingClientRect()), item.axis);
     }
 
     /** A part's word: the place's own (Вкладка, Шаг), else its block's name. */
@@ -2482,9 +2573,10 @@ class SfEditor extends EditorElement {
     placeItemBar(canvas, box, retry = 0) {
         const bar = this.querySelector(".sf-editor-itembar");
         if (!bar || bar.hidden) return;
-        const id = bar.dataset.for;
-        const page = this.pageElement;
-        const target = (id && page ? page.querySelector(`[${HANDLE}="${cssEscape(id)}"]`) : null) ?? (id ? this.blockElement(id) : null);
+        const target = this.itemElement(bar.dataset.for);
+        // The page was drawn or resized after the bar: a row became a column, its names follow.
+        const axis = this.itemFocus()?.axis;
+        if (axis && axis !== bar.dataset.axis) this.refresh();
         if (!target || !canvas || !box) {
             bar.style.visibility = "hidden";
             return;
@@ -2526,9 +2618,7 @@ class SfEditor extends EditorElement {
     placeItemAppend(canvas, box) {
         const plus = this.querySelector(".sf-editor-canvas > .sf-editor-item-append");
         if (!plus || plus.hidden) return;
-        const id = plus.dataset.for;
-        const page = this.pageElement;
-        const target = (id && page ? page.querySelector(`[${HANDLE}="${cssEscape(id)}"]`) : null) ?? (id ? this.blockElement(id) : null);
+        const target = this.itemElement(plus.dataset.for);
         if (!target || !canvas || !box || !plus.offsetWidth) {
             plus.style.visibility = "hidden";
             return;
@@ -2538,8 +2628,17 @@ class SfEditor extends EditorElement {
         const height = plus.offsetHeight;
         const gap = this.space("--sf-space-1\\/4");
         const inline = plus.dataset.axis === "inline";
-        let left = inline ? (this.isRtl ? rect.left - gap - width : rect.right + gap) : (this.isRtl ? rect.right - width : rect.left);
+        const beside = this.isRtl ? rect.left - gap - width : rect.right + gap;
+        let left = inline ? beside : (this.isRtl ? rect.right - width : rect.left);
         let top = inline ? rect.top + (rect.height - height) / 2 : rect.bottom + gap;
+        // A row that reaches the canvas edge leaves no room beside its last
+        // part: + stands under it at its end, else over it, never on it (1.17.1).
+        if (inline && (left < box.left || left + width > box.right)) {
+            left = this.isRtl ? rect.left : rect.right - width;
+            const spots = [{left, top: rect.bottom + gap}, {left, top: rect.top - height - gap}];
+            const avoid = [".sf-editor-itembar", ".sf-editor-toolbar"].map((name) => this.querySelector(`.sf-editor-canvas > ${name}`)).filter((bar) => bar?.offsetWidth && bar.style.visibility !== "hidden").map((bar) => bar.getBoundingClientRect());
+            top = (this.freeSpot(spots, {width, height}, box, avoid) ?? spots[0]).top;
+        }
         left = Math.min(Math.max(left, box.left), box.right - width);
         top = Math.min(Math.max(top, box.top), box.bottom - height);
         Object.assign(plus.style, {
@@ -5015,6 +5114,7 @@ class SfEditor extends EditorElement {
         this.addEventListener("keydown", (event) => this.onKeydown(event), {...signal, capture: true});
         this.addEventListener("pointerdown", (event) => {
             if (this.pop && !event.target.closest?.(".sf-editor-pop")) this.closeCatalogue();
+            if (this.pressStartLine(event)) return;
             if (this.pageElement?.contains(event.target)) this.onPagePointerDown(event);
         }, signal);
         this.addEventListener("dblclick", (event) => this.onPageDoublePress(event), signal);

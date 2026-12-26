@@ -1010,6 +1010,11 @@
     inset-block-start: calc(var(--sf-space-1\/3) * 2 + var(--sf-editor-small-height));
   }
 
+  /* A dimmed part's chip where the corner holds text: under the text, in the room the part is given. */
+  .sf-editor-page .sf-editor-lock-mark[data-sf-editor-under] {
+    inset-block: auto 0;
+  }
+
   .sf-editor--template .sf-editor-page .sf-editor-locked {
     opacity: 0.35;
   }

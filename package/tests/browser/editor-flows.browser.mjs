@@ -722,6 +722,102 @@ try {
   const out = await state(page);
   check('round: → and ↓ go between cells, ↓ from the last row to the block under the table', right === 'rows.0.1' && down === 'rows.1.1' && out.typing === 'p4', {right, down, out});
   await page.close();
+
+  // 1.17.1: the four repairs found on the owner's stand of 1.17.0, and the
+  // words of a block type and a storage code the editor does not know.
+  {
+    let page;
+    // A double and a triple press on the start line of an empty page keep the caret.
+    const bare = {...DOCUMENT, id: 'bare', root: {id: 'pg', type: 'layout.page', slots: {default: []}}};
+    for (const presses of [1, 2, 3]) {
+      page = await open({source: bare, ready: '#editor .sf-editor-empty'});
+      const start = await page.locator('#editor .sf-editor-empty').first().boundingBox();
+      await page.mouse.click(start.x + 60, start.y + start.height - 3, {clickCount: presses});
+      await page.waitForTimeout(300);
+      await page.keyboard.type('Hello');
+      await page.waitForTimeout(200);
+      const kept = await page.evaluate(() => { const m = document.getElementById('editor').model; return {typing: m.typing?.id ?? null, texts: m.doc.root.slots.default.map((node) => (node.data?.content ?? []).map((run) => run.value).join(''))}; });
+      check(`1.17.1: ${presses} press(es) on an empty page's start line keep the caret and the text`, kept.texts.join('|') === 'Hello' && Boolean(kept.typing), kept);
+      await page.close();
+    }
+
+    // Cards in a row move left and right, by the side the reader sees; the same cards one under another, up and down.
+    const rowCard = (id) => ({id, type: 'content.card', slots: {default: [{id: `${id}p`, type: 'content.paragraph', data: {content: t(id)}}]}});
+    const cards = JSON.parse(JSON.stringify(DOCUMENT));
+    find(cards.root, 'a1').slots.default.push({id: 'grid', type: 'content.grid', props: {columns: 3}, slots: {default: [rowCard('cd1'), rowCard('cd2'), rowCard('cd3')]}});
+    for (const dir of ['ltr', 'rtl']) {
+      page = await open({source: cards, dir});
+      await page.evaluate(() => { const e = document.getElementById('editor'); e.choose('cd2'); e.canvasElement.focus(); });
+      await page.waitForTimeout(400);
+      const row = await page.evaluate(() => {
+        const e = document.getElementById('editor');
+        const rect = (x) => { const b = x.getBoundingClientRect(); return {left: b.left, right: b.right, top: b.top, bottom: b.bottom}; };
+        const name = (op) => [...e.querySelectorAll(`.sf-editor-itembar [data-item-op="${op}"], .sf-editor-itembar [data-item-op="${op}"] button`)].map((x) => x.getAttribute('aria-label') || x.title || '').join(' ');
+        return {back: name('back'), forward: name('forward'), plus: rect(e.querySelector('.sf-editor-item-append')), last: rect(e.blockElement('cd3')), first: rect(e.blockElement('cd1'))};
+      });
+      const inRow = Math.abs(row.first.top - row.last.top) < 2;
+      const [back, forward] = dir === 'rtl' ? ['right', 'left'] : ['left', 'right'];
+      check(`1.17.1 ${dir}: cards in a row are moved ${back} and ${forward}`, inRow && new RegExp(back, 'iu').test(row.back) && new RegExp(forward, 'iu').test(row.forward), row);
+      const clear = row.plus.right <= row.last.left || row.plus.left >= row.last.right || row.plus.bottom <= row.last.top || row.plus.top >= row.last.bottom;
+      check(`1.17.1 ${dir}: the trailing + stands off the last card`, clear, row);
+      // Narrower and narrower, down to no room beside the row.
+      const covering = [];
+      for (const width of [1180, 1100, 1024, 900, 800]) {
+        await page.setViewportSize({width, height: 900});
+        await page.waitForTimeout(350);
+        const at = await page.evaluate(() => { const e = document.getElementById('editor'); const a = e.querySelector('.sf-editor-item-append'); const p = a?.getBoundingClientRect(); const c = e.blockElement('cd3').getBoundingClientRect(); return !p?.width || a.style.visibility === 'hidden' ? null : {over: p.left < c.right - 0.5 && c.left < p.right - 0.5 && p.top < c.bottom - 0.5 && c.top < p.bottom - 0.5, plus: [p.left, p.top, p.right, p.bottom], card: [c.left, c.top, c.right, c.bottom]}; });
+        if (at?.over) covering.push({width, ...at});
+      }
+      check(`1.17.1 ${dir}: no canvas width puts the trailing + on the last card`, covering.length === 0, covering);
+      await page.setViewportSize({width: 1400, height: 900});
+      await page.waitForTimeout(350);
+      await page.evaluate(() => document.getElementById('editor').canvasElement.focus());
+      await page.keyboard.press(dir === 'rtl' ? 'Alt+ArrowLeft' : 'Alt+ArrowRight');
+      await page.waitForTimeout(300);
+      const moved = childIds(await doc(page), 'grid').join();
+      await page.keyboard.press('Alt+ArrowUp');
+      await page.waitForTimeout(300);
+      const again = childIds(await doc(page), 'grid').join();
+      check(`1.17.1 ${dir}: Alt+arrow along the row moves the card, Alt+↑ still does`, moved === 'cd1,cd3,cd2' && again === 'cd1,cd2,cd3', {moved, again});
+      await page.close();
+    }
+
+    // Parts of a page: the gear on the line of + and the grip; a dimmed part's chip never over text, wide or on a phone.
+    const mark = (origin, state) => ({'simai:area': {origin, state, locked: false}});
+    const levels = JSON.parse(JSON.stringify(DOCUMENT));
+    Object.assign(find(levels.root, 'hd'), {extensions: mark('page', 'replaced')});
+    Object.assign(find(levels.root, 'mn'), {extensions: mark('page', 'replaced')});
+    Object.assign(find(levels.root, 'ft'), {extensions: mark('site', 'inherited')});
+    find(levels.root, 'copy').data.content = t('Footer line that runs on as far as the edge of a phone and past it');
+    page = await open({source: levels, rights: {template: true}});
+    const chips = () => page.evaluate(() => { const e = document.getElementById('editor'); return [...e.querySelectorAll('.sf-editor-locked > .sf-editor-lock-mark')].map((chip) => ({text: chip.textContent.trim(), covered: e.textRects(chip.getBoundingClientRect()).length})); });
+    const wideChips = await chips();
+    await page.setViewportSize({width: 390, height: 800});
+    await page.waitForTimeout(600);
+    const phoneChips = await chips();
+    check('1.17.1: a dimmed part\'s chip never lies over text, wide or on a phone', wideChips.length > 0 && phoneChips.length > 0 && [...wideChips, ...phoneChips].every((chip) => chip.covered === 0), {wideChips, phoneChips});
+    await page.setViewportSize({width: 1400, height: 900});
+    await page.waitForTimeout(600);
+    check('1.17.1: back on a wide screen the chips stand as before', JSON.stringify(await chips()) === JSON.stringify(wideChips), await chips());
+    await page.evaluate(() => { const e = document.getElementById('editor'); const part = e.main.partAt('logo'); if (part && part.id !== e.main.currentPart()?.id) e.switchPart(part.id); });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => document.getElementById('editor').choose('logo'));
+    await page.waitForTimeout(400);
+    const level = await page.evaluate(() => { const mid = (name) => { const b = document.querySelector(`#editor ${name} .sf-icon-button`)?.getBoundingClientRect(); return b?.height ? (b.top + b.bottom) / 2 : null; }; return {plus: mid('.sf-editor-plus'), grip: mid('.sf-editor-grip'), gear: mid('.sf-editor-gear')}; });
+    check('1.17.1: in a site header the gear stands on the line of + and the grip', level.gear !== null && Math.abs(level.gear - level.plus) < 1.5 && Math.abs(level.grip - level.plus) < 1.5, level);
+    await page.close();
+
+    // A type and a storage code of the host's own: named plainly, and no warning of a lost word.
+    const strange = JSON.parse(JSON.stringify(DOCUMENT));
+    find(strange.root, 'a1').slots.default.push({id: 'x1', type: 'shop.promo', data: {}});
+    const warned = [];
+    page = await open({source: strange});
+    page.on('console', (message) => { if (/no word/u.test(message.text())) warned.push(message.text()); });
+    const said = await page.evaluate(() => { const e = document.getElementById('editor'); return {type: e.typeLabel('shop.promo'), foreign: e.typeLabel('content.foreign'), own: e.reasonText('host-own-code'), other: e.sfWord('reason-other'), known: e.reasonText('access-denied')}; });
+    await page.waitForTimeout(200);
+    check('1.17.1: a type and a code the editor does not know are named without a warning', said.type === 'Promo' && Boolean(said.foreign) && said.own === said.other && said.known !== said.other && warned.length === 0, {said, warned});
+    await page.close();
+  }
 } finally {
   if (failures.length) console.error('so far:', JSON.stringify(failures, null, 1));
   await browser.close();
