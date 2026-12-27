@@ -66,6 +66,8 @@
     "keys-panels": "Show or hide the side panels",
     "keys-step-up": "Up, also into another block",
     "keys-step-down": "Down, also into another block",
+    "keys-item-left": "Left, a chosen part of a block",
+    "keys-item-right": "Right, a chosen part of a block",
     "keys-chosen": "Esc up · Enter down · {move} move · {remove} remove",
     "keys-page": "Enter: into the page",
     "keys-typing": "Esc: choose the block · / insert · {moveTyping} move",

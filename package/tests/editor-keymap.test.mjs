@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {ACTIONS, KEYMAP, pressed, pressedStep} from "../src/smart/editor/js/keymap.mjs";
+import {ACTIONS, KEYMAP, partStep, pressed, pressedStep} from "../src/smart/editor/js/keymap.mjs";
 
 const key = (key, held = {}) => ({key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...held});
 const mac = /mac/iu.test(globalThis.navigator?.platform ?? "");
@@ -41,4 +41,26 @@ test("every combination names one action, and every action has its word", () => 
         for (const {word} of ACTIONS) assert.ok(words[word], `${locale}: ${word}`);
         assert.ok(words["keys-group"]);
     }
+});
+
+test("1.17.1: in a row's title ← and → stay with the text; on the chosen part they move it", () => {
+    for (const rtl of [false, true]) {
+        for (const arrow of ["ArrowLeft", "ArrowRight"]) for (const shiftKey of [false, true]) {
+            assert.equal(partStep(key(arrow, {altKey: true, shiftKey}), {axis: "inline", rtl, inText: true}), 0, `${arrow} rtl ${rtl} shift ${shiftKey}`);
+        }
+        assert.equal(partStep(key("ArrowLeft", {altKey: true}), {axis: "inline", rtl}), rtl ? 1 : -1);
+        assert.equal(partStep(key("ArrowRight", {altKey: true}), {axis: "inline", rtl}), rtl ? -1 : 1);
+        assert.equal(partStep(key("ArrowLeft", {altKey: true, shiftKey: true}), {axis: "inline", rtl}), 0);
+        assert.equal(partStep(key("ArrowUp", {altKey: true}), {axis: "inline", rtl}), 0);
+    }
+    const combinations = ACTIONS.flatMap(({keys}) => keys.split(" "));
+    assert.ok(!combinations.some((one) => /alt\+shift\+(left|right)|shift\+alt\+(left|right)/u.test(one)));
+});
+
+test("a column's parts move as a block does: Alt+↑ ↓ chosen, with Shift while typed in", () => {
+    assert.equal(partStep(key("ArrowUp", {altKey: true}), {axis: "block"}), -1);
+    assert.equal(partStep(key("ArrowDown", {altKey: true}), {axis: "block"}), 1);
+    assert.equal(partStep(key("ArrowUp", {altKey: true}), {axis: "block", inText: true}), 0);
+    assert.equal(partStep(key("ArrowDown", {altKey: true, shiftKey: true}), {axis: "block", inText: true}), 1);
+    assert.equal(partStep(key("ArrowLeft", {altKey: true}), {axis: "block"}), 0);
 });

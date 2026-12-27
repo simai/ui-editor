@@ -782,6 +782,36 @@ try {
       await page.close();
     }
 
+    // Alt+← → with the caret in a title are the text's; on the chosen part they move it: a card and a tab.
+    const titled = JSON.parse(JSON.stringify(DOCUMENT));
+    find(titled.root, 'a1').slots.default.push(
+      {id: 'grid', type: 'content.grid', props: {columns: 3}, slots: {default: ['cd1', 'cd2', 'cd3'].map((id) => ({...rowCard(id), data: {title: t('Two words')}}))}},
+      {id: 'tabs', type: 'content.tabs', slots: {tabs: ['tb1', 'tb2', 'tb3'].map((id) => ({id, type: 'content.tab', data: {title: 'Two words'}, slots: {default: [{id: `${id}p`, type: 'content.paragraph', data: {content: t(id)}}]}}))}});
+    for (const [id, parent, slot] of [['cd2', 'grid', 'default'], ['tb2', 'tabs', 'tabs']]) {
+      page = await open({source: titled});
+      const order = () => page.evaluate(([parent, slot]) => { const walk = (node) => (node.id === parent ? node : Object.values(node.slots ?? {}).flat().map(walk).find(Boolean)); return walk(document.getElementById('editor').model.doc.root).slots[slot].map((node) => node.id).join(); }, [parent, slot]);
+      const before = await order();
+      await page.evaluate((id) => { const e = document.getElementById('editor'); e.choose(id); e.canvasElement.focus(); }, id);
+      await page.waitForTimeout(300);
+      await page.keyboard.press('F2');
+      await page.waitForTimeout(300);
+      await page.keyboard.press('ArrowRight');
+      // Plain Alt+← is also the browser's Back off a Mac: pressed only there.
+      if (process.platform === 'darwin') await page.keyboard.press('Alt+ArrowLeft');
+      await page.keyboard.press('Alt+Shift+ArrowLeft');
+      await page.waitForTimeout(300);
+      const typed = {order: await order(), ...(await page.evaluate(() => ({field: document.activeElement?.dataset?.sfEditorField ?? null, picked: String(document.getSelection())})))};
+      check(`1.17.1: ${id}, the caret in its title: Alt+Shift+← is the text's`, typed.order === before && Boolean(typed.field) && (process.platform !== 'darwin' || typed.picked.trim().length > 0), typed);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      const chosen = await page.evaluate(() => document.getElementById('editor').model.selected);
+      await page.keyboard.press('Alt+ArrowLeft');
+      await page.waitForTimeout(300);
+      const moved = await order();
+      check(`1.17.1: ${id} chosen by Escape: Alt+← moves it`, chosen === id && moved === before.split(',').map((one, at, all) => (at === 0 ? all[1] : at === 1 ? all[0] : one)).join(), {chosen, before, moved});
+      await page.close();
+    }
+
     // Parts of a page: the gear on the line of + and the grip; a dimmed part's chip never over text, wide or on a phone.
     const mark = (origin, state) => ({'simai:area': {origin, state, locked: false}});
     const levels = JSON.parse(JSON.stringify(DOCUMENT));

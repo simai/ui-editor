@@ -32,7 +32,7 @@ import {breakpointQuery} from "../../core/js/breakpoints.js";
 import {closeLayer, openLayer} from "../../core/js/layer-stack.js";
 import {PHONE_TYPES, keysText, renderEditorTemplate} from "./js/templates/default.js";
 import {DocumentSession, findArea, isDocumentPort, putArea} from "./js/document-port.mjs";
-import {ACTIONS, KEYMAP, pressed, pressedStep} from "./js/keymap.mjs";
+import {ACTIONS, KEYMAP, partStep, pressed, pressedStep} from "./js/keymap.mjs";
 import manifest from "./component.json";
 import en from "./lang/en.json";
 import ru from "./lang/ru.json";
@@ -2386,28 +2386,21 @@ class SfEditor extends EditorElement {
         return own && own !== item.labelKey ? own : this.typeLabel(item.type);
     }
 
-    /** The key of an action, after its name in the button's title: a row's parts move with Alt+← →. */
+    /** The key of an action, after its name in the button's title: a row's parts move with Alt+← →, which are the text's while it has the caret, so they are not named then. */
     itemKeyHint(op, item = null) {
         const inline = item?.axis === "inline";
         const back = inline ? (this.isRtl ? KEYMAP.right : KEYMAP.left) : KEYMAP.up;
         const forward = inline ? (this.isRtl ? KEYMAP.left : KEYMAP.right) : KEYMAP.down;
+        if (inline && (op === "back" || op === "forward") && (this.fieldFocus || this.model.typing)) return "";
         const key = {before: KEYMAP.itemBefore, after: KEYMAP.itemAfter, back, forward, rename: KEYMAP.rename, duplicate: KEYMAP.duplicate, remove: KEYMAP.remove}[op];
         return key ? ` (${keysText(key)})` : "";
     }
 
-    /**
-     * Alt+arrows along a part's collection (1.13.0): -1 back, 1 forward, 0
-     * for another key. ↑ ↓ for a column of parts, ← → for a row (turned
-     * over right to left); with Shift while a text has the caret, as a
-     * typed block moves, so Alt+← → still walk the words there.
-     */
+    /** Alt+arrows along a part's collection (partStep in keymap.mjs): -1 back, 1 forward, 0 for another key. */
     itemStep(event, item) {
-        if (!event.altKey || event.metaKey || event.ctrlKey) return 0;
         const target = event.target;
         const inText = Boolean(target?.isContentEditable || target?.closest?.("input, textarea"));
-        if (event.shiftKey !== inText) return 0;
-        const keys = item.axis === "inline" ? (this.isRtl ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"]) : ["ArrowUp", "ArrowDown"];
-        return event.key === keys[0] ? -1 : event.key === keys[1] ? 1 : 0;
+        return partStep(event, {axis: item.axis, rtl: this.isRtl, inText});
     }
 
     /** An item action's name: an add or a move names its axis («Левее», «Добавить ниже»), a side as the reader sees it; the rest are plain. */
@@ -3193,7 +3186,7 @@ class SfEditor extends EditorElement {
         if (panel) return false;
         const id = this.model.selected;
         const part = this.itemFocus();
-        // Alt+arrows move a part along its collection, with Shift while its text has the caret.
+        // Alt+arrows move a part along its collection, in a column with Shift while its text has the caret.
         if (part && event && this.itemStep(event, part)) return true;
         if (name === "left" || name === "right") return false;
         if (target?.closest?.("[data-sf-editor-field]")) return false;

@@ -29,8 +29,6 @@ export const KEYMAP = Object.freeze({
     rename: "f2",
     left: "alt+left",
     right: "alt+right",
-    leftTyping: "alt+shift+left",
-    rightTyping: "alt+shift+right",
 });
 
 /** What the editor registers in SF.shortcuts: the action, its keys and the word that names it. */
@@ -40,8 +38,8 @@ export const ACTIONS = Object.freeze([
     {name: "panels", keys: KEYMAP.panels, word: "keys-panels"},
     {name: "up", keys: `${KEYMAP.up} ${KEYMAP.upTyping}`, word: "menu-up"},
     {name: "down", keys: `${KEYMAP.down} ${KEYMAP.downTyping}`, word: "menu-down"},
-    {name: "left", keys: `${KEYMAP.left} ${KEYMAP.leftTyping}`, word: "item-back-inline"},
-    {name: "right", keys: `${KEYMAP.right} ${KEYMAP.rightTyping}`, word: "item-forward-inline"},
+    {name: "left", keys: KEYMAP.left, word: "keys-item-left"},
+    {name: "right", keys: KEYMAP.right, word: "keys-item-right"},
     {name: "step-up", keys: KEYMAP.stepUp, word: "keys-step-up"},
     {name: "step-down", keys: KEYMAP.stepDown, word: "keys-step-down"},
     // The browser's bookmark key: taken over while a block is chosen, as always.
@@ -55,6 +53,19 @@ export const ACTIONS = Object.freeze([
 /** Whether a keydown is one of the notation's combinations, read by the Framework's own rule. */
 export function pressed(event, notation) {
     return parseShortcuts(notation).some((keys) => matchesShortcut(event, keys));
+}
+
+/**
+ * A move of a part along its collection: -1 back, 1 forward, 0 for another
+ * key. Alt+↑ ↓ for a column of parts, with Shift while a text has the caret,
+ * as a typed block moves. Alt+← → for a row, turned over right to left, and
+ * only on a chosen part: in a text ← and → with Alt belong to the text,
+ * with Shift or without (a word on a Mac; 1.17.1).
+ */
+export function partStep(event, {axis, rtl = false, inText = false}) {
+    if (axis !== "inline") return inText ? pressedStep(event, KEYMAP.upTyping, KEYMAP.downTyping) : pressedStep(event, KEYMAP.up, KEYMAP.down);
+    if (inText) return 0;
+    return rtl ? pressedStep(event, KEYMAP.right, KEYMAP.left) : pressedStep(event, KEYMAP.left, KEYMAP.right);
 }
 
 /** -1 for the up key of a pair, 1 for the down key, 0 for neither. */
