@@ -3,7 +3,7 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.17.1
+## Unreleased — 1.17.2
 
 Repairs found on the owner's stand of 1.17.0.
 
@@ -14,6 +14,10 @@ Repairs found on the owner's stand of 1.17.0.
 - The trailing + of a row that reaches the canvas edge stands under or over the last part, no longer on its corner.
 - A dimmed part's chip never lies over the part's text: where its corner is taken (a phone) it stands under the text.
 - A block type or a storage code of the host's own no longer warns in the console as a lost word; a file the host refuses with such a code is said in words, not by its key.
+
+## Unreleased — 1.17.1
+
+- Letters typed fast in a field on the page (a table's cell or caption, a tab's name, code) keep their order. On a page that listens to input before the editor, the editor took the next letter for a redraw of the field when it came within 400 ms, and put the caret back before it: «Шаг» became «Шга». The person's own typing is now told from a redraw; a code block a page script draws again while it is typed in still gets its caret and its focus back.
 
 ## 1.17.0 — 2026-12-25
 

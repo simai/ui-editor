@@ -20,6 +20,7 @@ import {elementFromManifest} from "../../core/js/element-manifest";
 import Composition, {EDITOR_FIELD_WORDS, EDITOR_WORDS_OWNER} from "./js/composition.mjs";
 import {CATALOGUE_GROUPS, catalogueEntry} from "./js/composition.mjs";
 import {isComposed} from "./js/composition.mjs";
+import {CARET_HOLD, caretBack, restOf} from "./js/caret.mjs";
 import {inlineLength, readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "./js/composition.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
@@ -2293,27 +2294,47 @@ class SfEditor extends EditorElement {
      * Framework's highlighter rewrites a code block on every change of its
      * text). The watcher is made after the page's own, so it hears their
      * rewrite in the same turn and puts the caret back before the next key.
+     * The person's own typing is never taken for a redraw (js/caret.mjs).
      */
     watchFieldCaret() {
         if (this.fieldCaretWatch || !this.pageElement) return;
         const View = this.ownerDocument.defaultView;
         this.fieldCaretWatch = new View.MutationObserver(() => {
             const typed = this.fieldTyped;
-            if (!typed?.element?.isConnected || performance.now() > typed.until) return;
+            if (!typed?.element?.isConnected) return;
             const active = this.ownerDocument.activeElement;
             // The highlighter's first pass over a code block that was empty
             // moves its <pre> into its own frame, and the field loses the
             // focus to the page (desk return R3): it gets it back, caret kept.
-            if (!active || active === this.ownerDocument.body) {
-                typed.element.focus({preventScroll: true});
-                setCaret(typed.element, typed.at);
-                return;
-            }
-            if (active.closest?.("[data-sf-editor-field]") !== typed.element) return;
-            const now = this.fieldCaret()?.at;
-            if (now !== typed.at) setCaret(typed.element, typed.at);
+            const focused = Boolean(active) && active !== this.ownerDocument.body;
+            if (focused && active.closest?.("[data-sf-editor-field]") !== typed.element) return;
+            const at = caretBack(typed, {now: performance.now(), at: this.fieldCaret()?.at ?? "end", text: typed.element.textContent, focused});
+            if (at === null) return;
+            if (!focused) typed.element.focus({preventScroll: true});
+            setCaret(typed.element, at);
         });
         this.fieldCaretWatch.observe(this.pageElement, {childList: true, subtree: true, characterData: true});
+    }
+
+    /**
+     * An input is about to change a field's text (beforeinput, or the editor's
+     * own insertText, which has none): until its input event comes, the change
+     * is the person's. range is what the input replaces.
+     */
+    beginFieldTyping(element, inputType, range) {
+        let before = NaN;
+        let after = NaN;
+        if (range && element.contains(range.startContainer) && element.contains(range.endContainer)) {
+            const beside = this.ownerDocument.createRange();
+            beside.selectNodeContents(element);
+            beside.setEnd(range.startContainer, range.startOffset);
+            before = beside.toString().length;
+            beside.selectNodeContents(element);
+            beside.setStart(range.endContainer, range.endOffset);
+            after = beside.toString().length;
+        }
+        this.fieldTyped = {phase: "typing", element, rest: restOf(inputType, before, after), until: performance.now() + CARET_HOLD};
+        this.watchFieldCaret();
     }
 
     /** The field the caret is in, and where: {id, path, at}, or null. */
@@ -2682,6 +2703,8 @@ class SfEditor extends EditorElement {
         const key = event.key;
         const insert = (text) => {
             event.preventDefault();
+            const selection = this.ownerDocument.getSelection();
+            this.beginFieldTyping(element, "insertText", selection?.rangeCount ? selection.getRangeAt(0) : null);
             this.ownerDocument.execCommand("insertText", false, text);
         };
         // A question's name is typed in its <summary>: a space there opens or
@@ -5146,14 +5169,24 @@ class SfEditor extends EditorElement {
             // field's text again (the Framework's highlighter redraws a code
             // block on every change of its text), and the caret comes back
             // here (desk return R1, 1.10.0).
-            this.fieldTyped = {element, at: this.fieldCaret()?.at ?? "end", until: performance.now() + 400};
+            this.fieldTyped = {phase: "typed", element, at: this.fieldCaret()?.at ?? "end", text: element.textContent, until: performance.now() + CARET_HOLD};
             this.watchFieldCaret();
             this.onFieldInput(element);
         }, {...signal, capture: true});
-        // A placeholder word is replaced by the first key wherever the caret stood in it.
         this.addEventListener("beforeinput", (event) => {
-            const element = event.target.closest?.("[data-sf-editor-field][data-sf-composition-placeholder]");
-            if (element && this.pageElement?.contains(element)) this.choosePlaceholder(element);
+            const element = event.target.closest?.("[data-sf-editor-field]");
+            if (!element || !this.pageElement?.contains(element)) return;
+            // A placeholder word is replaced by the first key wherever the caret stood in it.
+            const placeholder = element.hasAttribute("data-sf-composition-placeholder");
+            if (placeholder) this.choosePlaceholder(element);
+            const selection = this.ownerDocument.getSelection();
+            const chosen = selection?.rangeCount ? selection.getRangeAt(0) : null;
+            this.beginFieldTyping(element, event.inputType, placeholder ? chosen : event.getTargetRanges?.()[0] ?? chosen);
+        }, {...signal, capture: true});
+        // An input method that announces no beforeinput: its text is the person's too.
+        this.addEventListener("compositionupdate", (event) => {
+            const typed = this.fieldTyped;
+            if (typed?.phase === "typed" && typed.element.contains(event.target)) this.fieldTyped = null;
         }, {...signal, capture: true});
         this.addEventListener("focusin", (event) => {
             const element = event.target.closest?.("[data-sf-editor-field]");
