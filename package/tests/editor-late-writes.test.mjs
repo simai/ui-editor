@@ -147,3 +147,55 @@ test("what is typed on the page before, while the next one is drawn, is not take
     one.onFieldInput(element);
     assert.equal(written.length, 1);
 });
+
+// Larena: the languages of one page share its Document id and its storage
+// target; the language stands apart, and a Document need not carry its locale.
+const inLanguage = (locale) => {
+    const {locale: own, ...document} = page("shared");
+    return locale ? {...document, locale} : document;
+};
+
+/** Puts one language of a page into the editor, by the document property or by the port. */
+const givers = {
+    document: (one, locale) => one.main.setDocument(inLanguage(locale)),
+    "port, locale in the Document": (one, locale) => fromPort(one, locale, inLanguage(locale)),
+    "port, no locale in the Document": (one, locale) => fromPort(one, locale, inLanguage()),
+};
+
+function fromPort(one, language, value) {
+    Object.assign(one, {
+        onDocumentSession: method("onDocumentSession"), pickLanguage: () => language, finishSession() {}, adopt() {}, seen: {},
+    });
+    one.onDocumentSession({type: "loaded", session: {languages: ["en", "ru"], element: {target: {ref: "record:7/body"}}, shownOf: () => value}});
+}
+
+for (const [name, give] of Object.entries(givers)) {
+    test(`another language of the same page is another page (${name})`, async () => {
+        const one = editor(null);
+        give(one, "en");
+        const field = one.field();
+        const done = one.uploadInto(field, {}, "f1");
+        give(one, "ru");
+        one.answer();
+        await done;
+        one.type(field, "https://example.com/en.png");
+        assert.equal(one.src(), "media:unfilled");
+    });
+
+    test(`the same language given back is the same page (${name})`, async () => {
+        const one = editor(null);
+        give(one, "ru");
+        const done = one.uploadInto(one.field(), {}, "f1");
+        give(one, "ru");
+        one.answer();
+        await done;
+        assert.equal(one.src(), "media:late");
+    });
+}
+
+test("a language with its locale and one without it are two pages", () => {
+    const model = new EditorModel({document: inLanguage()});
+    const before = model.pageMark;
+    model.setDocument(inLanguage("ru"));
+    assert.notEqual(model.pageMark, before);
+});

@@ -220,14 +220,17 @@ function blockList(node, list = []) {
 
 /**
  * Whether a Document given to the editor is the page it already holds (the
- * host gives it back after a save) or another one. The storage's target says
- * it where both are known, else the Document's id; the id every empty page
+ * host gives it back after a save) or another one. Another language is another
+ * page: the languages of one page may share its target and its id (Larena), so
+ * the storage's language says it where both are known, else the Document's
+ * locale, a missing one being a language of its own. Then the storage's target
+ * says it where both are known, else the Document's id; the id every empty page
  * starts with names none, so its blocks are compared.
  */
-export function isSamePage(before, after, refBefore = "", refAfter = "") {
+export function isSamePage(before, after, from = {}, to = {}) {
     if (!before || !after) return false;
-    if (before.locale && after.locale && before.locale !== after.locale) return false;
-    if (refBefore && refAfter) return refBefore === refAfter;
+    if (from.language && to.language ? from.language !== to.language : (before.locale ?? "") !== (after.locale ?? "")) return false;
+    if (from.ref && to.ref) return from.ref === to.ref;
     if (!before.id || before.id !== after.id) return false;
     return before.id !== EMPTY_ID || blockList(before.root).join() === blockList(after.root).join();
 }
@@ -547,12 +550,12 @@ export class EditorModel {
      * own mark: what is begun for a page (an upload, a field of the panel)
      * keeps it, and is not written once the mark is another (1.17.2).
      */
-    setDocument(document, {ref = "", same = false} = {}) {
+    setDocument(document, {ref = "", language = "", same = false} = {}) {
         const before = this.doc;
         this.doc = document && isPlainObject(document.root) ? clone(document) : emptyDocument();
-        const target = ref ? String(ref) : "";
-        if (!this.pageMark || !(same || isSamePage(before, this.doc, this.pageRef, target))) this.pageMark = {};
-        if (target || !same) this.pageRef = target;
+        const source = {ref: ref ? String(ref) : "", language: language ? String(language) : ""};
+        if (!this.pageMark || !(same || isSamePage(before, this.doc, this.pageSource, source))) this.pageMark = {};
+        if (!same) this.pageSource = source;
         this.next = idMaker(this.doc.root, "e");
         this.selected = null;
         this.typing = null;

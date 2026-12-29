@@ -1064,7 +1064,7 @@ class SfEditor extends EditorElement {
             // A language without a value starts from the empty page, a valid one.
             const value = session.shownOf(this.documentLanguage) ?? emptyPortDocument(session.element?.target?.ref, this.documentLanguage);
             this.finishSession(false);
-            this.main.setDocument(value, {ref: session.element?.target?.ref});
+            this.main.setDocument(value, {ref: session.element?.target?.ref, language: this.documentLanguage});
             this.builder = null;
             this.model = this.main;
             this.sent = JSON.stringify(this.main.doc);
