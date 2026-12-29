@@ -4901,9 +4901,9 @@ class SfEditor extends EditorElement {
         }));
     }
 
-    /** A table's values per column, with their words: a weight is set in the panel, an alignment in the table bar (core.runtime 1.88.0). */
-    columnForm(id) {
-        return this.model.columnValues(id).map((entry) => ({
+    /** A table's values per column, with their words: an alignment is set in the table bar (core.runtime 1.88.0), a weight in the panel (panelColumns). */
+    columnForm(id, entries = this.model.columnValues(id)) {
+        return entries.map((entry) => ({
             ...entry,
             blockId: id,
             pageMark: this.model.pageMark,
@@ -5319,7 +5319,7 @@ class SfEditor extends EditorElement {
             hasData: data.bindings.length > 0 || data.runtime.length > 0,
             path: selected ? model.pathOf(selected.id) : [],
             form: selected && !lock ? this.formOf(selected.id) : [],
-            columns: selected && !lock ? this.columnForm(selected.id) : [],
+            columns: selected && !lock ? this.columnForm(selected.id, this.model.panelColumns(selected.id)) : [],
             modifiers: selected ? model.modifiersOf(selected.id).join(" ") : "",
             library: {
                 sections,

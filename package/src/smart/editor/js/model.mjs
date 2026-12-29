@@ -1231,6 +1231,17 @@ export class EditorModel {
     }
 
     /**
+     * The values per column the settings panel offers: a weight, as an
+     * alignment (a choice) is set in the table bar. A content.table's widths
+     * are left out (1.17.2): the screen does not draw them and no host is
+     * known to apply them. What is stored stays, and follows its columns.
+     */
+    panelColumns(id) {
+        const table = this.node(id)?.type === "content.table";
+        return this.columnValues(id).filter((entry) => !Array.isArray(entry.field.choices) && !(table && entry.field.target === "widths"));
+    }
+
+    /**
      * One column's value: the others keep theirs, an unset one taking what it
      * stood for, so the array always counts the columns. One undo step.
      */

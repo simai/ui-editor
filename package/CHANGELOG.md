@@ -7,6 +7,7 @@ versions in brackets.
 
 Repairs found on the owner's stand of 1.17.0, and by reading the code.
 
+- Changed: the settings panel no longer offers a table's column widths. They act on no screen, and no host is known to apply them. Widths already stored stay in the Document as they are and still follow added and removed columns.
 - What was begun for one page is not written into the next one the host gives meanwhile: a file still being uploaded, the last change of a field in the panel, text typed while the next page is drawn. Blocks are numbered alike in every page, so the next page took them as its own. The storage's late answer (published, history, restored) is not shown on another page either. The same page given back after a save keeps its running upload; pages are told apart by the storage's target, else by the Document's `id`; another language is another page even with the same target and `id`, by the storage's language, else by the Document's `locale`.
 - A double or triple press on an empty page's start line keeps the caret in the new line, so what is typed next is kept. The line is lower than the start line it takes the place of: the second press landed beside it and chose the page.
 - In a text as wide as the canvas (a site header's name) the gear stands on the line of + and the grip, at the text's end where that end is free; it stood above the block.

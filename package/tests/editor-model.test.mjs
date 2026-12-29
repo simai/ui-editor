@@ -1378,6 +1378,26 @@ test("a table's value per column: align and widths follow the columns, one per c
     assert.equal(columnBlank(widths, 3), 33);
 });
 
+test("1.17.2: a table's column widths are not offered in the panel, stored ones stay and follow the columns", () => {
+    const doc = page();
+    const area = doc.root.slots.regions[1].slots.default[0].slots.default[0];
+    area.slots.default.push({id: "t1", type: "content.table", props: {widths: [70, 30]}, data: {rows: [[t("Plan"), t("Price")], [t("Basic"), t("10")]]}});
+    const model = editor({document: doc});
+    assert.deepEqual(model.panelColumns("t1"), [], "neither the widths nor the alignment (the table bar's)");
+    assert.ok(!model.fields("t1").some((field) => field.key === "widths"));
+    // Typing in a cell and changing another setting leave them as they are.
+    assert.equal(model.setField("t1", "rows.1.1", t("12")).ok, true);
+    assert.equal(model.setParam("t1", "look", "stripe").ok, true);
+    assert.deepEqual(model.node("t1").props.widths, [70, 30]);
+    // They still count the columns, or the Document would be refused (table_widths_count).
+    assert.equal(model.editTableField("t1", "rows", {op: "column-after", column: 0}).ok, true);
+    assert.deepEqual(model.node("t1").props.widths, [70, 70, 30]);
+    valid(model);
+    assert.equal(model.editTableField("t1", "rows", {op: "column-remove", column: 0}).ok, true);
+    assert.deepEqual(model.node("t1").props.widths, [70, 30]);
+    valid(model);
+});
+
 test("1.14.0: a table's align and widths are edited per column, never in the panel form, and follow added and removed columns", () => {
     const doc = page();
     const area = doc.root.slots.regions[1].slots.default[0].slots.default[0];

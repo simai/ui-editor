@@ -985,8 +985,8 @@ function parameters(component, view, w) {
                 </div>` : html`
                 <p class="sf-editor-hint">${variants.current ? w("variant-fixed", {name: component.word(variants.current.label_key)}) : w("variant-none")}</p>`}
         </section>` : nothing;
-    // A table's weight per column is set here; its alignment in the table bar (core.runtime 1.88.0).
-    const weights = (view.columns ?? []).filter((entry) => !entry.choice);
+    // A table's weight per column, where its type has one the panel offers (model panelColumns).
+    const weights = view.columns ?? [];
     if (!view.form.length && !weights.length && !modifiers) return html`${variantRow}<p class="sf-editor-hint">${w("no-parameters")}</p>`;
     const sets = [...new Set(view.form.map((field) => /^sf\.composition\.set_([a-z_]+)\./u.exec(String(field.label_key ?? ""))?.[1]).filter(Boolean))];
     return html`
@@ -1007,7 +1007,7 @@ function parameters(component, view, w) {
 }
 
 /**
- * A table's weight per column (its widths): one number per column, in the
+ * A table's weight per column: one number per column, in the
  * order the columns stand. Empty while nothing is set, each showing the
  * equal share it stands for; a number set fills the others with what they
  * stood for, so there is one per column. Reset takes them all out.
