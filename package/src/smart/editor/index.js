@@ -184,6 +184,7 @@ class SfEditor extends EditorElement {
         this.favourites = [];
         this.drawToken = 0;
         this.pendingAfterDraw = [];
+        this.fieldInputs = 0;
         this.listening = null;
         this.seen = {};
         this.pageLandmarks = false;
@@ -616,6 +617,7 @@ class SfEditor extends EditorElement {
         const typing = this.model.typing ? {...this.model.typing, at: this.session ? this.caretOffset() : "end"} : null;
         // A field typed in place keeps its caret across the draw.
         this.pendingField ??= this.fieldCaret();
+        const inputs = this.fieldInputs;
         this.finishSession(false);
         const canvas = this.model.canvasDocument(this.breakpoint);
         const hidden = canvas.hidden;
@@ -692,6 +694,13 @@ class SfEditor extends EditorElement {
             result = {html: "", diagnostics: [{code: "render_failed", message: String(error?.message ?? error)}]};
         }
         if (token !== this.drawToken || !page.isConnected) return;
+        // A letter came into a field while the page was being drawn: this
+        // drawing has the text before it, so the page is drawn once more
+        // (1.17.2, a host that sets its renderers while a person types).
+        if (this.fieldInputs !== inputs) {
+            this.pendingField = null;
+            return this.redraw();
+        }
         // Kept only by the draw that lands: a later draw overtaken here would
         // otherwise clear the plates the landing one put aside (1.12.0).
         this.unfinished = unfinished;
@@ -734,7 +743,16 @@ class SfEditor extends EditorElement {
         if (this.pendingField) {
             const {id, path, at} = this.pendingField;
             this.pendingField = null;
-            this.focusField(id, path, at);
+            // The page's scripts draw the new field once more (the Framework's
+            // highlighter moves a code block's <pre> into its frame), and a
+            // moved field loses the focus to the page: it is held as after a letter.
+            if (this.focusField(id, path, at)) {
+                const element = this.ownerDocument.activeElement?.closest?.("[data-sf-editor-field]");
+                if (element) {
+                    this.fieldTyped = {phase: "typed", element, at: this.fieldCaret()?.at ?? at, text: element.textContent, until: performance.now() + CARET_HOLD};
+                    this.watchFieldCaret();
+                }
+            }
         }
         if (typing && this.model.typing && typing.id === this.model.typing.id) this.activate(typing.id, typing.at);
         else if (this.model.typing) this.activate(this.model.typing.id, "end");
@@ -2691,6 +2709,7 @@ class SfEditor extends EditorElement {
     onFieldInput(element) {
         // The page before stands until the next one is drawn: what is typed in it is not the next one's.
         if (this.drawnMark !== this.model.pageMark) return;
+        this.fieldInputs += 1;
         const id = element.dataset.sfEditorOwner;
         const path = element.dataset.sfEditorField;
         const plain = element.contentEditable === "plaintext-only";

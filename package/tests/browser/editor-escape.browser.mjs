@@ -203,6 +203,32 @@ for (const engine of chosen) {
       }
     }
 
+    // A host that sets its renderers again after a save (Larena on 1.17.1): the page is drawn anew under the caret.
+    for (const target of FIELDS.slice(0, 2)) {
+      const label = `${target.name}, the host sets renderers while it is typed in`;
+      const page = await open(false);
+      const typing = await enter(page, target.selector);
+      check(`${label}: the caret goes in by a press`, typing);
+      if (typing) {
+        await page.keyboard.press('x');
+        await page.waitForTimeout(1500);
+        const before = (await seen(page, target.selector)).text;
+        await page.evaluate(() => { document.getElementById('editor').renderers = {}; });
+        await page.waitForTimeout(1500);
+        const drawn = await seen(page, target.selector);
+        check(`${label}: the caret is in the new field`, drawn.typing, drawn);
+        await page.keyboard.press('y');
+        await page.waitForTimeout(100);
+        const after = await seen(page, target.selector);
+        check(`${label}: the next letter is typed`, after.text?.length === before.length + 1, {before, after: after.text});
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        const out = await seen(page, target.selector);
+        check(`${label}: Escape leaves the field, the focus in the editor`, !out.typing && out.inside && out.chosen === target.way[0], out);
+      }
+      await page.close();
+    }
+
     // 390: whether the button can be seen with a block chosen, with none, and in the panel.
     {
       const page = await open(false, {width: 390, height: 844});
