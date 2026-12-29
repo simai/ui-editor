@@ -61,6 +61,7 @@ const DOCUMENT = {
           {id: 'p1', type: 'content.paragraph', data: {content: t('First paragraph')}},
           {id: 't1', type: 'content.table', data: {caption: t('Prices'), rows: [[t('Plan'), t('Price')], [t(''), t('Basic')]]}},
           {id: 'c1', type: 'content.code', props: {lang: 'js'}, data: {code: 'let a = 1'}},
+          {id: 'c2', type: 'content.code', props: {lang: 'js'}, data: {code: ''}},
           {id: 'tabs', type: 'content.tabs', slots: {tabs: [
             {id: 'tab1', type: 'content.tab', data: {label: 'First'}, slots: {default: [{id: 'tp1', type: 'content.paragraph', data: {content: t('In the first tab')}}]}},
             {id: 'tab2', type: 'content.tab', data: {label: 'Second'}, slots: {default: [{id: 'tp2', type: 'content.paragraph', data: {content: t('In the second tab')}}]}},
@@ -76,6 +77,8 @@ const FIELDS = [
   {name: 'empty cell', selector: field('t1', 'rows.1.0'), whole: true},
   {name: 'filled cell', selector: field('t1', 'rows.1.1'), whole: true},
   {name: 'code', selector: field('c1', 'code'), whole: true, code: true},
+  // Its first highlight moves the block into a frame, and the focus was lost (desk return R3, 1.10.0).
+  {name: 'empty code', selector: field('c2', 'code'), whole: true, code: true},
   {name: 'caption', selector: field('t1', 'caption')},
   {name: 'tab name', selector: field('tab1', 'label')},
   {name: 'list item', selector: '#editor [data-sf-composition-id="i1"]'},
