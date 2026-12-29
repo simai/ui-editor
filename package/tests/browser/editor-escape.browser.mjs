@@ -7,7 +7,12 @@
 // by level: out of the field to its block, then to each parent, then the page.
 // A letter, then Escape after 0 to 1000 ms: the first one leaves the field and
 // is not undone later, and exactly as many as the block is deep reach the
-// button, which can be pressed.
+// button, which can be pressed. The focus stays inside the editor after each:
+// on the page's body no key reaches it (Backend and Larena on 1.17.1, a code
+// block left 4.5 s after the letter, eight Escapes lost).
+//
+// On a phone (390) the way to the button is reported, not checked: its place is
+// the owner's decision (docs/studies/publish-place).
 //
 // And a press on a bold word starts the typing as one on plain words does
 // (Larena, WebKit): the start draws the text again, the pressed word with it.
@@ -79,6 +84,9 @@ const FIELDS = [
   {name: 'text in a tab', selector: '#editor [data-sf-composition-id="tp1"]', way: ['tp1', 'tab1', 'tabs', 'a1', 's1', null]},
 ];
 const PAUSES = [0, 100, 300, 500, 1000];
+// Longer than the draft's save and everything drawn after it.
+const LONG_PAUSE = 4500;
+const phone = {};
 const PUBLISH = '#editor .sf-editor-page-field[data-key="publish"] sf-button';
 const ENGINES = {chromium, firefox, webkit};
 const chosen = (process.env.EDITOR_PROBE_ENGINES ?? 'chromium,firefox,webkit').split(',').map((name) => name.trim()).filter(Boolean);
@@ -91,8 +99,8 @@ for (const engine of chosen) {
   counts[engine] = 0;
   const check = (label, condition, got) => { counts[engine] += 1; if (!condition) failures.push({engine, case: label, got}); };
   try {
-    const open = async (heardFirst) => {
-      const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
+    const open = async (heardFirst, viewport = {width: 1440, height: 1000}) => {
+      const page = await browser.newPage({viewport});
       page.on('pageerror', (error) => { if (!/Automatic publicPath/u.test(error.message)) failures.push({engine, case: 'page error', got: error.message}); });
       const markup = '<!doctype html><html class="theme-light" lang="en"><head><meta charset="utf-8"></head><body style="margin:0;height:100vh"><div id="box" style="height:100vh"></div></body></html>';
       await page.route('https://editor.probe/**', (route) => route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: markup}));
@@ -136,6 +144,9 @@ for (const engine of chosen) {
         typing: Boolean(element && active?.isContentEditable && (element.contains(active) || active.contains(element))),
         chosen: document.getElementById('editor').model.selected ?? null,
         text: element?.textContent ?? null,
+        inside: document.getElementById('editor').contains(active),
+        focus: active ? `${active.localName}${typeof active.className === 'string' && active.className ? `.${active.className.split(' ')[0]}` : ''}` : null,
+        same: window.typedIn ? element === window.typedIn : null,
       };
     }, selector);
     const enter = async (page, selector) => {
@@ -149,7 +160,7 @@ for (const engine of chosen) {
 
     for (const heardFirst of [true, false]) {
       for (const target of FIELDS) {
-        for (const pause of PAUSES) {
+        for (const pause of [...PAUSES, LONG_PAUSE]) {
           const label = `${target.name}, Escape ${pause} ms after a letter${heardFirst ? ', a page listener first' : ''}`;
           const page = await open(heardFirst);
           if (!(await enter(page, target.selector))) {
@@ -159,19 +170,24 @@ for (const engine of chosen) {
           }
           check(`${label}: no button while typing`, await page.locator(PUBLISH).count() === 0);
           const before = (await seen(page, target.selector)).text;
+          await page.evaluate((selector) => { window.typedIn = document.querySelector(selector); }, target.selector);
           await page.keyboard.press('x');
           if (pause) await page.waitForTimeout(pause);
+          const waited = await seen(page, target.selector);
+          check(`${label}: the caret is still in the field before the first Escape`, waited.typing, waited);
           await page.keyboard.press('Escape');
           // Longer than a redraw is put right (js/caret.mjs), and than the draft's delay.
           await page.waitForTimeout(1600);
           const out = await seen(page, target.selector);
           check(`${label}: the first Escape leaves the field and stays out, its block chosen`, !out.typing && out.chosen === target.way[0], out);
+          check(`${label}: the focus is in the editor after the first Escape`, out.inside, out);
           check(`${label}: the letter is kept`, out.text?.length === before.length + 1, {before, after: out.text});
           for (const [at, due] of target.way.slice(1).entries()) {
             await page.keyboard.press('Escape');
             await page.waitForTimeout(100);
             const now = await seen(page, target.selector);
             check(`${label}: Escape ${at + 2} goes to ${due ?? 'the page'}`, !now.typing && now.chosen === due, now);
+            check(`${label}: the focus is in the editor after Escape ${at + 2}`, now.inside, now);
           }
           const button = page.locator(PUBLISH);
           const shown = await button.count() === 1 && await button.isVisible();
@@ -185,6 +201,24 @@ for (const engine of chosen) {
           await page.close();
         }
       }
+    }
+
+    // 390: whether the button can be seen with a block chosen, with none, and in the panel.
+    {
+      const page = await open(false, {width: 390, height: 844});
+      const shown = async () => { const button = page.locator('.sf-editor-page-field[data-key="publish"] sf-button').first(); return await button.count() > 0 && await button.isVisible(); };
+      const pressed = (selector) => page.locator(selector).first().click({timeout: 3000}).then(() => page.waitForTimeout(600)).then(() => true, () => false);
+      phone[engine] = {opened: await shown()};
+      await page.evaluate(() => { const editor = document.getElementById('editor'); editor.choose('p1'); });
+      await page.waitForTimeout(300);
+      phone[engine].chosen = await shown();
+      phone[engine].panelOpens = await pressed('#editor .sf-editor-actions [data-act="params"]');
+      phone[engine].chosenPanel = await shown();
+      await page.evaluate(() => { const editor = document.getElementById('editor'); editor.closePanel(); editor.choose(null); });
+      await page.waitForTimeout(600);
+      phone[engine].none = await shown();
+      phone[engine].wayToPanelWithNone = await page.locator('#editor .sf-editor-actions [data-act="params"]').count() > 0;
+      await page.close();
     }
 
     // A press on a bold word and one on plain words open the text alike.
@@ -233,7 +267,7 @@ for (const engine of chosen) {
 
 if (failures.length) {
   console.error(JSON.stringify(failures, null, 1));
-  console.log(JSON.stringify({status: 'failed', failures: failures.length, checks: counts}));
+  console.log(JSON.stringify({status: 'failed', failures: failures.length, checks: counts, phone}));
   process.exit(1);
 }
-console.log(JSON.stringify({status: 'ok', checks: counts}));
+console.log(JSON.stringify({status: 'ok', checks: counts, phone}));
