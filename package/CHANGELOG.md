@@ -3,9 +3,20 @@
 The set `editor`, by its npm version `@simai-studio/editor`; component
 versions in brackets.
 
-## Unreleased — 1.17.1
+## 1.17.1 — 2026-12-29
+
+`sf-editor` 1.17.1 (head ab4bf12, accepted by the acceptance desk),
+released over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group build
+35; ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.17.0; a patch. The set needs core.runtime
+1.88.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-29-editor-1.17.1-typing-accept`.
 
 - Letters typed fast in a field on the page (a table's cell or caption, a tab's name, code) keep their order. On a page that listens to input before the editor, the editor took the next letter for a redraw of the field when it came within 400 ms, and put the caret back before it: «Шаг» became «Шга». The person's own typing is now told from a redraw; a code block a page script draws again while it is typed in still gets its caret and its focus back.
+
+The new probe `editor-typing` types with real keys, at 30 to 350 ms a letter, in Chromium, Firefox and WebKit: text and caret are right after every key it checks. Known faults that 1.17.0 has too, left for 1.17.2: undo and redo in a code block can take the caret out of it; after redo in a cell the caret stands before the letters given back; in WebKit a button's placeholder word is not replaced by the first key when the caret stands at its end.
+
+Not checked: a real input method, composition in Firefox and WebKit, autocorrect and drop by hand.
 
 ## 1.17.0 — 2026-12-25
 
