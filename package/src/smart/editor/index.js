@@ -20,7 +20,7 @@ import {elementFromManifest} from "../../core/js/element-manifest";
 import Composition, {EDITOR_FIELD_WORDS, EDITOR_WORDS_OWNER} from "./js/composition.mjs";
 import {CATALOGUE_GROUPS, catalogueEntry} from "./js/composition.mjs";
 import {isComposed} from "./js/composition.mjs";
-import {CARET_HOLD, caretBack, tailOf} from "./js/caret.mjs";
+import {CARET_HOLD, caretBack, restOf} from "./js/caret.mjs";
 import {inlineLength, readInlineDom, renderInlineDom, startInlineEdit, textOffset} from "./js/composition.mjs";
 import {localeText, pageLocale} from "../../core/js/page-language.js";
 import {roving} from "../../core/js/roving.js";
@@ -2242,14 +2242,18 @@ class SfEditor extends EditorElement {
      * is the person's. range is what the input replaces.
      */
     beginFieldTyping(element, inputType, range) {
+        let before = NaN;
         let after = NaN;
-        if (range && element.contains(range.endContainer)) {
-            const rest = this.ownerDocument.createRange();
-            rest.selectNodeContents(element);
-            rest.setStart(range.endContainer, range.endOffset);
-            after = rest.toString().length;
+        if (range && element.contains(range.startContainer) && element.contains(range.endContainer)) {
+            const beside = this.ownerDocument.createRange();
+            beside.selectNodeContents(element);
+            beside.setEnd(range.startContainer, range.startOffset);
+            before = beside.toString().length;
+            beside.selectNodeContents(element);
+            beside.setStart(range.endContainer, range.endOffset);
+            after = beside.toString().length;
         }
-        this.fieldTyped = {phase: "typing", element, tail: tailOf(inputType, after), until: performance.now() + CARET_HOLD};
+        this.fieldTyped = {phase: "typing", element, rest: restOf(inputType, before, after), until: performance.now() + CARET_HOLD};
         this.watchFieldCaret();
     }
 

@@ -5,7 +5,7 @@ versions in brackets.
 
 ## Unreleased — 1.17.1
 
-- Letters typed fast in a field on the page (a table's cell or caption, a tab's name, code) keep their order. On a page that listens to input before the editor, the editor took the next letter for a redraw of the field when it came within 400 ms, and put the caret back before it: «Шаг» became «Шга». The person's own typing is now told from a redraw; a code block the highlighter draws again still gets its caret and its focus back.
+- Letters typed fast in a field on the page (a table's cell or caption, a tab's name, code) keep their order. On a page that listens to input before the editor, the editor took the next letter for a redraw of the field when it came within 400 ms, and put the caret back before it: «Шаг» became «Шга». The person's own typing is now told from a redraw; a code block a page script draws again while it is typed in still gets its caret and its focus back.
 
 ## 1.17.0 — 2026-12-25
 

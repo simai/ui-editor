@@ -1,8 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {CARET_HOLD, caretBack, tailOf} from "../src/smart/editor/js/caret.mjs";
+import {CARET_HOLD, caretBack, restOf} from "../src/smart/editor/js/caret.mjs";
 
-const typing = (tail) => ({phase: "typing", tail, until: 400});
+const typing = (after) => ({phase: "typing", rest: {after}, until: 400});
 const typed = (text, at) => ({phase: "typed", text, at, until: 400});
 const seen = (text, at, more = {}) => ({now: 100, text, at, focused: true, ...more});
 
@@ -21,13 +21,19 @@ test("a caret a redraw threw away while a letter was put in comes back after the
     assert.equal(caretBack(typing(0), seen("ab", "end")), 2);
 });
 
+test("a deletion forward leaves the caret where it stood, whatever the end of its range", () => {
+    for (const type of ["deleteContentForward", "deleteWordForward"]) assert.deepEqual(restOf(type, 2, 9), {before: 2});
+    assert.deepEqual(restOf("deleteContentBackward", 2, 9), {after: 9});
+    assert.equal(caretBack({phase: "typing", rest: {before: 2}, until: 400}, seen("lxt a", 0)), 2);
+});
+
 test("a correction, a drop and an undo say no place for the caret", () => {
     for (const type of ["insertReplacementText", "insertFromDrop", "deleteByDrag", "historyUndo", "historyRedo"]) {
-        assert.equal(tailOf(type, 3), null);
-        assert.equal(caretBack(typing(tailOf(type, 3)), seen("words", 0)), null);
+        assert.equal(restOf(type, 2, 3), null);
+        assert.equal(caretBack({phase: "typing", rest: null, until: 400}, seen("words", 0)), null);
     }
-    assert.equal(tailOf("insertText", NaN), null);
-    assert.equal(tailOf("insertCompositionText", 2), 2);
+    assert.equal(restOf("insertText", NaN, NaN), null);
+    assert.deepEqual(restOf("insertCompositionText", 1, 2), {after: 2});
 });
 
 test("after the input a redraw of the same text gives the caret and the focus back", () => {
