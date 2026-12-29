@@ -194,7 +194,7 @@ class SfEditor extends EditorElement {
         this.hintSeen = false;
         this.documentSession = null;
         this.documentLanguage = "";
-        this.uploading = "";
+        this.uploads = new Set();
         // The panel that slides in below 72rem (owner decision 2026-12-04, phone variant 3):
         // "" closed, "left" (Blocks, or on a phone the short «add below» list or the structure), "right" (Parameters), "move" (Move to…).
         this.panel = "";
@@ -611,6 +611,7 @@ class SfEditor extends EditorElement {
         this.refresh();
         if (!page) return;
         const token = ++this.drawToken;
+        const drawn = this.model.pageMark;
         this.codeCache.clear();
         const typing = this.model.typing ? {...this.model.typing, at: this.session ? this.caretOffset() : "end"} : null;
         // A field typed in place keeps its caret across the draw.
@@ -696,6 +697,7 @@ class SfEditor extends EditorElement {
         this.unfinished = unfinished;
         this.unpreviewed = unpreviewed;
         page.innerHTML = result.html;
+        this.drawnMark = drawn;
         page.dataset.sfEditorDrawn = "true";
         for (const [name, value] of Object.entries(isPlainObject(this.model.theme?.attributes) ? this.model.theme.attributes : {})) {
             if (/^(?:data-[a-z0-9-]+|class|lang|dir)$/u.test(name)) page.setAttribute(name, String(value));
@@ -1062,7 +1064,7 @@ class SfEditor extends EditorElement {
             // A language without a value starts from the empty page, a valid one.
             const value = session.shownOf(this.documentLanguage) ?? emptyPortDocument(session.element?.target?.ref, this.documentLanguage);
             this.finishSession(false);
-            this.main.setDocument(value);
+            this.main.setDocument(value, {ref: session.element?.target?.ref});
             this.builder = null;
             this.model = this.main;
             this.sent = JSON.stringify(this.main.doc);
@@ -1162,11 +1164,14 @@ class SfEditor extends EditorElement {
         this.setPortState({busy: "publish", note: "", tone: ""});
         // What is typed is saved first: only a stored revision is published.
         if (session.pending && !session.flight) await session.save();
+        // Another page was opened meanwhile: its panel says nothing of this one.
+        if (this.documentSession !== session) return null;
         if (!session.settled) {
             this.setPortState({busy: "", note: this.sfWord("port-unsaved"), tone: "error"});
             return null;
         }
         const answer = await session.publish();
+        if (this.documentSession !== session) return answer;
         const failed = this.portAnswerText(answer, "reason-publish-denied");
         this.setPortState({busy: "", note: failed || this.sfWord("port-published"), tone: failed ? "error" : ""});
         this.say(failed || this.sfWord("port-published"), {tone: failed ? "error" : ""});
@@ -1183,6 +1188,7 @@ class SfEditor extends EditorElement {
         const before = more && list?.drafts?.length ? list.drafts[list.drafts.length - 1].revision : undefined;
         const beforePublication = more && list?.publications?.length ? list.publications[list.publications.length - 1].id : undefined;
         const answer = await session.history({before, beforePublication});
+        if (this.documentSession !== session) return answer;
         const failed = this.portAnswerText(answer, "reason-access-denied");
         if (failed) {
             this.setPortState({busy: "", note: failed, tone: "error"});
@@ -1208,9 +1214,11 @@ class SfEditor extends EditorElement {
         if (!session || this.portState.busy) return null;
         this.setPortState({busy: `restore:${revision}`, note: "", tone: ""});
         if (session.pending && !session.flight) await session.save();
+        if (this.documentSession !== session) return null;
         this.restoring = true;
         const answer = await session.restore(revision);
         this.restoring = false;
+        if (this.documentSession !== session) return answer;
         const failed = session.settled || answer.answer !== "refused" ? this.portAnswerText(answer, "reason-access-denied") : this.sfWord("port-unsaved");
         const done = this.sfWord("port-restored", {vars: {at: this.portTime(this.portState.list?.drafts?.find((entry) => entry.revision === revision)?.at)}});
         this.setPortState({busy: "", note: failed || done, tone: failed ? "error" : ""});
@@ -1224,6 +1232,7 @@ class SfEditor extends EditorElement {
         if (!session || this.portState.busy) return null;
         this.setPortState({busy: `rollback:${publication}`, note: "", tone: ""});
         const answer = await session.rollback(publication);
+        if (this.documentSession !== session) return answer;
         const failed = this.portAnswerText(answer, "reason-publish-denied");
         this.setPortState({busy: "", note: failed || this.sfWord("port-republished"), tone: failed ? "error" : ""});
         this.say(failed || this.sfWord("port-republished"), {tone: failed ? "error" : ""});
@@ -1285,7 +1294,7 @@ class SfEditor extends EditorElement {
             into.props = structuredClone(from.props ?? {});
             into.slots = structuredClone(from.slots ?? {});
             this.finishSession(false);
-            this.main.setDocument(shown);
+            this.main.setDocument(shown, {same: true});
             this.main.setPart(level.id);
             this.sent = JSON.stringify(this.main.doc);
             this.redraw();
@@ -1403,7 +1412,6 @@ class SfEditor extends EditorElement {
         input.click();
     }
 
-    /** Uploads a chosen file through the host and puts its media reference into the field. */
     /**
      * A file or a picture taken out of its block, the block kept (owner
      * 2026-12-12, study «clearing content»): the field goes back to empty,
@@ -1418,10 +1426,23 @@ class SfEditor extends EditorElement {
         this.redraw();
     }
 
-    async uploadInto(field, file, id = this.model.selected) {
+    /** Whether a file is on its way into this field. */
+    isUploading(field) {
+        return [...this.uploads].some((run) => run.key === field.key && run.id === (field.blockId ?? this.model.selected) && run.mark === this.model.pageMark);
+    }
+
+    /**
+     * Uploads a chosen file through the host and puts its media reference into
+     * the field it was chosen for: on its own page and screen. When another
+     * page stands by the time the host answers, nothing is written or said.
+     */
+    async uploadInto(field, file, id = field.blockId ?? this.model.selected) {
         const media = this.mediaHost;
-        if (!media || !file || !id || this.isReadOnly) return;
-        this.uploading = field.key;
+        if (!media || !file || !id || this.isReadOnly || !this.isDrawnFor(field)) return;
+        const model = this.model;
+        const screen = this.breakpoint;
+        const run = {key: field.key, id, mark: model.pageMark};
+        this.uploads.add(run);
         this.say(this.sfWord("upload-busy"));
         this.refresh();
         let answer;
@@ -1430,14 +1451,18 @@ class SfEditor extends EditorElement {
         } catch {
             answer = {answer: "unavailable", reason: "storage-unavailable"};
         }
-        this.uploading = "";
+        this.uploads.delete(run);
+        if (model.pageMark !== run.mark || (model !== this.model && model !== this.main)) {
+            this.refresh();
+            return;
+        }
         const ref = answer?.answer === "applied" ? answer.data?.ref : null;
         if (typeof ref === "string" && ref) {
             // A picture the page brought without its other fields (no alt)
             // gets them as a new one starts, so the chosen file is drawn at
             // once; the person fills them after (1.12.0).
-            this.model.completeStart(id);
-            const result = this.model.setParam(id, field.key, ref, this.breakpoint);
+            model.completeStart(id);
+            const result = model.setParam(id, field.key, ref, screen);
             this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "upload-done"));
         } else {
             const reason = answer?.reason ? this.reasonText(answer.reason) : "";
@@ -2664,6 +2689,8 @@ class SfEditor extends EditorElement {
 
     /** What is typed in a field goes into the Document at its path (one undo step per run of typing). */
     onFieldInput(element) {
+        // The page before stands until the next one is drawn: what is typed in it is not the next one's.
+        if (this.drawnMark !== this.model.pageMark) return;
         const id = element.dataset.sfEditorOwner;
         const path = element.dataset.sfEditorField;
         const plain = element.contentEditable === "plaintext-only";
@@ -4725,7 +4752,7 @@ class SfEditor extends EditorElement {
         const shown = this.documentSession.replaceArea(part.name);
         const value = shown?.[this.documentLanguage];
         if (!value) return {ok: false, reason: "unknown"};
-        this.main.setDocument(value);
+        this.main.setDocument(value, {same: true});
         this.sent = JSON.stringify(this.main.doc);
         const replaced = this.main.parts().find((entry) => entry.name === part.name);
         if (replaced) this.main.setPart(replaced.id);
@@ -4863,6 +4890,9 @@ class SfEditor extends EditorElement {
             // field loses the focus to a press on another block goes to its
             // own block, not to the one the press chose (1.13.0, remark 12).
             blockId: id,
+            // And the page it was drawn for: Chrome says a field's last change
+            // as it is taken away, when the next page may already stand (1.17.2).
+            pageMark: this.model.pageMark,
             ...(field.target === "hidden" && field.kind === "toggle" ? {shown: true} : {}),
             label: field.target === "hidden" && field.kind === "toggle" ? this.sfWord("show-on-screen") : this.word(field.label_key),
             originLabel: this.sfWord(`origin-${field.origin}`),
@@ -4876,6 +4906,7 @@ class SfEditor extends EditorElement {
         return this.model.columnValues(id).map((entry) => ({
             ...entry,
             blockId: id,
+            pageMark: this.model.pageMark,
             label: this.word(entry.field.label_key),
             help: entry.field.help_key ? this.word(entry.field.help_key) : "",
             choice: Array.isArray(entry.field.choices),
@@ -4911,8 +4942,14 @@ class SfEditor extends EditorElement {
         return said === humanize(key) ? String(choice) : said;
     }
 
+    /** Whether a panel's field was drawn for the page that stands now: blocks are numbered alike in every page. */
+    isDrawnFor(field) {
+        return !field.pageMark || field.pageMark === this.model.pageMark;
+    }
+
     onField(event, field) {
         event.stopPropagation();
+        if (!this.isDrawnFor(field)) return;
         const id = field.blockId ?? this.model.selected;
         if (!this.model.node(id)) return;
         const element = event.currentTarget;

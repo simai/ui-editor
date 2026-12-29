@@ -1032,7 +1032,7 @@ function columnsRow(component, entry, w) {
                                   event.stopPropagation();
                                   const element = event.currentTarget;
                                   const typed = String(event.detail?.value ?? element.value ?? "").trim();
-                                  if (typed) component.onColumnValue(entry.blockId, entry.key, column, typed, element);
+                                  if (typed && component.isDrawnFor(entry)) component.onColumnValue(entry.blockId, entry.key, column, typed, element);
                               }}></sf-input>`)}
             </div>
             ${entry.help ? html`<span class="sf-editor-hint">${entry.help}</span>`
@@ -1149,7 +1149,7 @@ function uploadRow(component, field, control, w) {
         event.currentTarget.value = "";
         if (file) component.uploadInto(field, file);
     };
-    const busy = component.uploading === field.key;
+    const busy = component.isUploading(field);
     return html`
         <div class="sf-editor-upload">
             ${control}

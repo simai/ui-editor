@@ -5,8 +5,9 @@ versions in brackets.
 
 ## Unreleased — 1.17.2
 
-Repairs found on the owner's stand of 1.17.0.
+Repairs found on the owner's stand of 1.17.0, and by reading the code.
 
+- What was begun for one page is not written into the next one the host gives meanwhile: a file still being uploaded, the last change of a field in the panel, text typed while the next page is drawn. Blocks are numbered alike in every page, so the next page took them as its own. The storage's late answer (published, history, restored) is not shown on another page either. The same page given back after a save keeps its running upload; pages are told apart by the storage's target, else by the Document's `id`.
 - A double or triple press on an empty page's start line keeps the caret in the new line, so what is typed next is kept. The line is lower than the start line it takes the place of: the second press landed beside it and chose the page.
 - In a text as wide as the canvas (a site header's name) the gear stands on the line of + and the grip, at the text's end where that end is free; it stood above the block.
 - The parts of a collection move the way they are drawn: cards in a row are named and moved «Left» and «Right» (mirrored right to left) with Alt+←→, the same cards one under another «Up» and «Down». Alt+↑↓ still moves a card in a row. In English a tab and a column are moved «Left» and «Right» too, not «Back» and «Forward», which changed places right to left.

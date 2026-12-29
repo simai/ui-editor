@@ -195,8 +195,11 @@ function edgeSpace(content, fromEnd = false) {
 
 const done = (extra = {}) => ({ok: true, ...extra});
 
+/** The id an empty page starts with when nothing names it. */
+const EMPTY_ID = "page";
+
 /** An empty page: one section with one text area and one line to type in. */
-export function emptyDocument(id = "page") {
+export function emptyDocument(id = EMPTY_ID) {
     return {
         ...DOCUMENT, id, profile: "ui-layout",
         root: {id: "root", type: "layout.page", slots: {default: [
@@ -205,6 +208,28 @@ export function emptyDocument(id = "page") {
             ]}},
         ]}},
     };
+}
+
+/** The blocks of a Document in order, by number and type. */
+function blockList(node, list = []) {
+    if (!node) return list;
+    list.push(`${node.id} ${node.type}`);
+    for (const children of Object.values(node.slots ?? {})) for (const child of children ?? []) blockList(child, list);
+    return list;
+}
+
+/**
+ * Whether a Document given to the editor is the page it already holds (the
+ * host gives it back after a save) or another one. The storage's target says
+ * it where both are known, else the Document's id; the id every empty page
+ * starts with names none, so its blocks are compared.
+ */
+export function isSamePage(before, after, refBefore = "", refAfter = "") {
+    if (!before || !after) return false;
+    if (before.locale && after.locale && before.locale !== after.locale) return false;
+    if (refBefore && refAfter) return refBefore === refAfter;
+    if (!before.id || before.id !== after.id) return false;
+    return before.id !== EMPTY_ID || blockList(before.root).join() === blockList(after.root).join();
 }
 
 /**
@@ -222,7 +247,7 @@ export function emptyPortDocument(ref, locale) {
         .replace(/^[^a-zA-Z0-9]+/u, "")
         .slice(0, 120)
         .replace(/[-.:_]+$/u, "");
-    return {...emptyDocument(id || "page"), ...(locale ? {locale} : {})};
+    return {...emptyDocument(id || EMPTY_ID), ...(locale ? {locale} : {})};
 }
 
 /**
@@ -517,8 +542,17 @@ export class EditorModel {
         this.theme = isPlainObject(theme) ? theme : null;
     }
 
-    setDocument(document) {
+    /**
+     * Another Document, or the same page given again. pageMark is the page's
+     * own mark: what is begun for a page (an upload, a field of the panel)
+     * keeps it, and is not written once the mark is another (1.17.2).
+     */
+    setDocument(document, {ref = "", same = false} = {}) {
+        const before = this.doc;
         this.doc = document && isPlainObject(document.root) ? clone(document) : emptyDocument();
+        const target = ref ? String(ref) : "";
+        if (!this.pageMark || !(same || isSamePage(before, this.doc, this.pageRef, target))) this.pageMark = {};
+        if (target || !same) this.pageRef = target;
         this.next = idMaker(this.doc.root, "e");
         this.selected = null;
         this.typing = null;
