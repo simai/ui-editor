@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru" class="theme-light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Где стоит «Опубликовать» — живой пример</title>
+  <!-- The released editor 1.17.0 and its Framework pair, read from the owner's
+       stand beside this page and never changed. demo.js adds the place. -->
+  <script>
+    if (new URLSearchParams(location.search).get('theme') === 'dark') { document.documentElement.className = 'theme-dark'; document.documentElement.dataset.theme = 'dark'; }
+    window.sfPath = new URL('../../editor-1.17.0/fw/', document.baseURI).href;
+    window.SF_BOOT_CONFIG = {theme: false, packages: {editor: {base: new URL('../../editor-1.17.0/pkg/editor/smart', document.baseURI).pathname, version: '1.17.0-ui-4ee366c126dc'}}};
+  </script>
+  <link rel="stylesheet" href="../../editor-1.17.0/fw/core/css/core.min.css">
+  <script src="../../editor-1.17.0/fw/core/lang/ru.js"></script>
+  <script src="../../editor-1.17.0/fw/core/js/core.min.js"></script>
+  <style>
+    /* The buttons of one group stand 8 apart on every screen. */
+    .place { display: flex; align-items: center; gap: var(--sf-a8); min-inline-size: 0; }
+    .place-head { flex-wrap: wrap; padding: var(--sf-space-1\/2) var(--sf-space-1\/2) 0; }
+    .place-head .place-text { flex: 1 0 100%; }
+    .place-text[data-tone="error"] { color: var(--sf-error); }
+    .place-text:empty { display: none; }
+    /* A phone's bar is one row: there the button's own word says the state. */
+    @media not all and (min-width: 44rem) { .place-bar .place-text { display: none; } }
+    /* In the three variants the button has moved: the page panel keeps History alone. */
+    body:not([data-variant="0"]) .sf-editor-page-field[data-key="publish"] sf-button[scheme="primary"] { display: none !important; }
+  </style>
+  <script type="module" src="demo.js"></script>
+</head>
+<body class="m-0 bg-surface color-on-surface">
+  <div id="stage" class="flex flex-col" style="block-size: 100vh"></div>
+</body>
+</html>

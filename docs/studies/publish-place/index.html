@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru" class="theme-light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Где должна стоять кнопка «Опубликовать»</title>
+  <script>
+    if (new URLSearchParams(location.search).get('theme') === 'dark') { document.documentElement.className = 'theme-dark'; document.documentElement.dataset.theme = 'dark'; }
+    window.sfPath = new URL('../../editor-1.17.0/fw/', document.baseURI).href;
+    window.SF_BOOT_CONFIG = {theme: false};
+  </script>
+  <link rel="stylesheet" href="../../editor-1.17.0/fw/core/css/core.min.css">
+  <script src="../../editor-1.17.0/fw/core/lang/ru.js"></script>
+  <script src="../../editor-1.17.0/fw/core/js/core.min.js"></script>
+  <style>
+    main { max-inline-size: 90rem; margin-inline: auto; }
+    .text { max-inline-size: 60rem; }
+    .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sf-a8); }
+    .wide { overflow-x: auto; }
+    table { border-collapse: collapse; min-inline-size: 48rem; }
+    th, td { border-block-end: var(--sf-border--width) solid var(--sf-outline-variant); padding: var(--sf-space-1\/2); vertical-align: top; text-align: start; }
+    #view { overflow: hidden; border: var(--sf-border--width) solid var(--sf-outline-variant); }
+    #frame { display: block; border: 0; transform-origin: 0 0; }
+  </style>
+  <script type="module" src="page.js"></script>
+</head>
+<body class="m-0 bg-surface color-on-surface">
+<main class="flex flex-col gap-3 p-3">
+  <header class="flex flex-col gap-1 text">
+    <h1 class="m-0 text-3">Где должна стоять кнопка «Опубликовать»</h1>
+    <p class="m-0">Сейчас кнопка видна, только когда не выбран ни один блок. Человек правит абзац, а публикации на экране нет. Чтобы её увидеть, нужно четыре раза нажать Esc или один раз «Страница» в нижней строке, и ничто об этом не говорит. Об этом написала команда Larena: на этом держится приёмка их базы знаний.</p>
+    <p class="m-0">На телефоне, судя по коду, панель с этой кнопкой не открыть совсем: параметры открываются только у выбранного блока, а кнопка есть, только когда блок не выбран.</p>
+    <p class="m-0 color-on-surface-variant">В редакторе ничего не изменено. Ниже настоящий редактор 1.17.0, к нему на этой странице добавлена кнопка в трёх разных местах. Хранилище пробное, данные никуда не уходят.</p>
+  </header>
+
+  <section class="flex flex-col gap-1 text" aria-labelledby="advice">
+    <h2 class="m-0 text-2" id="advice">Совет: вариант 1, кнопка в верхней строке редактора</h2>
+    <p class="m-0"><b>Сначала возражение.</b> У Larena над редактором есть своя шапка страницы. Человек может искать публикацию там, и тогда на экране окажутся две строки управления подряд. Если Larena захочет кнопку в своей шапке, понадобится вариант 3, а вариант 1 у них придётся отключать.</p>
+    <p class="m-0"><b>Почему всё же он.</b> Кнопка видна всегда, одинаково на компьютере и на телефоне, и сразу появляется во всех продуктах, где хранилище умеет публиковать. Продуктам ничего дописывать не нужно. Вариант 3 можно добавить позже, он этому не мешает.</p>
+    <p class="m-0"><b>Уверенность: скорее да.</b> Что изменит совет: ответ Larena, что публикация обязана стоять в их шапке.</p>
+  </section>
+
+  <section class="flex flex-col gap-2" aria-labelledby="try">
+    <h2 class="m-0 text-2" id="try">Попробуйте</h2>
+    <p class="m-0 text">Нажмите на второй абзац, допишите слово и опубликуйте страницу. Потом смените положение дел и посмотрите, что говорит редактор.</p>
+    <div class="flex flex-col gap-1">
+      <div class="buttons" role="group" aria-label="Вариант" data-key="v"></div>
+      <div class="buttons" role="group" aria-label="Положение дел" data-key="s"></div>
+      <div class="buttons" role="group" aria-label="Экран и тема" data-key="w"></div>
+    </div>
+    <p class="m-0 text" id="what"></p>
+    <div id="view" class="radius-1"><iframe id="frame" title="Живой пример редактора"></iframe></div>
+    <div class="flex flex-col gap-1">
+      <strong class="text-1/2">Что произошло</strong>
+      <ol id="log" class="m-0 text-1/2 color-on-surface-variant" style="block-size: 7rem; overflow: auto" tabindex="0" aria-label="Что произошло"></ol>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-1" aria-labelledby="cost">
+    <h2 class="m-0 text-2" id="cost">Чего стоит каждый вариант</h2>
+    <div class="wide">
+      <table class="text-1/2">
+        <thead><tr><th scope="col"></th><th scope="col">1. Верхняя строка редактора</th><th scope="col">2. Верх панели настроек</th><th scope="col">3. Шапка страницы продукта</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Автору</th>
+            <td>Одно нажатие из любого места. Рядом коротко: «Есть изменения», «Без изменений».</td>
+            <td>Одно нажатие, пока панель открыта. Если её закрыли, не видно ни кнопки, ни состояния.</td>
+            <td>Одно нажатие. Кнопка там же, где название страницы, места для слов больше. В каждом продукте она может стоять по-своему.</td></tr>
+          <tr><th scope="row">Продукту (Larena)</th>
+            <td>Ничего не делать. Минус: рядом со своей шапкой появится вторая строка с главной кнопкой.</td>
+            <td>Ничего не делать.</td>
+            <td>Самому нарисовать кнопку и все состояния, слушать редактор и вызывать публикацию. Так в каждом продукте.</td></tr>
+          <tr><th scope="row">Телефон</th>
+            <td>Кнопка в строке всегда. Слова состояния не помещаются, его говорит сама кнопка: «Опубликовать» или «Опубликовано». Названию страницы остаётся меньше места.</td>
+            <td>Панель закрыта, пока её не откроют: выбрать блок, открыть параметры, нажать. Самый слабый вариант.</td>
+            <td>Кнопка видна всегда, но шапка занимает высоту над текстом.</td></tr>
+          <tr><th scope="row">Клавиатура</th>
+            <td>Кнопка стоит до текста: Esc, затем Shift+Tab назад до строки.</td>
+            <td>Кнопка стоит после текста: Esc, затем Tab вперёд до панели.</td>
+            <td>Кнопка вне редактора, дальше всех от текста.</td></tr>
+          <tr><th scope="row">Программа чтения с экрана</th>
+            <td>Итог публикации редактор произносит сам, как сейчас.</td>
+            <td>То же. Но кнопка публикации страницы попадает внутрь панели «настройки блока», это сбивает.</td>
+            <td>Итог произносит редактор. Продукт не должен повторять его вторым голосом.</td></tr>
+          <tr><th scope="row">«История»</th>
+            <td colspan="3">Список остаётся в панели страницы. Рядом с «Опубликовать» стоит значок истории: он снимает выбор блока и открывает этот список.</td></tr>
+          <tr><th scope="row">Язык документа</th>
+            <td colspan="3">Одинаково везде: публикуется страница целиком, все языки, у которых есть текст. Правите английский — вместе с ним уйдут и неопубликованные правки русского. Так устроена публикация сегодня, вариант места этого не меняет.</td></tr>
+          <tr><th scope="row">Что меняется для всех продуктов</th>
+            <td>Новых имён нет. Меняется вид: у всех, чьё хранилище публикует, в строке появится кнопка, а из панели страницы она уйдёт.</td>
+            <td>Новых имён нет. Меняется вид панели настроек.</td>
+            <td>Два новых постоянных имени: событие «состояние публикации изменилось» и команда «опубликовать». Их придётся поддерживать всегда.</td></tr>
+          <tr><th scope="row">Работа</th><td>Небольшая, только в редакторе.</td><td>Небольшая, только в редакторе.</td><td>Средняя в редакторе и отдельная в каждом продукте.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="m-0 text">При любом варианте нужна ещё одна правка. Сегодня, если нажать «Опубликовать» в момент, когда черновик ещё записывается, редактор отвечает «попробуйте ещё раз». В примере он сам дожидается записи и публикует.</p>
+  </section>
+
+  <section class="flex flex-col gap-1" aria-labelledby="others">
+    <h2 class="m-0 text-2" id="others">Как у других</h2>
+    <div class="wide">
+      <table class="text-1/2">
+        <thead><tr><th scope="col">Редактор</th><th scope="col">Где публикация</th><th scope="col">Как видно состояние</th><th scope="col">На что похоже</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">WordPress</th><td>В верхней строке редактора. В приложении для телефона — в правом верхнем углу.*</td><td>Там же «Сохранить черновик», после записи надпись меняется на «Сохранено».</td><td>1</td></tr>
+          <tr><th scope="row">Confluence</th><td>В правом верхнем углу редактора: «Опубликовать», у опубликованной страницы — «Обновить».</td><td>Метка «неопубликованные изменения» рядом с названием. Её видят те, кто эти изменения внёс.</td><td>1</td></tr>
+          <tr><th scope="row">Google Сайты</th><td>Вверху. Сначала показывает рядом черновик и то, что на сайте, потом подтверждение в правом верхнем углу.</td><td>Изменения отмечены при сравнении.</td><td>1</td></tr>
+          <tr><th scope="row">Ghost</th><td>Вверху редактора: предпросмотр, публикация и публикация по расписанию.</td><td>В прочитанном разделе не описано.</td><td>1</td></tr>
+          <tr><th scope="row">Sanity</th><td>Кнопка у документа, рядом меню других действий.</td><td>В списке страниц: контурное кольцо — есть неопубликованные правки, закрашенный круг — опубликовано.</td><td>Ближе к 1</td></tr>
+          <tr><th scope="row">Contentful</th><td>В боковой панели записи.*</td><td>Три слова: «Черновик», «Изменено», «Опубликовано».*</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="m-0 text">Четыре из шести держат публикацию вверху. Боковая панель у Contentful не меняется от выбранного поля, а наша меняется от выбранного блока, поэтому прямо переносить их пример на вариант 2 нельзя.</p>
+    <p class="m-0 text text-1/2 color-on-surface-variant">Источники, прочитаны 29.12.2026: <a href="https://wordpress.org/documentation/article/wordpress-block-editor/">WordPress</a>, <a href="https://wordpress.com/support/edit-your-site-on-mobile/">WordPress на телефоне</a>, <a href="https://support.atlassian.com/confluence-cloud/docs/create-edit-and-publish-a-page/">Confluence</a>, <a href="https://support.google.com/sites/answer/9652270?hl=en">Google Сайты</a>, <a href="https://ghost.org/help/publishing-content/">Ghost</a>, <a href="https://www.sanity.io/docs/user-guides/content-operations-cheatsheet">Sanity</a>, <a href="https://www.contentful.com/help/content-and-entries/entry-editor-sidebar-overview/">Contentful</a>. * Страница не открылась для чтения, факт взят из выдержки в поиске. Про телефон описание нашлось только у WordPress.</p>
+  </section>
+
+  <section class="flex flex-col gap-1 text" aria-labelledby="decide">
+    <h2 class="m-0 text-2" id="decide">Что нужно решить</h2>
+    <p class="m-0">Какой вариант делать: 1, 2 или 3. До вашего ответа код редактора по этому вопросу не меняется.</p>
+  </section>
+</main>
+</body>
+</html>
