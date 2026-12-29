@@ -93,7 +93,7 @@ for (const name of chosen) if (!ENGINES[name]) throw new Error(`Unknown browser:
 
 const failures = [];
 const counts = {};
-// Where undo and redo leave the caret: said, not judged (js/caret.mjs claims no place for them).
+// Where in the field undo and redo leave the caret: said, not judged (js/caret.mjs claims no place for them).
 const undoCaret = [];
 const serious = /Automatic publicPath/u;
 
@@ -260,10 +260,11 @@ for (const engine of chosen) {
           if (!target.code && redone.text !== full.text) failures.push({engine, case: `${target.name}, ${delay} ms${heard(page)}: redo gives the typing back`, got: {full, redone}});
           await page.keyboard.press(`${MOD}+z`);
           await page.waitForTimeout(300);
-          // In code undo and redo lose the caret, as in 1.17.0: the page is drawn
-          // again and the highlighter moves the new block into its frame. Said in
-          // undoCaret, not judged here.
+          // In code undo and redo lost the caret up to 1.17.1: the page is drawn
+          // again and the highlighter moves the new block into its frame. Since
+          // 1.17.2 the caret stays in the field; its place is said in undoCaret.
           if (target.code) {
+            if (undone.from === null || redone.from === null) failures.push({engine, case: `${target.name}, ${delay} ms${heard(page)}: undo and redo keep the caret in the field`, got: {full, undone, redone}});
             await page.close();
             continue;
           }
