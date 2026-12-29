@@ -1,12 +1,12 @@
 // The page around the live demo: which place, which situation, which screen.
 const params = new URLSearchParams(location.search);
-const state = {v: params.get('v') ?? '1', s: params.get('s') ?? 'changed', w: params.get('w') === '390' ? '390' : '1440', theme: params.get('theme') === 'dark' ? 'dark' : ''};
+const state = {k: '', v: params.get('v') ?? '1', s: params.get('s') ?? 'changed', w: params.get('w') === '390' ? '390' : '1440', theme: params.get('theme') === 'dark' ? 'dark' : ''};
 const SIZES = {1440: [1440, 800], 390: [390, 760]};
 const VARIANTS = {
-  1: ['1. Верхняя строка', 'Вариант 1. Кнопка, состояние и история стоят в верхней строке редактора справа. Причина отказа показана полосой над страницей.'],
+  1: ['1. Верхняя строка', 'Вариант 1. Кнопка, состояние и история стоят в верхней строке редактора справа. Причина отказа показана полосой над страницей. На телефоне строка держится у верхнего края: включите «С клавиатурой».'],
   2: ['2. Панель настроек', 'Вариант 2. Кнопка стоит вверху панели настроек, какой бы блок ни был выбран. На телефоне выберите блок и откройте его параметры в нижней строке.'],
   3: ['3. Шапка продукта', 'Вариант 3. Кнопка стоит в шапке страницы, которую рисует продукт над редактором. Редактор сообщает ей о состоянии, это видно в списке ниже.'],
-  0: ['Как сейчас', 'Так редактор работает сегодня: допишите слово в абзаце и попробуйте опубликовать.'],
+  0: ['Как сейчас', 'Так редактор работает сегодня: допишите слово в абзаце и попробуйте опубликовать. Кнопку возвращает «Страница» в цепочке под текстом или несколько Esc; на телефоне её нет нигде.'],
 };
 const SITUATIONS = {changed: 'Есть изменения', first: 'Ещё не публиковали', same: 'Всё опубликовано', refused: 'Сайт откажет', denied: 'Нет права публиковать', offline: 'Нет связи'};
 const $ = (id) => document.getElementById(id);
@@ -46,6 +46,17 @@ const marks = [
 ];
 const theme = document.createElement('sf-button');
 for (const [name, value] of [['size', '1/2'], ['scheme', 'on-surface'], ['appearance', 'outline'], ['text', state.theme ? 'Светлая тема' : 'Тёмная тема']]) theme.setAttribute(name, value);
+// The keyboard of a phone takes the lower part of the window: the frame is that much lower.
+const KEYBOARD = 320;
+const keyboard = document.createElement('sf-button');
+for (const [name, value] of [['size', '1/2'], ['scheme', 'on-surface'], ['text', 'С клавиатурой']]) keyboard.setAttribute(name, value);
+keyboard.addEventListener('click', () => { state.k = state.k ? '' : '1'; marks.forEach((mark) => mark()); fit(); });
+marks.push(() => {
+  keyboard.style.display = state.w === '390' ? '' : 'none';
+  keyboard.setAttribute('appearance', state.k ? 'tonal' : 'outline');
+  keyboard.toggleAttribute('pressed', Boolean(state.k));
+});
+groups.w.append(keyboard);
 theme.addEventListener('click', () => { location.search = new URLSearchParams({...state, theme: state.theme ? '' : 'dark'}).toString(); });
 groups.w.append(theme);
 
@@ -56,7 +67,8 @@ function fit() {
   const scale = Math.min(1, view.parentElement.clientWidth / width);
   const frame = $('frame');
   frame.width = width;
-  frame.height = height;
+  // The plate under the lower frame stands for the keyboard.
+  frame.height = state.w === '390' && state.k ? height - KEYBOARD : height;
   frame.style.transform = `scale(${scale})`;
   view.style.inlineSize = `${width * scale}px`;
   view.style.blockSize = `${height * scale}px`;

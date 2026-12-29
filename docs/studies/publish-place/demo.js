@@ -147,6 +147,15 @@ function openHistory() {
   editor.pageAction('history');
 }
 
+// A phone's keyboard can push the window up (iOS): the row follows the part that is seen.
+if (variant === '1' && window.visualViewport) {
+  const follow = () => {
+    const top = editor.querySelector('.sf-editor-top');
+    if (top) top.style.transform = editor.layout === 'phone' && visualViewport.offsetTop > 0 ? `translateY(${visualViewport.offsetTop}px)` : '';
+  };
+  for (const name of ['resize', 'scroll']) visualViewport.addEventListener(name, follow);
+}
+
 // Presses from the first change to the publication, for the page around.
 let presses = 0;
 let counting = false;

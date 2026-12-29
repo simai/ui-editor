@@ -24,6 +24,8 @@
     .place-text:empty { display: none; }
     /* A phone's bar is one row: there the button's own word says the state. */
     @media not all and (min-width: 44rem) { .place-bar .place-text { display: none; } }
+    /* Variant 1 on a phone: one low row stuck to the window's upper edge, over a page of the host that scrolls. */
+    @media not all and (min-width: 44rem) { body[data-variant="1"] .sf-editor-top { position: sticky; inset-block-start: 0; z-index: 1; } }
     /* In the three variants the button has moved: the page panel keeps History alone. */
     body:not([data-variant="0"]) .sf-editor-page-field[data-key="publish"] sf-button[scheme="primary"] { display: none !important; }
   </style>
