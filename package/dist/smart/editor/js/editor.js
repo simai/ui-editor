@@ -325,26 +325,27 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _core_js_smart_base__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__("deb1a4d61565");
 /* harmony import */ var _core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__("5b7d7695b41b");
 /* harmony import */ var _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__("25f3c56d5d87");
-/* harmony import */ var _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__("43090d1c8307");
-/* harmony import */ var _core_js_roving_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__("557c99eb8f3a");
-/* harmony import */ var _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__("50d340b22253");
-/* harmony import */ var _js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__("8d9331f1f24f");
-/* harmony import */ var _js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__("c584913fd94f");
-/* harmony import */ var _js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__("ff12be3a2885");
-/* harmony import */ var _core_js_breakpoints_js__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__("1373e294ec38");
-/* harmony import */ var _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__("18003344cff0");
-/* harmony import */ var _js_templates_default_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__("d62589d9772e");
-/* harmony import */ var _js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__("455cebeb1238");
-/* harmony import */ var _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__("2b7dd43de806");
-/* harmony import */ var _component_json__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__("b1c5d4f6dddd");
-/* harmony import */ var _lang_en_json__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__("5bf8f84cf5a8");
-/* harmony import */ var _lang_ru_json__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__("362a712abf5e");
-var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_core_js_smart_base__WEBPACK_IMPORTED_MODULE_0__, _core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__, _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__, _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__, _js_templates_default_js__WEBPACK_IMPORTED_MODULE_11__]);
-([_core_js_smart_base__WEBPACK_IMPORTED_MODULE_0__, _core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__, _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__, _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__, _js_templates_default_js__WEBPACK_IMPORTED_MODULE_11__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
+/* harmony import */ var _js_caret_mjs__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__("6e7df62253e7");
+/* harmony import */ var _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__("43090d1c8307");
+/* harmony import */ var _core_js_roving_js__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__("557c99eb8f3a");
+/* harmony import */ var _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__("50d340b22253");
+/* harmony import */ var _js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__("8d9331f1f24f");
+/* harmony import */ var _js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__("c584913fd94f");
+/* harmony import */ var _js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__("ff12be3a2885");
+/* harmony import */ var _core_js_breakpoints_js__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__("1373e294ec38");
+/* harmony import */ var _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__("18003344cff0");
+/* harmony import */ var _js_templates_default_js__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__("d62589d9772e");
+/* harmony import */ var _js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__("455cebeb1238");
+/* harmony import */ var _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__("2b7dd43de806");
+/* harmony import */ var _component_json__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__("b1c5d4f6dddd");
+/* harmony import */ var _lang_en_json__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__("5bf8f84cf5a8");
+/* harmony import */ var _lang_ru_json__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__("362a712abf5e");
+var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_core_js_smart_base__WEBPACK_IMPORTED_MODULE_0__, _core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__, _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__, _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__, _js_templates_default_js__WEBPACK_IMPORTED_MODULE_12__]);
+([_core_js_smart_base__WEBPACK_IMPORTED_MODULE_0__, _core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__, _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__, _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__, _js_templates_default_js__WEBPACK_IMPORTED_MODULE_12__] = __webpack_async_dependencies__.then ? (await __webpack_async_dependencies__)() : __webpack_async_dependencies__);
 /* harmony import */ var _core_js_smart_base__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(_core_js_smart_base__WEBPACK_IMPORTED_MODULE_0__);
 /* harmony import */ var _core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(_core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__);
-/* harmony import */ var _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3___default = /*#__PURE__*/__webpack_require__.n(_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__);
-/* harmony import */ var _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10___default = /*#__PURE__*/__webpack_require__.n(_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__);
+/* harmony import */ var _core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4___default = /*#__PURE__*/__webpack_require__.n(_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__);
+/* harmony import */ var _core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11___default = /*#__PURE__*/__webpack_require__.n(_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__);
 // sf-editor: the one block editor (owner's decision of 2026-11-03, ui-control
 // control/ui-editor/UNIFIED-BLOCK-EDITOR.md; Part B of ONE-EDITOR-ASSIGNMENT).
 // Layout and text are one Composition Document and one editor: there are no
@@ -362,6 +363,7 @@ var __webpack_async_dependencies__ = __webpack_handle_async_dependencies__([_cor
 // composed site blocks, named places and data from the host's source port.
 // The model (js/model.mjs) holds the Document and every change; this element
 // draws it with the Framework's own renderers and its own Smart components.
+
 
 
 
@@ -448,11 +450,11 @@ const SCREEN_ICONS = {
   phone: "smartphone"
 };
 const STATES = ["auto", "empty", "error", "loading"];
-const EditorElement = (0,_core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__.elementFromManifest)(_component_json__WEBPACK_IMPORTED_MODULE_14__, {
+const EditorElement = (0,_core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__.elementFromManifest)(_component_json__WEBPACK_IMPORTED_MODULE_15__, {
   base: (_core_js_smart_base__WEBPACK_IMPORTED_MODULE_0___default()),
   lang: {
-    en: _lang_en_json__WEBPACK_IMPORTED_MODULE_15__,
-    ru: _lang_ru_json__WEBPACK_IMPORTED_MODULE_16__
+    en: _lang_en_json__WEBPACK_IMPORTED_MODULE_16__,
+    ru: _lang_ru_json__WEBPACK_IMPORTED_MODULE_17__
   },
   source: "en",
   actions: {
@@ -510,7 +512,7 @@ const EditorElement = (0,_core_js_element_manifest__WEBPACK_IMPORTED_MODULE_1__.
       value,
       screen
     } = {}) {
-      const breakpoint = _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS[screen] ?? _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS[this.screenName];
+      const breakpoint = _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS[screen] ?? _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS[this.screenName];
       const result = this.model.setParam(String(id ?? ""), String(key ?? ""), value, breakpoint);
       if (!result.ok) return refused(result.reason);
       this.redraw();
@@ -565,7 +567,7 @@ class SfEditor extends EditorElement {
       }
     }
 
-    this.model = new _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.EditorModel();
+    this.model = new _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.EditorModel();
     this.main = this.model; // Port 1.1.0: a part from the section or the site is edited there when the reader may.
 
     this.main.openable = part => this.partOpenable(part);
@@ -617,11 +619,11 @@ class SfEditor extends EditorElement {
 
 
   get screenName() {
-    return _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS[this.screen] ? this.screen : "desktop";
+    return _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS[this.screen] ? this.screen : "desktop";
   }
 
   get breakpoint() {
-    return _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS[this.screenName];
+    return _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS[this.screenName];
   }
   /**
    * The editor's layout by the window (owner decision 2026-12-04, variant 3
@@ -650,8 +652,8 @@ class SfEditor extends EditorElement {
     // owner 2026-12-10, was 75rem), tablet from md (44rem, was 48rem).
 
     if (!this.layoutQueries && typeof media === "function") this.layoutQueries = {
-      wide: media((0,_core_js_breakpoints_js__WEBPACK_IMPORTED_MODULE_9__.breakpointQuery)("xl")),
-      tablet: media((0,_core_js_breakpoints_js__WEBPACK_IMPORTED_MODULE_9__.breakpointQuery)("md"))
+      wide: media((0,_core_js_breakpoints_js__WEBPACK_IMPORTED_MODULE_10__.breakpointQuery)("xl")),
+      tablet: media((0,_core_js_breakpoints_js__WEBPACK_IMPORTED_MODULE_10__.breakpointQuery)("md"))
     };
     const queries = this.layoutQueries;
     if (!queries) return "wide";
@@ -660,7 +662,7 @@ class SfEditor extends EditorElement {
   }
 
   get locale() {
-    return (0,_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__.pageLocale)(this) || "en";
+    return (0,_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__.pageLocale)(this) || "en";
   }
   /** Takes what the host set: a new Document (not the one this editor sent), types, rights, theme. */
 
@@ -757,7 +759,7 @@ class SfEditor extends EditorElement {
   word(key, vars) {
     if (!key) return "";
     const locale = this.locale;
-    const host = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.isPlainObject)(this.words) ? this.words : {};
+    const host = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.isPlainObject)(this.words) ? this.words : {};
     const hosted = host[locale]?.[key] ?? host[locale.split("-")[0]]?.[key] ?? host.en?.[key];
     if (hosted !== undefined) return format(hosted, vars);
     const site = this.builderWords?.[locale]?.[key];
@@ -770,7 +772,7 @@ class SfEditor extends EditorElement {
     // is shown» on Larena's stand, 11-27).
 
     if (String(key).startsWith("sf.")) {
-      const framework = (0,_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__.localeText)(_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_FIELD_WORDS, key, locale, _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_WORDS_OWNER);
+      const framework = (0,_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__.localeText)(_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_FIELD_WORDS, key, locale, _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_WORDS_OWNER);
       return framework !== key ? framework : humanize(key);
     }
 
@@ -778,7 +780,7 @@ class SfEditor extends EditorElement {
       vars
     } : undefined);
     if (own !== key) return own;
-    const field = (0,_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_3__.localeText)(_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_FIELD_WORDS, key, locale, _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_WORDS_OWNER);
+    const field = (0,_core_js_page_language_js__WEBPACK_IMPORTED_MODULE_4__.localeText)(_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_FIELD_WORDS, key, locale, _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_WORDS_OWNER);
     if (field !== key) return field;
     return humanize(key);
   }
@@ -786,9 +788,9 @@ class SfEditor extends EditorElement {
 
 
   wordsOf(key) {
-    const host = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.isPlainObject)(this.words) ? this.words : {};
-    const site = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.isPlainObject)(this.builderWords) ? this.builderWords : {};
-    const own = [_lang_en_json__WEBPACK_IMPORTED_MODULE_15__, _lang_ru_json__WEBPACK_IMPORTED_MODULE_16__].map(dictionary => dictionary.runtime?.[key]);
+    const host = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.isPlainObject)(this.words) ? this.words : {};
+    const site = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.isPlainObject)(this.builderWords) ? this.builderWords : {};
+    const own = [_lang_en_json__WEBPACK_IMPORTED_MODULE_16__, _lang_ru_json__WEBPACK_IMPORTED_MODULE_17__].map(dictionary => dictionary.runtime?.[key]);
     const hosted = [...Object.values(host), ...Object.values(site)].map(dictionary => dictionary?.[key]);
     const field = ["en", "ru"].map(locale => _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.EDITOR_FIELD_WORDS[locale]?.[key]);
     return [...own, ...hosted, ...field].filter(value => typeof value === "string");
@@ -797,7 +799,7 @@ class SfEditor extends EditorElement {
   typeLabel(type) {
     const manifest = this.model.manifestOf(type);
     const key = manifest?.catalogue?.label_key;
-    return key ? this.word(key) : this.word((0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.typeWordKey)(type));
+    return key ? this.word(key) : this.word((0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.typeWordKey)(type));
   } // ------------------------------------------------------------ lifecycle
 
 
@@ -822,7 +824,7 @@ class SfEditor extends EditorElement {
     cancelAnimationFrame(this.pageFrame);
     this.watchedToolbar = null;
 
-    for (const key of Object.values(this.layerKeys ?? {})) if (key) (0,_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__.closeLayer)(key, {
+    for (const key of Object.values(this.layerKeys ?? {})) if (key) (0,_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__.closeLayer)(key, {
       restoreFocus: false
     });
 
@@ -893,7 +895,7 @@ class SfEditor extends EditorElement {
       const surface = this.querySelector(selector);
       const key = this.layerKeys?.[selector];
       if (surface && key?.surface === surface) continue;
-      if (key) (0,_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__.closeLayer)(key, {
+      if (key) (0,_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__.closeLayer)(key, {
         restoreFocus: false
       });
       this.layerKeys = { ...this.layerKeys,
@@ -904,7 +906,7 @@ class SfEditor extends EditorElement {
         surface
       };
       this.layerKeys[selector] = owner;
-      (0,_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_10__.openLayer)(owner, {
+      (0,_core_js_layer_stack_js__WEBPACK_IMPORTED_MODULE_11__.openLayer)(owner, {
         kind: "surface",
         root: () => surface,
         place: ({
@@ -942,7 +944,7 @@ class SfEditor extends EditorElement {
 
       this[field] = row ? {
         row,
-        keys: (0,_core_js_roving_js__WEBPACK_IMPORTED_MODULE_4__.roving)(row, {
+        keys: (0,_core_js_roving_js__WEBPACK_IMPORTED_MODULE_5__.roving)(row, {
           items: drawn
         })
       } : null;
@@ -980,7 +982,7 @@ class SfEditor extends EditorElement {
     if (event.silent) return; // What is saved leaves out the empty page's untouched starter line once
     // the page holds anything else (1.7.3); the canvas keeps it to type in.
 
-    this.sent = JSON.stringify((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.withoutStarter)(this.main.doc)); // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
+    this.sent = JSON.stringify((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.withoutStarter)(this.main.doc)); // valid: whether the Document passes the Framework's check; a host keeps nothing that does not.
 
     const valid = this.main.valid;
     this.sfEmit("change", {
@@ -1003,8 +1005,8 @@ class SfEditor extends EditorElement {
     if (level && this.model === this.main && this.main.currentPart()?.id === level.id) {
       if (!valid) return;
       const value = level.session.valueOf(this.documentLanguage);
-      const region = (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.findArea)(JSON.parse(this.sent), level.name);
-      const next = value && region ? (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.putArea)(value, region) : null;
+      const region = (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.findArea)(JSON.parse(this.sent), level.name);
+      const next = value && region ? (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.putArea)(value, region) : null;
       if (next) level.session.edit(this.documentLanguage, next);
       return;
     }
@@ -1071,7 +1073,7 @@ class SfEditor extends EditorElement {
     const key = this.preferencesKey ? `sf-editor/${this.preferencesKey}` : "";
     const stored = key ? globalThis.SF?.Preferences?.read?.(key) : null;
 
-    if ((0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.isPlainObject)(stored)) {
+    if ((0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.isPlainObject)(stored)) {
       this.recent = Array.isArray(stored.recent) ? stored.recent.map(String) : [];
       this.favourites = Array.isArray(stored.favourites) ? stored.favourites.map(String) : [];
       this.hintSeen = stored.hint_seen === true;
@@ -1166,7 +1168,7 @@ class SfEditor extends EditorElement {
       // placeholder, so it can be chosen and filled. The page stays
       // invalid and Save stays off with the reason; nothing turns read-only.
 
-      const lenient = !result.html ? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.withoutValueProblems)(document, result.diagnostics) : null;
+      const lenient = !result.html ? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.withoutValueProblems)(document, result.diagnostics) : null;
 
       if (lenient) {
         const again = await draw(lenient);
@@ -1180,7 +1182,7 @@ class SfEditor extends EditorElement {
       let current = lenient ?? document;
 
       for (let round = 0; !result.html && round < 5; round += 1) {
-        const isolated = (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.isolateInvalid)(current, result.diagnostics);
+        const isolated = (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.isolateInvalid)(current, result.diagnostics);
         if (!isolated) break;
         unfinished.push(...isolated.ids);
         current = isolated.document;
@@ -1201,7 +1203,7 @@ class SfEditor extends EditorElement {
 
 
       const missing = result.html ? (result.diagnostics ?? []).filter(entry => entry.code === "renderer_unavailable" && entry.node && !result.html.includes(`data-sf-composition-id="${entry.node}"`)) : [];
-      const aside = missing.length ? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.isolateInvalid)(current, missing.map(entry => ({ ...entry,
+      const aside = missing.length ? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.isolateInvalid)(current, missing.map(entry => ({ ...entry,
         path: `node:${entry.node}`
       }))) : null;
       unpreviewed = [];
@@ -1232,7 +1234,7 @@ class SfEditor extends EditorElement {
     page.innerHTML = result.html;
     page.dataset.sfEditorDrawn = "true";
 
-    for (const [name, value] of Object.entries((0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.isPlainObject)(this.model.theme?.attributes) ? this.model.theme.attributes : {})) {
+    for (const [name, value] of Object.entries((0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.isPlainObject)(this.model.theme?.attributes) ? this.model.theme.attributes : {})) {
       if (/^(?:data-[a-z0-9-]+|class|lang|dir)$/u.test(name)) page.setAttribute(name, String(value));
     }
 
@@ -1360,7 +1362,7 @@ class SfEditor extends EditorElement {
         element.dataset.sfEditorUnfinished = "";
         element.title = this.sfWord(unpreviewed ? "unpreviewed-note" : "unfinished-note"); // The plate names the block, not the stand-in type it is drawn as.
 
-        const real = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, id)?.node;
+        const real = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.doc.root, id)?.node;
         if (real) element.textContent = this.typeLabel(real.type);
         const mark = this.ownerDocument.createElement("span");
         mark.className = "sf-editor-lock-mark";
@@ -1413,7 +1415,7 @@ class SfEditor extends EditorElement {
       for (const caption of element.querySelectorAll(":scope > table > caption")) caption.dataset.placeholder = this.sfWord("caption-placeholder");
 
       if (id.includes(":")) element.classList.add("sf-editor-part");
-      const own = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, id)?.node;
+      const own = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.doc.root, id)?.node;
       if (own && !lock) this.drawEmptyPlaces(own, element);
     } // Last, once every empty place stands: a block that still draws nothing.
 
@@ -1529,7 +1531,7 @@ class SfEditor extends EditorElement {
 
   connectPort(params) {
     const port = params && typeof params === "object" && params.port && typeof params.port === "object" ? params.port : params;
-    if ((0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.isDocumentPort)(port)) return this.connectDocumentPort(port);
+    if ((0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.isDocumentPort)(port)) return this.connectDocumentPort(port);
     return super.connectPort(params);
   }
 
@@ -1537,7 +1539,7 @@ class SfEditor extends EditorElement {
     this.dropLevel();
     this.levelRefused = new Map();
     this.documentSession?.close();
-    const session = new _js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.DocumentSession(port);
+    const session = new _js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.DocumentSession(port);
     this.documentSession = session;
     this.portView = null;
     session.subscribe(event => {
@@ -1589,7 +1591,7 @@ class SfEditor extends EditorElement {
       }
     }) : "";
 
-    if ((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.isValueProblem)(first)) {
+    if ((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.isValueProblem)(first)) {
       const {
         node,
         key
@@ -1654,7 +1656,7 @@ class SfEditor extends EditorElement {
     if (type === "loaded" || type === "taken") {
       if (type === "loaded") this.documentLanguage = this.pickLanguage(session.languages); // A language without a value starts from the empty page, a valid one.
 
-      const value = session.shownOf(this.documentLanguage) ?? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.emptyPortDocument)(session.element?.target?.ref, this.documentLanguage);
+      const value = session.shownOf(this.documentLanguage) ?? (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.emptyPortDocument)(session.element?.target?.ref, this.documentLanguage);
       this.finishSession(false);
       this.main.setDocument(value);
       this.builder = null;
@@ -1996,9 +1998,9 @@ class SfEditor extends EditorElement {
     if (!level.session.takeTheirs()) return false; // The part shows what its level holds now; the rest of the page stays.
 
     const value = level.session.valueOf(this.documentLanguage);
-    const from = value ? (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.findArea)(value, level.name) : null;
+    const from = value ? (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.findArea)(value, level.name) : null;
     const shown = structuredClone(this.main.doc);
-    const into = (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.findArea)(shown, level.name);
+    const into = (0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.findArea)(shown, level.name);
 
     if (from && into) {
       into.props = structuredClone(from.props ?? {});
@@ -2146,7 +2148,7 @@ class SfEditor extends EditorElement {
     if (!id || this.isReadOnly) return; // Its address back to «not filled», as a new block's: an empty one
     // the block's check refuses (1.12.0).
 
-    const result = this.model.setParam(id, field.key, _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.UNFILLED_MEDIA, this.breakpoint);
+    const result = this.model.setParam(id, field.key, _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.UNFILLED_MEDIA, this.breakpoint);
     this.say(this.sfWord(result?.ok === false ? `refused-${result.reason}` : "media-cleared"));
     this.redraw();
   }
@@ -3088,7 +3090,7 @@ class SfEditor extends EditorElement {
   textElement(id) {
     const block = this.blockElement(id);
     if (!block) return null;
-    const own = [...block.querySelectorAll(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__.FIELD_MARK}="content"]`)].find(element => element.closest(`[${ID}]`) === block);
+    const own = [...block.querySelectorAll(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__.FIELD_MARK}="content"]`)].find(element => element.closest(`[${ID}]`) === block);
     return own ?? block;
   }
   /**
@@ -3125,9 +3127,9 @@ class SfEditor extends EditorElement {
       element.spellcheck = !plain;
     };
 
-    for (const element of page.querySelectorAll(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__.FIELD_MARK}]`)) {
+    for (const element of page.querySelectorAll(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__.FIELD_MARK}]`)) {
       const id = ownerOf(element);
-      const path = element.getAttribute(_js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__.FIELD_MARK);
+      const path = element.getAttribute(_js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__.FIELD_MARK);
       if (!usable(id)) continue;
       const at = this.model.fieldAt(id, path);
       if (!at || at.kind !== "text-run") continue; // The block's own text keeps its typing session (Enter splits, Markdown shortcuts, the inline toolbar).
@@ -3141,9 +3143,9 @@ class SfEditor extends EditorElement {
       if (plain && at.field.constraints?.enter === "newline") element.setAttribute("aria-multiline", "true");
     }
 
-    for (const table of page.querySelectorAll(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__.TABLE_MARK}]`)) {
+    for (const table of page.querySelectorAll(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__.TABLE_MARK}]`)) {
       const id = ownerOf(table);
-      const key = table.getAttribute(_js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__.TABLE_MARK);
+      const key = table.getAttribute(_js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__.TABLE_MARK);
       if (!usable(id) || this.model.fieldAt(id, key)?.kind !== "table" || !table.rows) continue;
       const plain = this.model.fieldAt(id, key).field.constraints?.cell?.inline === "plain";
       [...table.rows].forEach((row, r) => [...row.cells].forEach((cell, c) => {
@@ -3172,6 +3174,7 @@ class SfEditor extends EditorElement {
    * Framework's highlighter rewrites a code block on every change of its
    * text). The watcher is made after the page's own, so it hears their
    * rewrite in the same turn and puts the caret back before the next key.
+   * The person's own typing is never taken for a redraw (js/caret.mjs).
    */
 
 
@@ -3180,28 +3183,59 @@ class SfEditor extends EditorElement {
     const View = this.ownerDocument.defaultView;
     this.fieldCaretWatch = new View.MutationObserver(() => {
       const typed = this.fieldTyped;
-      if (!typed?.element?.isConnected || performance.now() > typed.until) return;
+      if (!typed?.element?.isConnected) return;
       const active = this.ownerDocument.activeElement; // The highlighter's first pass over a code block that was empty
       // moves its <pre> into its own frame, and the field loses the
       // focus to the page (desk return R3): it gets it back, caret kept.
 
-      if (!active || active === this.ownerDocument.body) {
-        typed.element.focus({
-          preventScroll: true
-        });
-        setCaret(typed.element, typed.at);
-        return;
-      }
-
-      if (active.closest?.("[data-sf-editor-field]") !== typed.element) return;
-      const now = this.fieldCaret()?.at;
-      if (now !== typed.at) setCaret(typed.element, typed.at);
+      const focused = Boolean(active) && active !== this.ownerDocument.body;
+      if (focused && active.closest?.("[data-sf-editor-field]") !== typed.element) return;
+      const at = (0,_js_caret_mjs__WEBPACK_IMPORTED_MODULE_3__.caretBack)(typed, {
+        now: performance.now(),
+        at: this.fieldCaret()?.at ?? "end",
+        text: typed.element.textContent,
+        focused
+      });
+      if (at === null) return;
+      if (!focused) typed.element.focus({
+        preventScroll: true
+      });
+      setCaret(typed.element, at);
     });
     this.fieldCaretWatch.observe(this.pageElement, {
       childList: true,
       subtree: true,
       characterData: true
     });
+  }
+  /**
+   * An input is about to change a field's text (beforeinput, or the editor's
+   * own insertText, which has none): until its input event comes, the change
+   * is the person's. range is what the input replaces.
+   */
+
+
+  beginFieldTyping(element, inputType, range) {
+    let before = NaN;
+    let after = NaN;
+
+    if (range && element.contains(range.startContainer) && element.contains(range.endContainer)) {
+      const beside = this.ownerDocument.createRange();
+      beside.selectNodeContents(element);
+      beside.setEnd(range.startContainer, range.startOffset);
+      before = beside.toString().length;
+      beside.selectNodeContents(element);
+      beside.setStart(range.endContainer, range.endOffset);
+      after = beside.toString().length;
+    }
+
+    this.fieldTyped = {
+      phase: "typing",
+      element,
+      rest: (0,_js_caret_mjs__WEBPACK_IMPORTED_MODULE_3__.restOf)(inputType, before, after),
+      until: performance.now() + _js_caret_mjs__WEBPACK_IMPORTED_MODULE_3__.CARET_HOLD
+    };
+    this.watchFieldCaret();
   }
   /** The field the caret is in, and where: {id, path, at}, or null. */
 
@@ -3281,18 +3315,18 @@ class SfEditor extends EditorElement {
 
   itemKeyHint(op, item = null) {
     const inline = item?.axis === "inline";
-    const back = inline ? this.isRtl ? _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.right : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.left : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.up;
-    const forward = inline ? this.isRtl ? _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.left : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.right : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.down;
+    const back = inline ? this.isRtl ? _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.right : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.left : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.up;
+    const forward = inline ? this.isRtl ? _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.left : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.right : _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.down;
     const key = {
-      before: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.itemBefore,
-      after: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.itemAfter,
+      before: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.itemBefore,
+      after: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.itemAfter,
       back,
       forward,
-      rename: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.rename,
-      duplicate: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.duplicate,
-      remove: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.remove
+      rename: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.rename,
+      duplicate: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.duplicate,
+      remove: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.remove
     }[op];
-    return key ? ` (${(0,_js_templates_default_js__WEBPACK_IMPORTED_MODULE_11__.keysText)(key)})` : "";
+    return key ? ` (${(0,_js_templates_default_js__WEBPACK_IMPORTED_MODULE_12__.keysText)(key)})` : "";
   }
   /**
    * Alt+arrows along a part's collection (1.13.0): -1 back, 1 forward, 0
@@ -3666,6 +3700,8 @@ class SfEditor extends EditorElement {
 
     const insert = text => {
       event.preventDefault();
+      const selection = this.ownerDocument.getSelection();
+      this.beginFieldTyping(element, "insertText", selection?.rangeCount ? selection.getRangeAt(0) : null);
       this.ownerDocument.execCommand("insertText", false, text);
     }; // A question's name is typed in its <summary>: a space there opens or
     // closes the question instead of typing (in-place actions, 1.13.0).
@@ -3896,7 +3932,7 @@ class SfEditor extends EditorElement {
     if (!bar) return;
     const focus = this.fieldFocus;
     const cell = focus ? [...(this.pageElement?.querySelectorAll("[data-sf-editor-field]") ?? [])].find(entry => entry.dataset.sfEditorOwner === focus.id && entry.dataset.sfEditorField === focus.path) : null;
-    const table = cell?.closest(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_8__.TABLE_MARK}]`);
+    const table = cell?.closest(`[${_js_fields_mjs__WEBPACK_IMPORTED_MODULE_9__.TABLE_MARK}]`);
 
     if (!table || !canvas || !box) {
       bar.style.visibility = "hidden";
@@ -4130,7 +4166,7 @@ class SfEditor extends EditorElement {
       return;
     }
 
-    const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, id);
+    const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.doc.root, id);
     if (!at?.parent) return;
     const query = match[1] ?? "";
 
@@ -4265,7 +4301,7 @@ class SfEditor extends EditorElement {
     if (!registry || !this.listening || this.shortcutsNamed === named) return;
     this.shortcutsNamed = named; // The same id on the same element registered again moves the entry.
 
-    this.shortcutStops = _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.ACTIONS.map(({
+    this.shortcutStops = _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.ACTIONS.map(({
       name,
       keys,
       word,
@@ -4297,10 +4333,10 @@ class SfEditor extends EditorElement {
 
   hearShortcut(event) {
     const registry = globalThis.SF?.shortcuts;
-    const own = _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.ACTIONS.some(({
+    const own = _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.ACTIONS.some(({
       name,
       keys
-    }) => (0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressed)(event, keys) && this.takesShortcut(name, event));
+    }) => (0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.pressed)(event, keys) && this.takesShortcut(name, event));
     if (!own || !registry?.handle(event)) return false;
     event.stopPropagation();
     return true;
@@ -4645,7 +4681,7 @@ class SfEditor extends EditorElement {
 
 
   catalogue(place) {
-    return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.catalogueAt)(this.model, place, {
+    return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.catalogueAt)(this.model, place, {
       word: key => this.word(key),
       groups: _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.CATALOGUE_GROUPS
     });
@@ -4665,8 +4701,8 @@ class SfEditor extends EditorElement {
     // sections, in a text flow and for / on Text, when the place takes some;
     // a place that takes one section only (a named place of media) opens it.
 
-    const wanted = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionForPlace)(this.model, place, mode);
-    const fitting = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionsOf)(this.catalogue(place).items);
+    const wanted = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionForPlace)(this.model, place, mode);
+    const fitting = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionsOf)(this.catalogue(place).items);
     const section = wanted && fitting.some(entry => entry.id === wanted) ? wanted : fitting.length === 1 ? fitting[0].id : "";
     this.pop = {
       mode,
@@ -4732,7 +4768,7 @@ class SfEditor extends EditorElement {
 
 
   popSections() {
-    return this.pop ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionsOf)(this.catalogue(this.pop.place).items) : [];
+    return this.pop ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionsOf)(this.catalogue(this.pop.place).items) : [];
   }
   /**
    * What the catalogue lists: with a search, what it found in every
@@ -4747,17 +4783,17 @@ class SfEditor extends EditorElement {
     const at = this.catalogue(this.pop.place);
 
     if (this.popQuery) {
-      const found = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.searchItems)(at.items, this.popQuery, {
+      const found = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.searchItems)(at.items, this.popQuery, {
         word: key => this.word(key),
         words: key => this.wordsOf(key)
       });
-      return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionsOf)(found, {
+      return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionsOf)(found, {
         own: true
       }).flatMap(section => section.types.flatMap(type => type.items));
     }
 
     if (!this.pop.section) return [];
-    return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionsOf)(at.items).find(section => section.id === this.pop.section)?.types.flatMap(type => type.items) ?? [];
+    return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionsOf)(at.items).find(section => section.id === this.pop.section)?.types.flatMap(type => type.items) ?? [];
   }
   /** The options the keys move over: the sections, or the blocks. */
 
@@ -5009,12 +5045,12 @@ class SfEditor extends EditorElement {
   }
 
   remember(item) {
-    this.recent = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.pushRecent)(this.recent, (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.itemKey)(item));
+    this.recent = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.pushRecent)(this.recent, (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.itemKey)(item));
     this.writePreferences();
   }
 
   favourite(item) {
-    this.favourites = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.toggleFavourite)(this.favourites, (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.itemKey)(item));
+    this.favourites = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.toggleFavourite)(this.favourites, (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.itemKey)(item));
     this.writePreferences();
     this.refresh();
   } // ------------------------------------------------------------ the gutter, the grip and drag
@@ -5033,11 +5069,11 @@ class SfEditor extends EditorElement {
       event.stopPropagation();
       this.hintUsed();
       this.openGripMenu(id, event.currentTarget);
-    } else if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressedStep)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.stepUp, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.stepDown)) {
+    } else if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.pressedStep)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.stepUp, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.stepDown)) {
       event.preventDefault();
       event.stopPropagation();
       this.stepMove(id, event.key === "ArrowUp" ? -1 : 1);
-    } else if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.pressedStep)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.up, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.down)) {
+    } else if ((0,_js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.pressedStep)(event, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.up, _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.down)) {
       event.preventDefault();
       event.stopPropagation();
       this.moveBy(id, event.key === "ArrowUp" ? -1 : 1);
@@ -5205,10 +5241,10 @@ class SfEditor extends EditorElement {
     if (block) block = this.nearestChild(block, x, y) ?? block;
 
     while (block) {
-      const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, block.id);
+      const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.doc.root, block.id);
       if (!at?.parent) return null;
 
-      if (this.drag.kind === "move" && (block.id === this.drag.id || (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.node(this.drag.id), block.id))) {
+      if (this.drag.kind === "move" && (block.id === this.drag.id || (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.node(this.drag.id), block.id))) {
         block = this.blockAt(block.element.parentElement);
         continue;
       }
@@ -5227,9 +5263,9 @@ class SfEditor extends EditorElement {
       const beside = besideId && besideId !== block.id ? this.blockElement(besideId) : block.element;
       const outer = beside?.getBoundingClientRect();
       const outerRatio = outer ? (x - outer.left) / Math.max(1, outer.width) : 0.5;
-      const besideAt = besideId ? (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, besideId) : null;
+      const besideAt = besideId ? (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.doc.root, besideId) : null;
 
-      if (besideAt && (outerRatio < SIDE_ZONE || outerRatio > 1 - SIDE_ZONE) && this.model.standsBeside(type) && (this.drag.kind === "move" ? !(0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.node(besideId), this.drag.id) : true) && !this.model.placeLock(besideAt.parent.id)) {
+      if (besideAt && (outerRatio < SIDE_ZONE || outerRatio > 1 - SIDE_ZONE) && this.model.standsBeside(type) && (this.drag.kind === "move" ? !(0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.node(besideId), this.drag.id) : true) && !this.model.placeLock(besideAt.parent.id)) {
         const left = outerRatio < SIDE_ZONE;
         const beside = {
           id: besideId,
@@ -5565,7 +5601,7 @@ class SfEditor extends EditorElement {
     const node = this.model.node(id);
     if (!node) return "";
     let words = excerptOf(node);
-    if (!words) (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.walk)(node, inner => {
+    if (!words) (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.walk)(node, inner => {
       if (words || inner === node) return words ? false : undefined;
       words = excerptOf(inner);
       return words ? false : undefined;
@@ -5676,11 +5712,11 @@ class SfEditor extends EditorElement {
 
   phoneItems() {
     const place = this.model.selected ? this.model.placeAfter(this.model.selected) : null;
-    const items = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.catalogueAt)(this.model, place, {
+    const items = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.catalogueAt)(this.model, place, {
       word: key => this.word(key),
       groups: _js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.CATALOGUE_GROUPS
     }).items;
-    return _js_templates_default_js__WEBPACK_IMPORTED_MODULE_11__.PHONE_TYPES.map(type => items.find(item => item.type === type)).filter(Boolean);
+    return _js_templates_default_js__WEBPACK_IMPORTED_MODULE_12__.PHONE_TYPES.map(type => items.find(item => item.type === type)).filter(Boolean);
   }
 
   phoneInsert(item) {
@@ -5698,7 +5734,7 @@ class SfEditor extends EditorElement {
 
 
   phoneHide(id) {
-    const field = id ? this.model.fields(id, _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS.phone).find(entry => entry.key === "hidden" || entry.target === "hidden") : null;
+    const field = id ? this.model.fields(id, _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS.phone).find(entry => entry.key === "hidden" || entry.target === "hidden") : null;
     return {
       field,
       on: field ? field.value === true : false
@@ -5719,7 +5755,7 @@ class SfEditor extends EditorElement {
     } // Set for the phone only: the wider screens keep their own value.
 
 
-    const result = this.model.setParam(id, field.key, !on, _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS.phone);
+    const result = this.model.setParam(id, field.key, !on, _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS.phone);
 
     if (!result.ok) {
       this.say(this.refusalText(result), {
@@ -5738,7 +5774,7 @@ class SfEditor extends EditorElement {
     const menu = this.querySelector(".sf-editor-menu");
     if (!menu) return;
     const node = this.model.node(id);
-    const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.doc.root, id);
+    const at = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.doc.root, id);
     const columns = node?.type === "layout.columns"; // On a phone the layout is a tablet's or a computer's (variant 3): seen, off, and said why.
 
     const phone = this.layout === "phone";
@@ -5750,25 +5786,25 @@ class SfEditor extends EditorElement {
       id: "up",
       text: this.sfWord("menu-up"),
       icon: "arrow_upward",
-      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.up,
+      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.up,
       disabled: !at || at.index === 0
     }, {
       id: "down",
       text: this.sfWord("menu-down"),
       icon: "arrow_downward",
-      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.down,
+      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.down,
       disabled: !at?.parent || at.index >= at.parent.slots[at.slot].length - 1
     }, {
       id: "move-to",
       text: this.sfWord("move-to"),
       icon: "move_down",
-      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.stepDown,
+      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.stepDown,
       disabled: !at?.parent
     }, {
       id: "duplicate",
       text: this.sfWord("menu-duplicate"),
       icon: "content_copy",
-      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.duplicate
+      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.duplicate
     }, ...(this.model.conversions(id).length ? [{
       id: "convert-to",
       text: this.sfWord("menu-convert"),
@@ -5777,7 +5813,7 @@ class SfEditor extends EditorElement {
       id: "columns",
       text: this.sfWord(columns ? "menu-add-column" : "menu-columns"),
       icon: "view_column",
-      disabled: phone || columns && node.slots?.columns?.length >= _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.MAX_COLUMNS,
+      disabled: phone || columns && node.slots?.columns?.length >= _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.MAX_COLUMNS,
       ...wideOnly
     }] : []), ...(this.model.rights.builder && !this.builder ? [{
       id: "build",
@@ -5789,7 +5825,7 @@ class SfEditor extends EditorElement {
       text: this.sfWord("menu-remove"),
       icon: "delete",
       danger: true,
-      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.remove
+      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.remove
     }];
     menu.entries = entries;
     menu.dataset.for = id; // sf-button-icon's host is display: contents: the menu stands by its button.
@@ -5908,7 +5944,7 @@ class SfEditor extends EditorElement {
       id: "bar:redo",
       text: this.sfWord("redo-label"),
       icon: "redo",
-      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_13__.KEYMAP.redo,
+      shortcut: _js_keymap_mjs__WEBPACK_IMPORTED_MODULE_14__.KEYMAP.redo,
       disabled: !this.model.canRedo
     }] : []), ...(phone ? [{
       id: "bar:structure",
@@ -6261,7 +6297,7 @@ class SfEditor extends EditorElement {
     const loaded = await level.load();
     const value = level.valueOf(this.documentLanguage);
 
-    if (loaded.answer !== "applied" || !value || !(0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_12__.findArea)(value, part.name)) {
+    if (loaded.answer !== "applied" || !value || !(0,_js_document_port_mjs__WEBPACK_IMPORTED_MODULE_13__.findArea)(value, part.name)) {
       level.close();
       return loaded.answer === "applied" ? refuse("not-found") : this.sayRefused(word, loaded.reason);
     }
@@ -6506,7 +6542,7 @@ class SfEditor extends EditorElement {
       name: type ? this.typeLabel(type) : "",
       diagnostics: []
     };
-    this.model = new _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.EditorModel({
+    this.model = new _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.EditorModel({
       document: doc,
       types: this.main.types,
       siteBlocks: this.main.siteBlocks,
@@ -6535,7 +6571,7 @@ class SfEditor extends EditorElement {
     const root = this.model.doc.root.slots.default[0];
     const result = this.main.saveBuilder({ ...session,
       root,
-      exposed: session.exposed.filter(entry => (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(root, entry.path))
+      exposed: session.exposed.filter(entry => (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(root, entry.path))
     }, {
       name: session.name,
       locale: this.locale
@@ -6589,7 +6625,7 @@ class SfEditor extends EditorElement {
   }
 
   async outputOf(format) {
-    if (format === "json") return JSON.stringify((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.withoutStarter)(this.main.toJSON()), null, 2);
+    if (format === "json") return JSON.stringify((0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.withoutStarter)(this.main.toJSON()), null, 2);
     if (format === "markdown") return this.main.toMarkdown().map(area => area.markdown).join("\n\n---\n\n");
 
     if (format === "html") {
@@ -6662,7 +6698,7 @@ class SfEditor extends EditorElement {
         value: String(choice),
         text: this.choiceWord(field, choice)
       })),
-      screensLabel: field.screens.map(key => this.sfWord(`screen-${Object.keys(_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS).find(name => _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS[name] === key) ?? key}`)).join(", ")
+      screensLabel: field.screens.map(key => this.sfWord(`screen-${Object.keys(_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS).find(name => _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS[name] === key) ?? key}`)).join(", ")
     }));
   }
   /** A table's values per column, with their words: a weight is set in the panel, an alignment in the table bar (core.runtime 1.88.0). */
@@ -6758,13 +6794,13 @@ class SfEditor extends EditorElement {
     const result = this.model.setModifiers(this.model.selected, String(value));
     this.dropped = {
       id: this.model.selected,
-      groups: (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.refusedClasses)(result.dropped)
+      groups: (0,_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.refusedClasses)(result.dropped)
     };
     this.redraw();
   }
 
   setScreen(name) {
-    if (!_js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.SCREENS[name]) return;
+    if (!_js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.SCREENS[name]) return;
     this.screen = name;
   }
   /**
@@ -6805,7 +6841,7 @@ class SfEditor extends EditorElement {
     if (this.codeCache.has(key)) return this.codeCache.get(key);
 
     if (format === "json") {
-      const node = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(this.model.toJSON?.().root ?? this.model.doc.root, id)?.node ?? this.model.node(id);
+      const node = (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(this.model.toJSON?.().root ?? this.model.doc.root, id)?.node ?? this.model.node(id);
       const text = JSON.stringify(node ?? null, null, 2);
       this.codeCache.set(key, text);
       return text;
@@ -7025,19 +7061,33 @@ class SfEditor extends EditorElement {
       // here (desk return R1, 1.10.0).
 
       this.fieldTyped = {
+        phase: "typed",
         element,
         at: this.fieldCaret()?.at ?? "end",
-        until: performance.now() + 400
+        text: element.textContent,
+        until: performance.now() + _js_caret_mjs__WEBPACK_IMPORTED_MODULE_3__.CARET_HOLD
       };
       this.watchFieldCaret();
       this.onFieldInput(element);
     }, { ...signal,
       capture: true
-    }); // A placeholder word is replaced by the first key wherever the caret stood in it.
-
+    });
     this.addEventListener("beforeinput", event => {
-      const element = event.target.closest?.("[data-sf-editor-field][data-sf-composition-placeholder]");
-      if (element && this.pageElement?.contains(element)) this.choosePlaceholder(element);
+      const element = event.target.closest?.("[data-sf-editor-field]");
+      if (!element || !this.pageElement?.contains(element)) return; // A placeholder word is replaced by the first key wherever the caret stood in it.
+
+      const placeholder = element.hasAttribute("data-sf-composition-placeholder");
+      if (placeholder) this.choosePlaceholder(element);
+      const selection = this.ownerDocument.getSelection();
+      const chosen = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      this.beginFieldTyping(element, event.inputType, placeholder ? chosen : event.getTargetRanges?.()[0] ?? chosen);
+    }, { ...signal,
+      capture: true
+    }); // An input method that announces no beforeinput: its text is the person's too.
+
+    this.addEventListener("compositionupdate", event => {
+      const typed = this.fieldTyped;
+      if (typed?.phase === "typed" && typed.element.contains(event.target)) this.fieldTyped = null;
     }, { ...signal,
       capture: true
     });
@@ -7119,7 +7169,7 @@ class SfEditor extends EditorElement {
   }
 
   template() {
-    return (0,_js_templates_default_js__WEBPACK_IMPORTED_MODULE_11__.renderEditorTemplate)(this);
+    return (0,_js_templates_default_js__WEBPACK_IMPORTED_MODULE_12__.renderEditorTemplate)(this);
   }
   /** Everything the template draws, worked out once per render. */
 
@@ -7136,15 +7186,15 @@ class SfEditor extends EditorElement {
       runtime: []
     };
     const libraryAt = this.catalogue(null);
-    const libraryItems = this.libraryQuery ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.searchItems)(libraryAt.items, this.libraryQuery, {
+    const libraryItems = this.libraryQuery ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.searchItems)(libraryAt.items, this.libraryQuery, {
       word: key => this.word(key),
       words: key => this.wordsOf(key)
     }) : libraryAt.items;
-    const sections = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionsOf)(libraryAt.items);
+    const sections = (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionsOf)(libraryAt.items);
     const section = sections.some(entry => entry.id === this.librarySection) ? this.librarySection : "";
     const entry = typeManifest ? (0,_js_composition_mjs__WEBPACK_IMPORTED_MODULE_2__.catalogueEntry)(typeManifest) : null;
     const manifestGroup = entry?.group;
-    const at = selected ? (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_7__.locate)(model.doc.root, selected.id) : null;
+    const at = selected ? (0,_js_tree_mjs__WEBPACK_IMPORTED_MODULE_8__.locate)(model.doc.root, selected.id) : null;
     return {
       model,
       selected,
@@ -7159,14 +7209,14 @@ class SfEditor extends EditorElement {
       library: {
         sections,
         section,
-        found: this.libraryQuery ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.sectionsOf)(libraryItems, {
+        found: this.libraryQuery ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.sectionsOf)(libraryItems, {
           own: true
         }) : [],
-        favourites: (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.pick)(libraryAt.items, this.favourites),
-        recent: (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.pick)(libraryAt.items, this.recent)
+        favourites: (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.pick)(libraryAt.items, this.favourites),
+        recent: (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.pick)(libraryAt.items, this.recent)
       },
-      typeIcon: selected ? entry?.icon ?? (manifestGroup ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.groupIcon)(manifestGroup) : "widgets") : "",
-      sectionLabel: manifestGroup ? this.word((0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.groupWordKey)(manifestGroup)) : "",
+      typeIcon: selected ? entry?.icon ?? (manifestGroup ? (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.groupIcon)(manifestGroup) : "widgets") : "",
+      sectionLabel: manifestGroup ? this.word((0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.groupWordKey)(manifestGroup)) : "",
       position: at?.parent ? {
         first: at.index === 0,
         last: at.index >= at.parent.slots[at.slot].length - 1
@@ -7185,7 +7235,7 @@ class SfEditor extends EditorElement {
         value,
         label: this.sfWord(`state-${value}`)
       })),
-      origins: _js_model_mjs__WEBPACK_IMPORTED_MODULE_5__.ORIGINS,
+      origins: _js_model_mjs__WEBPACK_IMPORTED_MODULE_6__.ORIGINS,
       hasTemplate: this.main.parts().some(part => part.kind === "template"),
       heading: this.getAttribute("heading") || "",
       caption: this.getAttribute("caption") || "",
@@ -7290,7 +7340,7 @@ class SfEditor extends EditorElement {
   }
 
   skeleton(item) {
-    return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_6__.skeletonOf)(this.model, item);
+    return (0,_js_catalogue_mjs__WEBPACK_IMPORTED_MODULE_7__.skeletonOf)(this.model, item);
   }
 
 } // ------------------------------------------------------------ helpers
@@ -9459,6 +9509,73 @@ function isEditableTarget(target) {
   if (tag !== 'input') return false;
   const type = (element.getAttribute('type') || 'text').toLowerCase();
   return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden'].includes(type);
+}
+
+
+/***/ },
+
+/***/ "6e7df62253e7"
+(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   CARET_HOLD: () => (/* binding */ CARET_HOLD),
+/* harmony export */   caretBack: () => (/* binding */ caretBack),
+/* harmony export */   restOf: () => (/* binding */ restOf)
+/* harmony export */ });
+// The caret of a field typed in place, when a page script draws the field's
+// text again (a highlighter that rewrites a code block on every change of its
+// text, as the Framework's did before component.highlight 1.11.4). Two states
+// of the field are told apart (1.17.1):
+//
+// - typing: beforeinput came, input did not yet. The text and the caret change
+//   by the person's own hand. A page that listens to input before the editor
+//   lets the watcher run in between, so it heard the letter itself, took it
+//   for a redraw and put the caret back before it: «Шаг» became «Шга».
+// - typed: input came. The text and the caret are known, and a caret that
+//   moved while the text stayed was moved by a redraw.
+//
+// Plain functions over values, no DOM.
+
+/** How long after the typing a redraw is still put right, ms. */
+const CARET_HOLD = 400;
+
+// Inputs that leave the caret somewhere else than after what they put in: a
+// word corrected behind the caret, a drop, undo and redo.
+const ELSEWHERE = new Set(["insertReplacementText", "insertFromDrop", "deleteByDrag", "historyUndo", "historyRedo", "insertTranspose"]);
+
+/**
+ * What an input leaves in its place beside the caret: {after}, the characters
+ * after the range it replaces, or for a deletion forward {before}, those before
+ * it (Chromium gives Delete a range that ends at the caret, not after the
+ * letter it takes). null where the input does not say.
+ */
+function restOf(inputType, before, after) {
+    if (ELSEWHERE.has(inputType) || !Number.isFinite(before) || !Number.isFinite(after)) return null;
+    return /^delete.*Forward$/u.test(inputType) ? {before} : {after};
+}
+
+/**
+ * Where the caret goes back to, or null to leave it alone.
+ * state: {phase: "typing", rest, until} or {phase: "typed", at, text, until};
+ * seen: {now, at, text, focused} -- the time, the caret (a number, or "end"
+ * when the selection is not in the field), the field's text, and whether the
+ * field still has the focus.
+ */
+function caretBack(state, seen) {
+    if (!state || seen.now > state.until) return null;
+    if (state.phase === "typing") {
+        // The person's own change: only a caret that is lost (thrown to the
+        // start or out of the field) comes back, to where the input leaves it.
+        if (!state.rest) return null;
+        const due = state.rest.before ?? Math.max(0, seen.text.length - state.rest.after);
+        const lost = !seen.focused || seen.at === "end" || (seen.at === 0 && due > 0);
+        return lost ? due : null;
+    }
+    // Another text is not a redraw of what was typed: an input that no
+    // beforeinput announced. The highlighter trims the text it draws.
+    if (seen.text.trim() !== state.text.trim()) return null;
+    return !seen.focused || seen.at !== state.at ? state.at : null;
 }
 
 
@@ -13927,7 +14044,7 @@ function within(root, ancestorId, id) {
 /***/ "b1c5d4f6dddd"
 (module) {
 
-module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.17.0","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
+module.exports = /*#__PURE__*/JSON.parse('{"id":"smart.editor","tag":"sf-editor","version":"1.17.1","kind":"leaf","settings":{"document":{"type":"object","default":null},"types":{"type":"list","default":[],"of":"object"},"renderers":{"type":"object","default":null},"editor-manifests":{"type":"list","default":[],"of":"object","entries":{"key":"type","changes":"content"}},"site-blocks":{"type":"list","default":[],"of":"object"},"printed-types":{"type":"list","default":null,"of":"string"},"printed-strict":{"type":"boolean","default":false},"words":{"type":"object","default":null},"rights":{"type":"object","default":null},"theme":{"type":"object","default":null},"screen":{"type":"enum","values":["desktop","tablet","phone"],"default":"desktop"},"readonly":{"type":"boolean","default":false},"media":{"type":"object","default":null},"preferences-key":{"type":"string","default":""},"heading":{"type":"string","default":""},"caption":{"type":"string","default":""},"page-settings":{"type":"object","default":null},"label":{"type":"string","default-from":"runtime.label"}},"values":{},"events":{"change":{"carries":{"document":"object","reason":"string","scope":{"type":"enum","values":["page","template"]},"valid":"boolean","part":"string"}},"select":{"carries":{"ids":"list"}},"block-save":{"carries":{"manifest":"object","words":"object","changes":"list"},"own-verb":true},"page-change":{"carries":{"key":{"type":"enum","values":["name","address","template"]},"value":"string"},"own-verb":true},"page-action":{"carries":{"action":{"type":"enum","values":["publish","history"]}},"own-verb":true},"mode-change":{"carries":{"mode":{"type":"enum","values":["page","template"]},"part":"string"},"own-verb":true}},"actions":{"select":{"with":{"id":{"type":"id","optional":true}}},"edit":{"with":{"id":"id"}},"insert":{"with":{"type":"string","variant":{"type":"id","optional":true},"after":{"type":"id","optional":true}}},"undo":{"with":{}},"redo":{"with":{}},"set-parameter":{"with":{"id":"id","key":"string","value":"any","screen":{"type":"enum","values":["desktop","tablet","phone"],"optional":true}}},"edit-template":{"with":{"on":{"type":"boolean","optional":true}}},"edit-part":{"with":{"part":{"type":"string"}}},"build-block":{"with":{"id":{"type":"id","optional":true},"type":{"type":"string","optional":true}}},"output":{"with":{"format":{"type":"enum","values":["json","html","markdown"]}},"waits":true}},"port":{"id":"simai.document-port","version":"1.0.2","contract":"src/core/contracts/ports/simai.document-port/1.0.2/port.json"},"presentation":{"skeleton":{"late":[]}},"host-states":{},"css-variables":{}}');
 
 /***/ },
 

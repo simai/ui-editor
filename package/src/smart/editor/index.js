@@ -358,7 +358,7 @@ class SfEditor extends EditorElement {
         const key = manifest?.catalogue?.label_key ?? typeWordKey(type);
         // A type this host did not register, or another editor's block, may
         // have no word anywhere: its own name stands in, and that is no word
-        // of the editor's lost, so nothing warns (1.17.1).
+        // of the editor's lost, so nothing warns (1.17.2).
         if ((!manifest || type === "content.foreign") && !this.wordsOf(key).length) return humanize(key);
         return this.word(key);
     }
@@ -761,7 +761,7 @@ class SfEditor extends EditorElement {
     }
 
     /**
-     * A dimmed part's chip never lies over the part's text (1.17.1): where
+     * A dimmed part's chip never lies over the part's text (1.17.2): where
      * its corner is taken (a phone, a one-line menu) the chip stands under
      * the text, at the same end, and the part is that much taller while the
      * page is edited. Measured again when the canvas changes its width.
@@ -1137,7 +1137,7 @@ class SfEditor extends EditorElement {
     /** A storage reason in plain words; a code of the host's own is one general word. */
     reasonText(reason) {
         const key = `reason-${reason}`;
-        // Asked by the dictionary first: a host's own code is no lost word (1.17.1).
+        // Asked by the dictionary first: a host's own code is no lost word (1.17.2).
         return this.sfWord([en, ru].some((dictionary) => dictionary.runtime?.[key]) ? key : "reason-other");
     }
 
@@ -1618,7 +1618,7 @@ class SfEditor extends EditorElement {
         const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
         // A text as wide as the canvas (a site header's name) has no room
         // beside it: the gear stands at its end on the same line, where that
-        // end is free of text, still level with + and the grip (1.17.1).
+        // end is free of text, still level with + and the grip (1.17.2).
         const ownLine = TEXT_TAGS.has(this.model.node(chosen.getAttribute(ID))?.type) && this.firstLineMiddle(chosen) !== null;
         const candidates = [
             {left: beside, top, side: "beside", rail},
@@ -2116,7 +2116,7 @@ class SfEditor extends EditorElement {
 
     /**
      * A press where the start line was, while the paragraph it gave is still
-     * empty, is a press on that paragraph (1.17.1). The line is lower than
+     * empty, is a press on that paragraph (1.17.2). The line is lower than
      * the start line it took the place of, so the second press of a double
      * one landed beside it, chose the page and took the caret away: what was
      * typed next was lost. True when the press is answered here.
@@ -2439,7 +2439,7 @@ class SfEditor extends EditorElement {
         return (id && this.pageElement?.querySelector(`[${HANDLE}="${cssEscape(id)}"]`)) || (id ? this.blockElement(id) : null);
     }
 
-    /** The way a collection runs as it is drawn now (1.17.1): cards in a row move left and right, the same cards on a phone up and down. */
+    /** The way a collection runs as it is drawn now (1.17.2): cards in a row move left and right, the same cards on a phone up and down. */
     itemAxis(item) {
         return drawnAxis(item.ids.map((id) => this.itemElement(id)?.getBoundingClientRect()), item.axis);
     }
@@ -2689,7 +2689,7 @@ class SfEditor extends EditorElement {
         let left = inline ? beside : (this.isRtl ? rect.right - width : rect.left);
         let top = inline ? rect.top + (rect.height - height) / 2 : rect.bottom + gap;
         // A row that reaches the canvas edge leaves no room beside its last
-        // part: + stands under it at its end, else over it, never on it (1.17.1).
+        // part: + stands under it at its end, else over it, never on it (1.17.2).
         if (inline && (left < box.left || left + width > box.right)) {
             left = this.isRtl ? rect.left : rect.right - width;
             const spots = [{left, top: rect.bottom + gap}, {left, top: rect.top - height - gap}];

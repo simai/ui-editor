@@ -60,7 +60,7 @@ export function pressed(event, notation) {
  * key. Alt+↑ ↓ for a column of parts, with Shift while a text has the caret,
  * as a typed block moves. Alt+← → for a row, turned over right to left, and
  * only on a chosen part: in a text ← and → with Alt belong to the text,
- * with Shift or without (a word on a Mac; 1.17.1).
+ * with Shift or without (a word on a Mac; 1.17.2).
  */
 export function partStep(event, {axis, rtl = false, inText = false}) {
     if (axis !== "inline") return inText ? pressedStep(event, KEYMAP.upTyping, KEYMAP.downTyping) : pressedStep(event, KEYMAP.up, KEYMAP.down);

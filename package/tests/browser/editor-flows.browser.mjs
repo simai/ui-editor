@@ -723,7 +723,7 @@ try {
   check('round: → and ↓ go between cells, ↓ from the last row to the block under the table', right === 'rows.0.1' && down === 'rows.1.1' && out.typing === 'p4', {right, down, out});
   await page.close();
 
-  // 1.17.1: the four repairs found on the owner's stand of 1.17.0, and the
+  // 1.17.2: the four repairs found on the owner's stand of 1.17.0, and the
   // words of a block type and a storage code the editor does not know.
   {
     let page;
@@ -737,7 +737,7 @@ try {
       await page.keyboard.type('Hello');
       await page.waitForTimeout(200);
       const kept = await page.evaluate(() => { const m = document.getElementById('editor').model; return {typing: m.typing?.id ?? null, texts: m.doc.root.slots.default.map((node) => (node.data?.content ?? []).map((run) => run.value).join(''))}; });
-      check(`1.17.1: ${presses} press(es) on an empty page's start line keep the caret and the text`, kept.texts.join('|') === 'Hello' && Boolean(kept.typing), kept);
+      check(`1.17.2: ${presses} press(es) on an empty page's start line keep the caret and the text`, kept.texts.join('|') === 'Hello' && Boolean(kept.typing), kept);
       await page.close();
     }
 
@@ -757,9 +757,9 @@ try {
       });
       const inRow = Math.abs(row.first.top - row.last.top) < 2;
       const [back, forward] = dir === 'rtl' ? ['right', 'left'] : ['left', 'right'];
-      check(`1.17.1 ${dir}: cards in a row are moved ${back} and ${forward}`, inRow && new RegExp(back, 'iu').test(row.back) && new RegExp(forward, 'iu').test(row.forward), row);
+      check(`1.17.2 ${dir}: cards in a row are moved ${back} and ${forward}`, inRow && new RegExp(back, 'iu').test(row.back) && new RegExp(forward, 'iu').test(row.forward), row);
       const clear = row.plus.right <= row.last.left || row.plus.left >= row.last.right || row.plus.bottom <= row.last.top || row.plus.top >= row.last.bottom;
-      check(`1.17.1 ${dir}: the trailing + stands off the last card`, clear, row);
+      check(`1.17.2 ${dir}: the trailing + stands off the last card`, clear, row);
       // Narrower and narrower, down to no room beside the row.
       const covering = [];
       for (const width of [1180, 1100, 1024, 900, 800]) {
@@ -768,7 +768,7 @@ try {
         const at = await page.evaluate(() => { const e = document.getElementById('editor'); const a = e.querySelector('.sf-editor-item-append'); const p = a?.getBoundingClientRect(); const c = e.blockElement('cd3').getBoundingClientRect(); return !p?.width || a.style.visibility === 'hidden' ? null : {over: p.left < c.right - 0.5 && c.left < p.right - 0.5 && p.top < c.bottom - 0.5 && c.top < p.bottom - 0.5, plus: [p.left, p.top, p.right, p.bottom], card: [c.left, c.top, c.right, c.bottom]}; });
         if (at?.over) covering.push({width, ...at});
       }
-      check(`1.17.1 ${dir}: no canvas width puts the trailing + on the last card`, covering.length === 0, covering);
+      check(`1.17.2 ${dir}: no canvas width puts the trailing + on the last card`, covering.length === 0, covering);
       await page.setViewportSize({width: 1400, height: 900});
       await page.waitForTimeout(350);
       await page.evaluate(() => document.getElementById('editor').canvasElement.focus());
@@ -778,7 +778,7 @@ try {
       await page.keyboard.press('Alt+ArrowUp');
       await page.waitForTimeout(300);
       const again = childIds(await doc(page), 'grid').join();
-      check(`1.17.1 ${dir}: Alt+arrow along the row moves the card, Alt+↑ still does`, moved === 'cd1,cd3,cd2' && again === 'cd1,cd2,cd3', {moved, again});
+      check(`1.17.2 ${dir}: Alt+arrow along the row moves the card, Alt+↑ still does`, moved === 'cd1,cd3,cd2' && again === 'cd1,cd2,cd3', {moved, again});
       await page.close();
     }
 
@@ -801,14 +801,14 @@ try {
       await page.keyboard.press('Alt+Shift+ArrowLeft');
       await page.waitForTimeout(300);
       const typed = {order: await order(), ...(await page.evaluate(() => ({field: document.activeElement?.dataset?.sfEditorField ?? null, picked: String(document.getSelection())})))};
-      check(`1.17.1: ${id}, the caret in its title: Alt+Shift+← is the text's`, typed.order === before && Boolean(typed.field) && (process.platform !== 'darwin' || typed.picked.trim().length > 0), typed);
+      check(`1.17.2: ${id}, the caret in its title: Alt+Shift+← is the text's`, typed.order === before && Boolean(typed.field) && (process.platform !== 'darwin' || typed.picked.trim().length > 0), typed);
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
       const chosen = await page.evaluate(() => document.getElementById('editor').model.selected);
       await page.keyboard.press('Alt+ArrowLeft');
       await page.waitForTimeout(300);
       const moved = await order();
-      check(`1.17.1: ${id} chosen by Escape: Alt+← moves it`, chosen === id && moved === before.split(',').map((one, at, all) => (at === 0 ? all[1] : at === 1 ? all[0] : one)).join(), {chosen, before, moved});
+      check(`1.17.2: ${id} chosen by Escape: Alt+← moves it`, chosen === id && moved === before.split(',').map((one, at, all) => (at === 0 ? all[1] : at === 1 ? all[0] : one)).join(), {chosen, before, moved});
       await page.close();
     }
 
@@ -825,16 +825,16 @@ try {
     await page.setViewportSize({width: 390, height: 800});
     await page.waitForTimeout(600);
     const phoneChips = await chips();
-    check('1.17.1: a dimmed part\'s chip never lies over text, wide or on a phone', wideChips.length > 0 && phoneChips.length > 0 && [...wideChips, ...phoneChips].every((chip) => chip.covered === 0), {wideChips, phoneChips});
+    check('1.17.2: a dimmed part\'s chip never lies over text, wide or on a phone', wideChips.length > 0 && phoneChips.length > 0 && [...wideChips, ...phoneChips].every((chip) => chip.covered === 0), {wideChips, phoneChips});
     await page.setViewportSize({width: 1400, height: 900});
     await page.waitForTimeout(600);
-    check('1.17.1: back on a wide screen the chips stand as before', JSON.stringify(await chips()) === JSON.stringify(wideChips), await chips());
+    check('1.17.2: back on a wide screen the chips stand as before', JSON.stringify(await chips()) === JSON.stringify(wideChips), await chips());
     await page.evaluate(() => { const e = document.getElementById('editor'); const part = e.main.partAt('logo'); if (part && part.id !== e.main.currentPart()?.id) e.switchPart(part.id); });
     await page.waitForTimeout(400);
     await page.evaluate(() => document.getElementById('editor').choose('logo'));
     await page.waitForTimeout(400);
     const level = await page.evaluate(() => { const mid = (name) => { const b = document.querySelector(`#editor ${name} .sf-icon-button`)?.getBoundingClientRect(); return b?.height ? (b.top + b.bottom) / 2 : null; }; return {plus: mid('.sf-editor-plus'), grip: mid('.sf-editor-grip'), gear: mid('.sf-editor-gear')}; });
-    check('1.17.1: in a site header the gear stands on the line of + and the grip', level.gear !== null && Math.abs(level.gear - level.plus) < 1.5 && Math.abs(level.grip - level.plus) < 1.5, level);
+    check('1.17.2: in a site header the gear stands on the line of + and the grip', level.gear !== null && Math.abs(level.gear - level.plus) < 1.5 && Math.abs(level.grip - level.plus) < 1.5, level);
     await page.close();
 
     // A type and a storage code of the host's own: named plainly, and no warning of a lost word.
@@ -845,7 +845,7 @@ try {
     page.on('console', (message) => { if (/no word/u.test(message.text())) warned.push(message.text()); });
     const said = await page.evaluate(() => { const e = document.getElementById('editor'); return {type: e.typeLabel('shop.promo'), foreign: e.typeLabel('content.foreign'), own: e.reasonText('host-own-code'), other: e.sfWord('reason-other'), known: e.reasonText('access-denied')}; });
     await page.waitForTimeout(200);
-    check('1.17.1: a type and a code the editor does not know are named without a warning', said.type === 'Promo' && Boolean(said.foreign) && said.own === said.other && said.known !== said.other && warned.length === 0, {said, warned});
+    check('1.17.2: a type and a code the editor does not know are named without a warning', said.type === 'Promo' && Boolean(said.foreign) && said.own === said.other && said.known !== said.other && warned.length === 0, {said, warned});
     await page.close();
   }
 } finally {

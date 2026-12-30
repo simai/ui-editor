@@ -8,7 +8,7 @@ export function sameLine(a, b) {
 }
 
 /**
- * The way a collection's parts really run (1.17.1): «inline» when any two
+ * The way a collection's parts really run (1.17.2): «inline» when any two
  * neighbours stand on one line, «block» when they stand one under another. A
  * grid of cards is a row on a wide screen and a column on a phone, whatever
  * its type declares. Fewer than two drawn parts: as declared.

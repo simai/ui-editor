@@ -43,7 +43,7 @@ test("every combination names one action, and every action has its word", () => 
     }
 });
 
-test("1.17.1: in a row's title ← and → stay with the text; on the chosen part they move it", () => {
+test("1.17.2: in a row's title ← and → stay with the text; on the chosen part they move it", () => {
     for (const rtl of [false, true]) {
         for (const arrow of ["ArrowLeft", "ArrowRight"]) for (const shiftKey of [false, true]) {
             assert.equal(partStep(key(arrow, {altKey: true, shiftKey}), {axis: "inline", rtl, inText: true}), 0, `${arrow} rtl ${rtl} shift ${shiftKey}`);

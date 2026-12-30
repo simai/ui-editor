@@ -13,14 +13,25 @@ Repairs found on the owner's stand of 1.17.0, and by reading the code.
 - A double or triple press on an empty page's start line keeps the caret in the new line, so what is typed next is kept. The line is lower than the start line it takes the place of: the second press landed beside it and chose the page.
 - In a text as wide as the canvas (a site header's name) the gear stands on the line of + and the grip, at the text's end where that end is free; it stood above the block.
 - The parts of a collection move the way they are drawn: cards in a row are named and moved «Left» and «Right» (mirrored right to left) with Alt+←→, the same cards one under another «Up» and «Down». Alt+↑↓ still moves a card in a row. In English a tab and a column are moved «Left» and «Right» too, not «Back» and «Forward», which changed places right to left.
-- Changed: while the caret is in the title of a tab, a column or a card in a row, Alt+←→ and Alt+Shift+←→ belong to the text (on a Mac they walk and select by words). Up to 1.17.0 Alt+Shift+←→ moved the tab or the column there. The keys move the part when the part itself is chosen (Escape from its title); the buttons of its bar move it in both cases. The page's help sheet says so, and the buttons do not name the keys while a title is typed in.
+- Changed: while the caret is in the title of a tab, a column or a card in a row, Alt+←→ and Alt+Shift+←→ belong to the text (on a Mac they walk and select by words). Up to 1.17.1 Alt+Shift+←→ moved the tab or the column there. The keys move the part when the part itself is chosen (Escape from its title); the buttons of its bar move it in both cases. The page's help sheet says so, and the buttons do not name the keys while a title is typed in.
 - The trailing + of a row that reaches the canvas edge stands under or over the last part, no longer on its corner.
 - A dimmed part's chip never lies over the part's text: where its corner is taken (a phone) it stands under the text.
 - A block type or a storage code of the host's own no longer warns in the console as a lost word; a file the host refuses with such a code is said in words, not by its key.
 
-## Unreleased — 1.17.1
+## 1.17.1 — 2026-12-29
+
+`sf-editor` 1.17.1 (head ab4bf12, accepted by the acceptance desk),
+released over the SIMAI Framework pair `ui-ed1ebcc48f9f` (group build
+35; ui-source `ed3ba142e`; npm `@simai-studio/ui@5.20261215.246`;
+core.runtime 1.98.0), as 1.17.0; a patch. The set needs core.runtime
+1.88.0 or newer.
+Evidence: ui-control `control/evidence/2026-12-29-editor-1.17.1-typing-accept`.
 
 - Letters typed fast in a field on the page (a table's cell or caption, a tab's name, code) keep their order. On a page that listens to input before the editor, the editor took the next letter for a redraw of the field when it came within 400 ms, and put the caret back before it: «Шаг» became «Шга». The person's own typing is now told from a redraw; a code block a page script draws again while it is typed in still gets its caret and its focus back.
+
+The new probe `editor-typing` types with real keys, at 30 to 350 ms a letter, in Chromium, Firefox and WebKit: text and caret are right after every key it checks. Known faults that 1.17.0 has too, left for 1.17.2: undo and redo in a code block can take the caret out of it; after redo in a cell the caret stands before the letters given back; in WebKit a button's placeholder word is not replaced by the first key when the caret stands at its end.
+
+Not checked: a real input method, composition in Firefox and WebKit, autocorrect and drop by hand.
 
 ## 1.17.0 — 2026-12-25
 

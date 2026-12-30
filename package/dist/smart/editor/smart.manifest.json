@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor",
-  "version": "1.17.0",
+  "version": "1.17.1",
   "title": "Page editor",
   "summary": "The one block editor of the SIMAI page: layout and text in one Composition Document, edited by depth. A click on text types, a click beside it chooses the block, Esc goes up and Enter down. One catalogue (Text and Blocks, groups, variants with pictures, search, favourites, recent) serves the + between blocks, / in text and the library; blocks move by the grip with drop lines or Alt+arrows, and a drop beside a block splits it into columns. The parameter panel says where every value comes from (type, theme, variant, block, screen) and sets values per screen; the Data tab binds a block to a host source through the source port. The block builder makes and changes site blocks everywhere; the site template is a separate, explicit edit. Rights and theme come from the host. One undo history; output as JSON, HTML and Markdown.",
   "kind": "smart",
@@ -666,7 +666,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor/index.js",
-        "sha256": "69b1ebb428e0c42aba4909eef97c57547613c4039fb9a7b6be016c3139e291e8"
+        "sha256": "d280172f82e911070005f94c7963d57a2f12dadbcb6512844d83982422e6058d"
       },
       {
         "path": "src/smart/editor/js/model.mjs",
@@ -687,6 +687,10 @@
       {
         "path": "src/smart/editor/js/tree.mjs",
         "sha256": "14bcc143fd8f8f86f6861c6551b6958ffdab68bbebe261a2f93a5c639221c26b"
+      },
+      {
+        "path": "src/smart/editor/js/caret.mjs",
+        "sha256": "3ee68650c677eeab1bc3f70f433400d456ee0aabf05127c378a2b30dced5e6c5"
       },
       {
         "path": "src/smart/editor/js/keymap.mjs",
@@ -710,7 +714,7 @@
       },
       {
         "path": "src/smart/editor/component.json",
-        "sha256": "2e27ccdebf669555487dc02b1c8929135d4324a825ccd50f247b9cdfd4a9d3c3"
+        "sha256": "0357630697a3f528d5e2aa913ab36d8e9bcb476c1f60de354afd26654b7463c7"
       },
       {
         "path": "src/smart/editor/lang/en.json",
