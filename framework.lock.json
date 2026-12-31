@@ -29,17 +29,17 @@
   },
   "package": {
     "name": "editor",
-    "release": "editor-c22195d890fb",
-    "version": "1.17.1",
+    "release": "editor-7605516b3db6",
+    "version": "1.17.2",
     "repository": "simai/ui-editor",
     "source": {
       "repository": "simai/ui-editor",
-      "commit": "c22195d890fb55b0f615f7a5688051ae7d26d514"
+      "commit": "7605516b3db6aef01ede7ae6033bdeb438c0b2d5"
     },
-    "release_lock": "contracts/releases/editor-c22195d890fb.lock.json",
+    "release_lock": "contracts/releases/editor-7605516b3db6.lock.json",
     "dist": "package/dist",
     "receipt": "package/dist/package-receipt.json",
-    "receipt_sha256": "e11cd367acf18f489e43ad47c84ed37d025f8faed06a6d18dd4d4b4f9f205e05",
+    "receipt_sha256": "9afd4784c508fad1a07234062932e365f80938149e9d10aa09152fddb41b2310",
     "built_over": "ui-ed1ebcc48f9f",
     "core_runtime": ">=1.88.0",
     "base": "pkg/editor/smart",
@@ -47,6 +47,14 @@
     "licence": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial"
   },
   "history": [
+    {
+      "pair": "ui-ed1ebcc48f9f",
+      "npm": "5.20261215.246",
+      "package": "editor-c22195d890fb",
+      "pinned_on": "2026-12-29",
+      "replaced_on": "2026-12-31",
+      "why": "editor 1.17.2 (editor-7605516b3db6) over the same pair ui-ed1ebcc48f9f: a drawing by the host keeps the caret and the letter typed, what was begun for one page stays with it, undo in a code block keeps the caret"
+    },
     {
       "pair": "ui-ed1ebcc48f9f",
       "npm": "5.20261215.246",
