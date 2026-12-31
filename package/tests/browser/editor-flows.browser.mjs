@@ -404,7 +404,8 @@ try {
   await page.evaluate(() => document.getElementById('editor').editTemplate({on: true}));
   await page.waitForTimeout(400);
   at = await box(page, 'logo');
-  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
+  // On the text: since 1.17.2 the gear of a text as wide as the canvas stands at its line's free end.
+  await pressText(page, at.x + 20, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.type('!');
   await page.waitForTimeout(200);
@@ -786,7 +787,7 @@ try {
     const titled = JSON.parse(JSON.stringify(DOCUMENT));
     find(titled.root, 'a1').slots.default.push(
       {id: 'grid', type: 'content.grid', props: {columns: 3}, slots: {default: ['cd1', 'cd2', 'cd3'].map((id) => ({...rowCard(id), data: {title: t('Two words')}}))}},
-      {id: 'tabs', type: 'content.tabs', slots: {tabs: ['tb1', 'tb2', 'tb3'].map((id) => ({id, type: 'content.tab', data: {title: 'Two words'}, slots: {default: [{id: `${id}p`, type: 'content.paragraph', data: {content: t(id)}}]}}))}});
+      {id: 'tabs', type: 'content.tabs', slots: {tabs: ['tb1', 'tb2', 'tb3'].map((id) => ({id, type: 'content.tab', data: {label: 'Two words'}, slots: {default: [{id: `${id}p`, type: 'content.paragraph', data: {content: t(id)}}]}}))}});
     for (const [id, parent, slot] of [['cd2', 'grid', 'default'], ['tb2', 'tabs', 'tabs']]) {
       page = await open({source: titled});
       const order = () => page.evaluate(([parent, slot]) => { const walk = (node) => (node.id === parent ? node : Object.values(node.slots ?? {}).flat().map(walk).find(Boolean)); return walk(document.getElementById('editor').model.doc.root).slots[slot].map((node) => node.id).join(); }, [parent, slot]);

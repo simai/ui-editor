@@ -85,5 +85,6 @@ function show() {
   history.replaceState(null, '', `?${new URLSearchParams(state)}`);
 }
 
-addEventListener('resize', fit);
+// The width is known only when the Framework's utilities have come, and changes with the window.
+new ResizeObserver(fit).observe($('view').parentElement);
 show();
