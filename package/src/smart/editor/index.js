@@ -3013,13 +3013,20 @@ class SfEditor extends EditorElement {
      * element (a dimmed part's mark), leaving the session with no caret, so
      * what is typed went nowhere. When the press ends, a caret outside the
      * text is put back where the press landed; a selection made inside it is
-     * kept.
+     * kept. A press on a marked word (bold, a link) removes the pressed node
+     * from the page, as the session draws the text anew: WebKit then gives the
+     * focus to the page's body and the session ends; the typing starts again (1.17.2).
      */
     holdCaret(at) {
         const element = this.sessionElement;
+        const id = this.sessionId;
         if (!element) return;
         const doc = this.ownerDocument;
         const put = () => {
+            if (!this.session && element.isConnected && doc.activeElement === doc.body && this.model.selected === this.model.place(id)?.node.id) {
+                this.activate(id, at);
+                return;
+            }
             if (this.sessionElement !== element || !element.isConnected) return;
             const selection = doc.getSelection();
             if (selection?.rangeCount && element.contains(selection.anchorNode)) return;

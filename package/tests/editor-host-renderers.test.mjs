@@ -101,3 +101,32 @@ test("a canvas drawn with no field typed in holds nothing", async () => {
     await one.redraw();
     assert.equal(one.fieldTyped, null);
 });
+
+/** A press that started the typing, with what WebKit does to the session before the button is let go. */
+function press({ended, selected = "p1", focus = "body"}) {
+    const doc = {body: {name: "body"}, getSelection: () => ({rangeCount: 0}), addEventListener(name, listener) { this[name] = listener; }};
+    const element = {isConnected: true, contains: () => false};
+    doc.activeElement = focus === "body" ? doc.body : {name: focus};
+    const one = {
+        ownerDocument: doc, session: {}, sessionElement: element, sessionId: "p1", activated: [], put: [],
+        model: {selected: "p1", place: () => ({node: {id: "p1"}})},
+        activate(id, at) { this.activated.push([id, at]); },
+        holdCaret: method("holdCaret", {setCaret: (_, at) => one.put.push(at), setTimeout: (callback) => callback()}),
+    };
+    one.holdCaret(3);
+    if (ended) Object.assign(one, {session: null, sessionElement: null, sessionId: ""});
+    one.model.selected = selected;
+    doc.pointerup();
+    return one;
+}
+
+test("a press on a bold word: WebKit takes the focus from the text while its first DOM is replaced, the typing starts again", () => {
+    assert.deepEqual(press({ended: true}).activated, [["p1", 3]]);
+    assert.deepEqual(press({ended: false}).activated, []);
+    assert.deepEqual(press({ended: false}).put, [3], "a session that stays only gets its caret back");
+});
+
+test("a typing that ended for another reason is not started again", () => {
+    assert.deepEqual(press({ended: true, selected: "p2"}).activated, []);
+    assert.deepEqual(press({ended: true, focus: "a field of the panel"}).activated, []);
+});
