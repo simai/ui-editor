@@ -404,8 +404,7 @@ try {
   await page.evaluate(() => document.getElementById('editor').editTemplate({on: true}));
   await page.waitForTimeout(400);
   at = await box(page, 'logo');
-  // On the text: since 1.17.2 the gear of a text as wide as the canvas stands at its line's free end.
-  await pressText(page, at.x + 20, at.y + at.height / 2);
+  await pressText(page, at.x + at.width - 4, at.y + at.height / 2);
   await page.keyboard.press(END);
   await page.keyboard.type('!');
   await page.waitForTimeout(200);
@@ -813,7 +812,7 @@ try {
       await page.close();
     }
 
-    // Parts of a page: the gear on the line of + and the grip; a dimmed part's chip never over text, wide or on a phone.
+    // Parts of a page: a dimmed part's chip never over text, wide or on a phone.
     const mark = (origin, state) => ({'simai:area': {origin, state, locked: false}});
     const levels = JSON.parse(JSON.stringify(DOCUMENT));
     Object.assign(find(levels.root, 'hd'), {extensions: mark('page', 'replaced')});
@@ -834,8 +833,14 @@ try {
     await page.waitForTimeout(400);
     await page.evaluate(() => document.getElementById('editor').choose('logo'));
     await page.waitForTimeout(400);
-    const level = await page.evaluate(() => { const mid = (name) => { const b = document.querySelector(`#editor ${name} .sf-icon-button`)?.getBoundingClientRect(); return b?.height ? (b.top + b.bottom) / 2 : null; }; return {plus: mid('.sf-editor-plus'), grip: mid('.sf-editor-grip'), gear: mid('.sf-editor-gear')}; });
-    check('1.17.2: in a site header the gear stands on the line of + and the grip', level.gear !== null && Math.abs(level.gear - level.plus) < 1.5 && Math.abs(level.grip - level.plus) < 1.5, level);
+    // Two presses at the end of a line as wide as the canvas go on writing there: nothing of the editor's
+    // comes under the second one (the gear did, on its way to 1.17.2). A paragraph: editor-document-port, R3.
+    await page.evaluate(() => document.getElementById('editor').choose(null));
+    const name = await box(page, 'logo');
+    const spot = [name.x + name.width - 4, name.y + name.height / 2];
+    for (let i = 0; i < 2; i += 1) { await page.mouse.click(...spot); await page.waitForTimeout(400); }
+    const nameEnd = await page.evaluate(([x, y]) => ({typing: document.getElementById('editor').model.typing?.id ?? null, inText: Boolean(document.elementFromPoint(x, y)?.closest('[data-sf-composition-id="logo"]'))}), spot);
+    check('1.17.2: two presses at the end of a site header\'s name type in it', nameEnd.typing === 'logo' && nameEnd.inText, nameEnd);
     await page.close();
 
     // A type and a storage code of the host's own: named plainly, and no warning of a lost word.

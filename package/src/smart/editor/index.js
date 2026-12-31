@@ -1616,13 +1616,9 @@ class SfEditor extends EditorElement {
         const top = rail.shown;
         const gutter = this.querySelector(".sf-editor-gutter");
         const avoid = gutter && !gutter.hidden && this.gutterBox ? [this.gutterBox] : [];
-        // A text as wide as the canvas (a site header's name) has no room
-        // beside it: the gear stands at its end on the same line, where that
-        // end is free of text, still level with + and the grip (1.17.2).
-        const ownLine = TEXT_TAGS.has(this.model.node(chosen.getAttribute(ID))?.type) && this.firstLineMiddle(chosen) !== null;
         const candidates = [
             {left: beside, top, side: "beside", rail},
-            ...(ownLine ? [{left: end, top, side: "line", rail}] : []),
+            // Not on the text's own line at its end: a second press there, to go on writing, took the gear (1.17.2).
             {left: end, top: rect.top - height - gap, side: "above"},
             {left: end, top: rect.bottom + gap, side: "below"},
         ];
