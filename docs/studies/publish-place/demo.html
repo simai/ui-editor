@@ -20,6 +20,9 @@
     .place { display: flex; align-items: center; gap: var(--sf-a8); min-inline-size: 0; }
     .place-head { flex-wrap: wrap; padding: var(--sf-space-1\/2) var(--sf-space-1\/2) 0; }
     .place-head .place-text { flex: 1 0 100%; }
+    .place-head sf-button { order: -1; }
+    /* The strip of a refusal takes its own height, the page keeps the rest. */
+    .sf-editor-stage:has(> .place-strip) { grid-template-rows: auto minmax(0, 1fr) auto; }
     .place-text[data-tone="error"] { color: var(--sf-error); }
     .place-text:empty { display: none; }
     /* A phone's bar is one row: there the button's own word says the state. */

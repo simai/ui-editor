@@ -14,7 +14,7 @@
   <script src="../../editor-1.17.0/fw/core/lang/ru.js"></script>
   <script src="../../editor-1.17.0/fw/core/js/core.min.js"></script>
   <style>
-    main { max-inline-size: 90rem; margin-inline: auto; }
+    main { box-sizing: border-box; max-inline-size: 90rem; margin-inline: auto; }
     .text { max-inline-size: 60rem; }
     .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sf-a8); }
     .wide { overflow-x: auto; }
@@ -43,7 +43,7 @@
 
   <section class="flex flex-col gap-2" aria-labelledby="try">
     <h2 class="m-0 text-2" id="try">Попробуйте</h2>
-    <p class="m-0 text">Нажмите на второй абзац, допишите слово и опубликуйте страницу. Потом смените положение дел и посмотрите, что говорит редактор.</p>
+    <p class="m-0 text">Щёлкните второй абзац дважды: первый щелчок выбирает его, второй ставит курсор. Допишите слово и опубликуйте страницу. Потом смените положение дел и посмотрите, что говорит редактор.</p>
     <div class="flex flex-col gap-1">
       <div class="buttons" role="group" aria-label="Вариант" data-key="v"></div>
       <div class="buttons" role="group" aria-label="Положение дел" data-key="s"></div>

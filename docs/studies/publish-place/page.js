@@ -1,6 +1,6 @@
 // The page around the live demo: which place, which situation, which screen.
 const params = new URLSearchParams(location.search);
-const state = {k: '', v: params.get('v') ?? '1', s: params.get('s') ?? 'changed', w: params.get('w') === '390' ? '390' : '1440', theme: params.get('theme') === 'dark' ? 'dark' : ''};
+const state = {k: '', v: params.get('v') ?? '1', s: params.get('s') ?? 'changed', w: params.get('w') ?? (innerWidth < 700 ? '390' : '1440'), theme: params.get('theme') === 'dark' ? 'dark' : ''};
 const SIZES = {1440: [1440, 800], 390: [390, 760]};
 const VARIANTS = {
   1: ['1. Верхняя строка', 'Вариант 1. Кнопка, состояние и история стоят в верхней строке редактора справа. Причина отказа показана полосой над страницей. На телефоне строка держится у верхнего края: включите «С клавиатурой».'],
@@ -12,6 +12,7 @@ const SITUATIONS = {changed: 'Есть изменения', first: 'Ещё не 
 const $ = (id) => document.getElementById(id);
 const groups = Object.fromEntries([...document.querySelectorAll('.buttons')].map((group) => [group.dataset.key, group]));
 
+if (!['390', '1440'].includes(state.w)) state.w = '1440';
 if (!VARIANTS[state.v]) state.v = '1';
 if (!SITUATIONS[state.s]) state.s = 'changed';
 
@@ -52,13 +53,14 @@ const keyboard = document.createElement('sf-button');
 for (const [name, value] of [['size', '1/2'], ['scheme', 'on-surface'], ['text', 'С клавиатурой']]) keyboard.setAttribute(name, value);
 keyboard.addEventListener('click', () => { state.k = state.k ? '' : '1'; marks.forEach((mark) => mark()); fit(); });
 marks.push(() => {
-  keyboard.style.display = state.w === '390' ? '' : 'none';
+  if (state.w !== '390') keyboard.remove();
+  else if (!keyboard.isConnected) theme.before(keyboard);
   keyboard.setAttribute('appearance', state.k ? 'tonal' : 'outline');
   keyboard.toggleAttribute('pressed', Boolean(state.k));
 });
-groups.w.append(keyboard);
 theme.addEventListener('click', () => { location.search = new URLSearchParams({...state, theme: state.theme ? '' : 'dark'}).toString(); });
 groups.w.append(theme);
+if (state.w === '390') theme.before(keyboard);
 
 /** The frame is a real 1440 or 390 wide window; a narrower page sees it smaller. */
 function fit() {
